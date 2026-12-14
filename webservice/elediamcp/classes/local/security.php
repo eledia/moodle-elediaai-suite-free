@@ -60,8 +60,7 @@ class security {
     public static function is_emergency_disabled(): bool {
         // Switched off in the suite's feature list counts like the emergency
         // switch: every request to the endpoint answers 503.
-        $registry = '\\local_elediaai_core\\feature\\registry';
-        if (class_exists($registry) && !$registry::is_enabled('mcp')) {
+        if (suite_switch::is_off()) {
             return true;
         }
         return (int) self::get_config('emergency_disable', 0) === 1;
@@ -74,6 +73,19 @@ class security {
      */
     public static function allow_token_in_query(): bool {
         return (int) self::get_config('allow_token_in_query', 0) === 1;
+    }
+
+    /**
+     * Determine whether requests with a token are also counted per client address.
+     *
+     * Off by default: with a token only the per-token counter applies, because a server that calls
+     * on behalf of many people would otherwise share one address limit between all of them.
+     * Requests without a token are always counted per address.
+     *
+     * @return bool
+     */
+    public static function rate_limit_ip_with_token(): bool {
+        return (int) self::get_config('rate_limit_ip_with_token', 0) === 1;
     }
 
     /**
@@ -178,6 +190,34 @@ class security {
      */
     public static function oauth_issues_refresh_tokens(): bool {
         return self::oauth_refresh_enabled() && self::oauth_token_ttl() > 0;
+    }
+
+    /** @var string Question tools look in the target course's banks and shared banks only. */
+    public const QUESTIONS_SCOPE_COURSE_SHARED = 'course_shared';
+
+    /** @var string Question tools look in every bank the person may view. */
+    public const QUESTIONS_SCOPE_ALL = 'all_accessible';
+
+    /**
+     * Where the question tools look for existing questions (site setting, #246).
+     *
+     * The setting never widens what a person may see: the question capabilities
+     * are checked on every bank in either case.
+     *
+     * @return string One of the QUESTIONS_SCOPE_* constants.
+     */
+    public static function questions_scope(): string {
+        $scope = (string) self::get_config('questions_scope', self::QUESTIONS_SCOPE_COURSE_SHARED);
+        return $scope === self::QUESTIONS_SCOPE_ALL ? $scope : self::QUESTIONS_SCOPE_COURSE_SHARED;
+    }
+
+    /**
+     * Whether the help tool may answer with the base file when there is none in the person's language (#266).
+     *
+     * @return bool True (default): fall back to the base file and say so. False: only the exact language.
+     */
+    public static function help_language_fallback(): bool {
+        return (bool) (int) self::get_config('help_language_fallback', 1);
     }
 
     /**

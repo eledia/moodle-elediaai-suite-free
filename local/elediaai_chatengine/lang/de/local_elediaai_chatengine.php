@@ -26,32 +26,35 @@ defined('MOODLE_INTERNAL') || die();
 
 $string['health_backend'] = 'Chat-Backend';
 $string['health_backend_unconfigured'] = 'Es ist kein Backend gewählt, also kann kein Chat antworten.';
-$string['pluginname'] = 'KI-Chat-Engine';
+$string['pluginname'] = 'eLeDia.ai | KI-Chat-Engine';
 $string['elediaai_chatengine:bypassquizlock'] = 'Chat während Tests nutzen';
-$string['privacy:metadata:thread'] = 'Unterhaltungen mit einer KI-Assistenz, aus welcher Chat-Oberfläche auch immer geführt.';
-$string['privacy:metadata:thread:userid'] = 'Die Person, die die Unterhaltung geführt hat.';
-$string['privacy:metadata:thread:placement'] = 'Aus welcher Chat-Oberfläche die Unterhaltung begonnen wurde.';
-$string['privacy:metadata:thread:courseid'] = 'Der Kurs, zu dem die Unterhaltung gehörte, sofern sie nicht kursübergreifend war.';
+$string['privacy:metadata:thread'] = 'Gespräche mit einer KI-Assistenz, aus welcher Chat-Oberfläche auch immer geführt.';
+$string['privacy:metadata:thread:userid'] = 'Die Person, die das Gespräch geführt hat.';
+$string['privacy:metadata:thread:placement'] = 'Aus welcher Chat-Oberfläche das Gespräch begonnen wurde.';
+$string['privacy:metadata:thread:courseid'] = 'Der Kurs, zu dem das Gespräch gehörte, sofern es nicht kursübergreifend war.';
 $string['privacy:metadata:thread:mode'] = 'Ob aus Kursmaterial oder allein aus dem Modell geantwortet wurde.';
-$string['privacy:metadata:thread:lastpreview'] = 'Eine kurze Vorschau der letzten Nachricht für die Unterhaltungsliste.';
-$string['privacy:metadata:thread:timecreated'] = 'Wann die Unterhaltung begonnen wurde.';
-$string['privacy:metadata:thread:timemodified'] = 'Wann die Unterhaltung zuletzt genutzt wurde.';
-$string['privacy:metadata:thread:guestkey'] = 'Ein undurchsichtiger Schlüssel für nicht angemeldete Besucherinnen und Besucher, mit dem sie ihre eigene Unterhaltung fortsetzen können. Er wird nicht aus personenbezogenen Daten abgeleitet.';
-$string['privacy:metadata:thread:contextid'] = 'Der Moodle-Kontext, in dem die Unterhaltung geführt wurde.';
-$string['privacy:metadata:thread:convkey'] = 'Die Kennung, die das KI-Backend für die Unterhaltung vergeben hat; sie verbindet die Unterhaltung mit dem Verlauf, den das Backend speichert.';
-$string['privacy:metadata:thread:title'] = 'Ein optionaler Titel der Unterhaltung für die Unterhaltungsliste.';
-$string['privacy:metadata:msg'] = 'Die einzelnen Beiträge einer Unterhaltung.';
+$string['privacy:metadata:thread:lastpreview'] = 'Eine kurze Vorschau der letzten Nachricht für die Gesprächsliste.';
+$string['privacy:metadata:thread:timecreated'] = 'Wann das Gespräch begonnen wurde.';
+$string['privacy:metadata:thread:timemodified'] = 'Wann das Gespräch zuletzt genutzt wurde.';
+$string['privacy:metadata:thread:guestkey'] = 'Ein undurchsichtiger Schlüssel für nicht angemeldete Besucherinnen und Besucher, mit dem sie ihr eigenes Gespräch fortsetzen können. Er wird nicht aus personenbezogenen Daten abgeleitet.';
+$string['privacy:metadata:thread:contextid'] = 'Der Moodle-Kontext, in dem das Gespräch geführt wurde.';
+$string['privacy:metadata:thread:convkey'] = 'Die Kennung, die das KI-Backend für das Gespräch vergeben hat; sie verbindet das Gespräch mit dem Verlauf, den das Backend speichert.';
+$string['privacy:metadata:thread:title'] = 'Ein optionaler Titel des Gesprächs für die Gesprächsliste.';
+$string['privacy:metadata:msg'] = 'Die einzelnen Beiträge eines Gesprächs.';
 $string['privacy:metadata:msg:role'] = 'Ob der Beitrag von der Person stammt oder von der Assistenz erzeugt wurde.';
 $string['privacy:metadata:msg:content'] = 'Der Text des Beitrags.';
 $string['privacy:metadata:msg:sources'] = 'Das Kursmaterial, das eine Antwort zitiert hat.';
 $string['privacy:metadata:msg:origin'] = 'Ob eine Antwort aus Kursmaterial, aus Moodle-Daten oder aus dem Allgemeinwissen des Modells stammt.';
+$string['privacy:metadata:msg:aborted'] = 'Ob die Person die Antwort abgebrochen hat, während sie entstand; der Beitrag enthält dann den bis dahin erhaltenen Text.';
+$string['privacy:metadata:msg:requestid'] = 'Bei einer Antwort die Kennung der Anfrage, aus der sie stammt. Sie ging mit der Anfrage an das KI-Backend und bezeichnet die Antwort, wenn die Person sie bewertet.';
 $string['privacy:metadata:msg:timecreated'] = 'Wann der Beitrag festgehalten wurde.';
 $string['privacy:metadata:backend'] = 'Nachrichten werden an das eingestellte KI-Backend gesendet, damit es eine Antwort erzeugen kann.';
 $string['privacy:metadata:backend:usermessage'] = 'Die eingegebene Nachricht.';
-$string['privacy:metadata:backend:history'] = 'Frühere Beiträge derselben Unterhaltung, damit die Antwort dem Gesprächsfaden folgt.';
+$string['privacy:metadata:backend:history'] = 'Frühere Beiträge desselben Gesprächs, damit die Antwort dem Gesprächsfaden folgt.';
 $string['privacy:metadata:backend:userid'] = 'Ein personenbezogenes Token, das ausweist, wer fragt, damit das Backend die Rechte dieser Person anwendet.';
 $string['privacy:metadata:backend:courseid'] = 'Der Kurs, aus dessen Material geantwortet werden darf.';
 $string['privacy:metadata:backend:language'] = 'Die eingestellte Sprache, damit in ihr geantwortet wird.';
+$string['privacy:metadata:backend:requestid'] = 'Eine Kennung je Anfrage, die Moodle erzeugt und mit der Antwort speichert, damit eine spätere Bewertung der Antwort sie benennen kann.';
 $string['privacy:metadata:usage'] = 'Tägliche Nachrichtenzähler je Person, mit denen ein Tageslimit für Nachrichten durchgesetzt wird. Zähler, die älter als 60 Tage sind, werden automatisch gelöscht.';
 $string['privacy:metadata:usage:userid'] = 'Die Person, die die Nachrichten gesendet hat.';
 $string['privacy:metadata:usage:daykey'] = 'Der Tag, an dem die Nachrichten gesendet wurden.';
@@ -74,9 +77,9 @@ $string['simulator_memory_background'] = 'Simulierte Erinnerung: studiert etwas 
 $string['simulator_memory_preference'] = 'Simulierte Erinnerung: versteht Dinge am besten, wenn die Erklärung mit einem Beispiel beginnt.';
 $string['simulator_marker'] = '**Simulierte Antwort.** Es war kein Sprachmodell beteiligt.';
 $string['simulator_topic'] = 'Simulation';
-$string['simulator_default'] = 'Du hast geschrieben: *{$a->message}*
+$string['simulator_default'] = 'Sie haben geschrieben: *{$a->message}*
 
-Das ist der simulierte Backend. Er antwortet nach Drehbuch, damit an der Chat-Oberfläche gearbeitet werden kann — ohne Schlüssel, ohne Netz, ohne Rechnung.
+Das ist das simulierte Backend. Es antwortet nach Drehbuch, damit an der Chat-Oberfläche gearbeitet werden kann — ohne Schlüssel, ohne Netz, ohne Rechnung.
 
 **Was dieser Zug mitgebracht hat**
 
@@ -97,26 +100,35 @@ $string['simulator_help'] = 'Diese Schlüsselwörter ändern, was zurückkommt. 
 - `/bestaetigen` — eine Antwort mit Bestätigungskarte (es wird nie etwas ausgeführt)
 - `/gliederung` — dieselbe Karte mit einer Kursgliederung, wie der Kursautor sie vorlegt
 - `/tokens` — eine Antwort, die Token-Verbrauch meldet, für das Kontingent
+- `/mcp` — eine Antwort, die über die Werkzeuge des Konnektors aus Moodle gelesen wurde, ohne Quellenkarten
+- `/quellenmix` — zwei Quellenkarten, eine mit Adresse und Auszug, eine nur mit Titel
+- `/hinweise` — die Antwort nennt die Hinweise, die dieser Durchgang an das Backend mitgab
 
-Die englischen Wörter funktionieren ebenso: `/help`, `/sources`, `/error`, `/slow`, `/long`, `/confirm`, `/outline`.';
+Die englischen Wörter funktionieren ebenso: `/help`, `/sources`, `/error`, `/slow`, `/long`, `/confirm`, `/outline`, `/sourcemix`, `/echohints`.';
 $string['simulator_outline_body'] = 'Diese Antwort trägt eine Bestätigungskarte mit einer Kursgliederung, wie sie der Kursautor vorlegt. Bestätigen legt nichts an.';
 $string['simulator_outline_summary'] = 'Kurs „Simulierter Kurs“ mit 8 Abschnitten anlegen (simuliert — es wird nichts angelegt).';
 $string['simulator_outline_title'] = 'Simulierter Kurs';
 $string['simulator_outline_section'] = 'Abschnitt {$a}: ein erfundener Titel';
 $string['simulator_outline_section_summary'] = 'Eine erfundene Kurzbeschreibung, lang genug, um den Umbruch zu sehen.';
-$string['simulator_error_body'] = 'Der simulierte Backend wurde gebeten zu scheitern, und hat es getan. So sieht das Panel aus, wenn ein Backend nicht antworten kann.';
+$string['simulator_error_body'] = 'Das simulierte Backend wurde gebeten zu scheitern, und hat es getan. So sieht das Panel aus, wenn ein Backend nicht antworten kann.';
 $string['simulator_sources_body'] = 'Diese Antwort beruft sich auf Kursmaterial [S1] und auf zwei weitere Dokumente [S2] [S3]. Die Karten unten sind erfunden — sie existieren, damit die Belegmarker irgendwohin zeigen.';
 $string['simulator_source_one'] = 'Simuliertes Dokument: Einführung';
 $string['simulator_source_two'] = 'Simuliertes Dokument: Übungsblatt';
 $string['simulator_source_three'] = 'Simuliertes Dokument: Zusammenfassung';
+$string['simulator_source_bare'] = 'Simuliertes Dokument ohne Adresse';
+$string['simulator_sourcemix_body'] = 'Diese Antwort stützt sich auf zwei erfundene Quellen [S1] [S2]: eine mit Adresse und Auszug, eine nur mit ihrem Titel, wie Backends beides senden.';
+$string['simulator_mcp_body'] = 'Diese Antwort gibt vor, über die Werkzeuge des Konnektors aus Moodle gelesen zu sein. Gelesen wurde nichts: Hinter dem Simulator stehen keine Moodle-Werkzeuge.';
+$string['simulator_echohints_body'] = 'Dieser Durchgang gab dem Backend diese Hinweise mit:';
+$string['simulator_echohints_none'] = 'Dieser Durchgang gab dem Backend keine Hinweise mit.';
 $string['simulator_source_snippet'] = 'Eine erfundene Textstelle, lang genug um zu sehen, wie eine Quellenkarte umbricht, wenn der Text nicht nach vier Wörtern aufhört.';
-$string['simulator_confirm_body'] = 'Diese Antwort trägt eine Bestätigungskarte. Das Bestätigen bewirkt nichts: hinter dem Simulator stehen keine Moodle-Werkzeuge, und eine Bestätigung, die handelte, machte diesen Backend gefährlich statt bloß unecht.';
+$string['simulator_confirm_body'] = 'Diese Antwort trägt eine Bestätigungskarte. Das Bestätigen bewirkt nichts: hinter dem Simulator stehen keine Moodle-Werkzeuge, und eine Bestätigung, die handelte, machte dieses Backend gefährlich statt bloß unecht.';
 $string['simulator_confirm_summary'] = 'Nachricht an Erika Mustermann senden (simuliert — es wird nichts gesendet).';
 $string['simulator_tokens_body'] = 'Diese Antwort meldet einen Verbrauch von 1234 Prompt- und 567 Completion-Token, damit das Kontingent etwas zu verbuchen hat.';
 $string['simulator_slow_body'] = 'Diese Antwort kommt Fragment für Fragment mit Pause dazwischen, damit das Tippverhalten des Panels in einem Tempo zu sehen ist, dem das Auge folgen kann.';
 $string['simulator_long'] = '## Eine lange Antwort
 
 Die Absätze unten wiederholen sich. Es geht um die Länge, nicht um den Inhalt: Scrollen, die Lage des Eingabefelds, und ob etwas springt, während sie wächst.';
+$string['simulator_long_line'] = 'Zeile {$a} der langen simulierten Antwort.';
 $string['simulator_long_para'] = 'Ein erfundener Absatz des simulierten Backends. Er sagt nichts, dafür etwas länger, damit die Oberfläche etwas zu rendern hat und man Zeilenabstand, Satzbreite und Textrhythmus beurteilen kann.';
 
 // Antwortmodi.
@@ -129,9 +141,11 @@ $string['cachedef_ratelimit'] = 'Zähler für Chat-Anfragen je Person';
 $string['cachedef_coursescope'] = 'Kursumfang konfigurierter Wissensbasen';
 
 // Geplante Aufgaben.
-$string['task_purge_threads'] = 'Abgelaufene KI-Unterhaltungen löschen';
+$string['task_purge_threads'] = 'Abgelaufene KI-Gespräche löschen';
 
 // Einstellungen.
+$string['settings_documentation'] = 'Dokumentation';
+$string['settings_documentation_desc'] = 'Wie die Engine eingerichtet wird und was Lernende, Lehrende und Administration im Chat sehen, beschreibt die <a href="{$a}">Dokumentation der KI-Chat-Engine</a>.';
 $string['settings_head_backend'] = 'Backend';
 $string['settings_head_backend_desc'] = 'Welches Backend antwortet, wird hier nicht eingestellt. Es folgt dem Ziel, in das Kursmaterial geschrieben wird — festgelegt in KI-Quellen. So wird eine Frage nie an einen Dienst gerichtet, in den das Material nie gesendet wurde. Hier wird eingestellt, wie dieses Backend erreicht wird, und welche Grenzen gelten, gleich welches antwortet.';
 $string['settings_head_ingestionapi'] = 'RAG-Agent (Ingestion-Pipeline)';
@@ -157,21 +171,23 @@ $string['setting_backend_ingestionapi_modelname_desc'] = 'Das Sprachmodell, mit 
 $string['setting_backend_ingestionapi_modelprovider'] = 'Anbieter des Modells (Ersatzwert)';
 $string['setting_backend_ingestionapi_modelprovider_desc'] = 'Wer dieses Modell betreibt, zum Beispiel IONOS. Erscheint in Klammern hinter dem Modell. Wird zusammen mit dem Modell oben verwendet und nur, wenn der Agent nichts meldet.';
 $string['setting_enabletool_history'] = 'Verlauf vom Agenten laden';
-$string['setting_enabletool_history_desc'] = 'Fragt den Agenten nach dem Verlauf einer Unterhaltung (Werkzeug <code>{$a}</code>).';
-$string['setting_enabletool_delete'] = 'Unterhaltungen auch beim Agenten löschen';
-$string['setting_enabletool_delete_desc'] = 'Löscht eine Unterhaltung, die in Moodle gelöscht wird, auch beim Agenten (Werkzeug <code>{$a}</code>). Ausgeschaltet wird nur der Verweis in Moodle entfernt.';
+$string['setting_enabletool_history_desc'] = 'Fragt den Agenten nach dem Verlauf eines Gesprächs (Werkzeug <code>{$a}</code>).';
+$string['setting_enabletool_delete'] = 'Gespräche auch beim Agenten löschen';
+$string['setting_enabletool_delete_desc'] = 'Löscht ein Gespräch, das in Moodle gelöscht wird, auch beim Agenten (Werkzeug <code>{$a}</code>). Ausgeschaltet wird nur der Verweis in Moodle entfernt.';
 $string['setting_enabletool_deleteuser'] = 'Alle Daten einer Person auch beim Agenten löschen';
 $string['setting_enabletool_deleteuser_desc'] = 'Empfohlen. Entfernt bei einer Datenschutz-Löschung alle Transkripte und das Gedächtnis der Person auch beim Agenten (Werkzeug <code>{$a}</code>). Ausgeschaltet werden die Daten nur in dieser Instanz gelöscht.';
 $string['setting_enabletool_memoryoptin'] = 'Langzeitgedächtnis anbieten';
 $string['setting_enabletool_memoryoptin_desc'] = 'Lernende können dem Langzeitgedächtnis des Agenten zustimmen; die Einwilligung wird ihm übermittelt (Werkzeug <code>{$a}</code>). Nur einschalten, wenn der Agent ein Gedächtnis hat. Lernende können dann auch einsehen, was gespeichert ist (Werkzeug <code>tutor_get_memory</code>).';
 $string['setting_enabletool_recluster'] = 'Fragen nachts neu gruppieren';
 $string['setting_enabletool_recluster_desc'] = 'Die nächtliche Fragenauswertung des Tutors lässt die Themen der Fragen vom Agenten neu ordnen (Werkzeug <code>{$a}</code>).';
+$string['setting_enabletool_feedback'] = 'Bewertungen von Antworten an den Agenten geben';
+$string['setting_enabletool_feedback_desc'] = 'Bewertet eine lernende Person eine Antwort als hilfreich oder nicht hilfreich oder nimmt die Bewertung zurück, gehen die Bewertung und der gewählte Grund an den Agenten (Werkzeug <code>{$a}</code>), damit er die Antworten findet, mit denen Lernende unzufrieden waren. In Moodle wird die Bewertung in jedem Fall gespeichert.';
 $string['setting_requesttimeout'] = 'Zeitgrenze je Anfrage';
 $string['setting_requesttimeout_desc'] = 'Sekunden, die auf eine Antwort gewartet wird.';
 $string['setting_maxmessagelength'] = 'Maximale Nachrichtenlänge';
 $string['setting_maxmessagelength_desc'] = 'Zeichen, die eine einzelne Nachricht haben darf.';
 $string['setting_historylimit'] = 'Grenze des Gesprächsverlaufs';
-$string['setting_historylimit_desc'] = 'Wie viele frühere Beiträge mit einer Anfrage mitgehen. Begrenzt die Anfragegröße langer Unterhaltungen.';
+$string['setting_historylimit_desc'] = 'Wie viele frühere Beiträge mit einer Anfrage mitgehen. Begrenzt die Anfragegröße langer Gespräche.';
 $string['setting_ratelimitperminute'] = 'Anfragen je Minute';
 $string['setting_ratelimitperminute_desc'] = 'Chat-Anfragen, die eine Person je Minute senden darf. 0 schaltet die Grenze ab.';
 $string['setting_dailymessagelimit'] = 'Nachrichten je Tag';
@@ -180,8 +196,8 @@ $string['setting_streamingenabled'] = 'Antworten fortlaufend anzeigen';
 $string['setting_streamingenabled_desc'] = 'Zeigt eine Antwort, während sie entsteht, sofern das Backend das unterstützt. LiteRAG antwortet in einem Stück; mit LiteRAG wirkt diese Einstellung nicht.';
 $string['setting_quizlock'] = 'Chat während Tests sperren';
 $string['setting_quizlock_desc'] = 'Solange eine Person einen Testversuch offen hat, egal in welchem Kurs, lehnt jeder Chat ihre Nachrichten ab und nennt den Test. Vorschauversuche und Tests, die die Person nicht mehr erreichen kann, zählen nicht. Wer im Kurs des Tests die Berechtigung „Chat während Tests nutzen“ hat (standardmäßig Lehrende), ist ausgenommen. Eine Oberfläche kann das je Instanz überschreiben; der Tutor-Block bietet das in seinen Blockeinstellungen an.';
-$string['setting_retentiondays'] = 'Aufbewahrung von Unterhaltungen';
-$string['setting_retentiondays_desc'] = 'Tage, die eine Unterhaltung nach ihrem letzten Beitrag aufbewahrt wird. 0 bewahrt sie auf, bis eine Person oder die Administration sie löscht.';
+$string['setting_retentiondays'] = 'Aufbewahrung von Gesprächen';
+$string['setting_retentiondays_desc'] = 'Tage, die ein Gespräch nach seinem letzten Beitrag aufbewahrt wird. 0 bewahrt es auf, bis eine Person oder die Administration sie löscht.';
 $string['setting_mcpserviceid'] = 'Webservice für Rückrufe';
 $string['setting_mcpserviceid_desc'] = 'Der externe Dienst, über den das Backend im Namen der fragenden Person nach Moodle zurückruft.';
 $string['setting_tokenlifetime'] = 'Gültigkeit des Rückruf-Tokens';
@@ -189,6 +205,7 @@ $string['setting_tokenlifetime_desc'] = 'Sekunden, die ein Rückruf-Token gülti
 
 // Zustände in den Oberflächen.
 $string['cachedef_backendhealth'] = 'Letzte Rückmeldung des aktiven Chat-Backends zu seinem Zustand';
+$string['cachedef_abortedturns'] = 'Wünsche, eine noch entstehende Antwort abzubrechen';
 $string['status_health_notprobed'] = 'Eingerichtet. Dieses Backend bietet keinen Health-Endpunkt; die Erreichbarkeit meldet stattdessen die Quellen-Indizierung.';
 $string['status_llm_missing_key'] = 'Für das Sprachmodell ist kein API-Schlüssel eingetragen.';
 $string['status_nobackend'] = 'Es ist kein KI-Backend verfügbar';
@@ -219,7 +236,7 @@ $string['error_message_too_long'] = 'Diese Nachricht ist zu lang. Erlaubt sind {
 $string['error_rate_limited'] = 'Gerade zu viele Nachrichten. Bitte {$a} Sekunden warten.';
 $string['error_daily_limit'] = 'Das Tageslimit an Nachrichten ist erreicht.';
 $string['error_mode_unsupported'] = 'Das eingerichtete Backend kann in diesem Modus nicht antworten.';
-$string['error_thread_not_found'] = 'Diese Unterhaltung wurde nicht gefunden.';
+$string['error_thread_not_found'] = 'Dieses Gespräch wurde nicht gefunden.';
 $string['error_quiz_in_progress'] = 'Solange Sie den Test „{$a->quiz}“ im Kurs „{$a->course}“ bearbeiten, steht der Chat nicht zur Verfügung. Nach der Abgabe können Sie ihn wieder nutzen.';
 
 // Gemeinsame Oberflächentexte.
@@ -227,12 +244,17 @@ $string['source'] = 'Quelle';
 $string['sources'] = 'Quellen';
 $string['tokenlabel'] = 'Rückruf-Token der KI-Chat-Engine';
 $string['send'] = 'Senden';
+$string['stop'] = 'Stopp';
+$string['stopped'] = 'Die Antwort wurde gestoppt.';
+$string['answeraborted'] = 'Abgebrochen';
+$string['jumplatest'] = 'Neue Antwort';
+$string['answeraborted_sr'] = 'Diese Antwort wurde abgebrochen und ist unvollständig.';
 $string['messageplaceholder'] = 'Frage stellen …';
-$string['clearconversation'] = 'Unterhaltung löschen';
-$string['clearconfirm'] = 'Das Löschen entfernt die gesamte Unterhaltung dauerhaft. Das lässt sich nicht rückgängig machen.';
-$string['cleared'] = 'Die Unterhaltung wurde gelöscht.';
-$string['error_clearfailed'] = 'Die Unterhaltung konnte nicht gelöscht werden. Das Angezeigte hat sich nicht verändert. Bitte erneut versuchen.';
-$string['error_clearnotallowed'] = 'Diese Unterhaltung wurde eingereicht und kann nicht mehr geleert werden.';
+$string['clearconversation'] = 'Gespräch löschen';
+$string['clearconfirm'] = 'Das Löschen entfernt das gesamte Gespräch dauerhaft. Das lässt sich nicht rückgängig machen.';
+$string['cleared'] = 'Das Gespräch wurde gelöscht.';
+$string['error_clearfailed'] = 'Das Gespräch konnte nicht gelöscht werden. Das Angezeigte hat sich nicht verändert. Bitte erneut versuchen.';
+$string['error_clearnotallowed'] = 'Dieses Gespräch wurde eingereicht und kann nicht mehr geleert werden.';
 $string['online'] = 'Online';
 $string['assistantname'] = 'KI-Assistent';
 $string['thinking'] = 'Denkt nach …';
@@ -251,8 +273,8 @@ $string['copied'] = 'Kopiert';
 $string['retry'] = 'Erneut versuchen';
 $string['failed'] = 'Die Antwort konnte nicht zugestellt werden.';
 $string['toolong'] = 'Diese Nachricht ist zu lang.';
-$string['newstarted'] = 'Neue Unterhaltung begonnen.';
-$string['resumed'] = 'Unterhaltung fortgesetzt.';
+$string['newstarted'] = 'Neues Gespräch begonnen.';
+$string['resumed'] = 'Gespräch fortgesetzt.';
 $string['transcriptlabel'] = 'Gesprächsverlauf';
 $string['expandlabel'] = 'Chat vergrößern';
 $string['collapselabel'] = 'Chat verkleinern';

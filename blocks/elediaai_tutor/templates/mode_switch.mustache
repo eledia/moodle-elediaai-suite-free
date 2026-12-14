@@ -1,0 +1,88 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/mode_switch
+
+    The answer style as a switch in the composer (task37, feat13.AC03, AC04),
+    replacing the row of style chips. The first line of the composer; the
+    field and "Send" follow.
+
+    Open: a button with the current style opens a menu of three
+    menuitemradio entries, each with one sentence saying what the backend
+    does in that style (03-dev-doc.md "Backend-Fähigkeiten (Moodle_Agent)");
+    aria-checked marks the choice, chat/style.js keeps it in step.
+
+    Locked (the instance sets the style and does not let learners change it):
+    the button shows the style, is aria-disabled and points to the visible
+    note "Set by your teachers" through aria-describedby.
+
+    Context variables required for this template:
+    * uniqid - id of the widget root, prefix for the ids here
+    * stylechoice - learners may change the style
+    * stylelocked - the instance fixed a style other than "explain"
+    * currentlabel - label of the style in force
+    * lockedlabel - label of the fixed style
+    * styles - [{key, label, description, active}]
+
+    Example context (json):
+    {
+        "uniqid": "elediaai_tutor_abc123",
+        "stylechoice": true,
+        "stylelocked": false,
+        "currentlabel": "Explain",
+        "lockedlabel": "Explain",
+        "styles": [
+            {"key": "explain", "label": "Explain", "description": "Short, accurate explanations.", "active": true},
+            {"key": "hint", "label": "Hints only", "description": "Guiding questions, never the solution.", "active": false},
+            {"key": "quiz", "label": "Quiz me", "description": "Practice questions, your answer is checked.", "active": false}
+        ]
+    }
+}}
+<div class="dropup elediaai-chat-modeswitch" data-region="mode-switch">
+    {{#stylechoice}}
+        <button type="button" class="elediaai-chat-modebtn" id="{{uniqid}}_mode"
+                {{#bootstrap4}}data-toggle{{/bootstrap4}}{{^bootstrap4}}data-bs-toggle{{/bootstrap4}}="dropdown" data-action="mode"
+                aria-haspopup="true" aria-expanded="false" aria-controls="{{uniqid}}_modes">
+            <span class="visually-hidden">{{#str}}answerstyle, block_elediaai_tutor{{/str}}:</span>
+            <span data-region="mode-label">{{currentlabel}}</span>
+            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="m18 15-6-6-6 6"/></svg>
+        </button>
+        <div class="dropdown-menu elediaai-chat-modemenu" id="{{uniqid}}_modes" role="menu" aria-labelledby="{{uniqid}}_mode">
+            {{#styles}}
+                <button type="button" class="dropdown-item elediaai-chat-modeitem" role="menuitemradio"
+                        aria-checked="{{#active}}true{{/active}}{{^active}}false{{/active}}"
+                        aria-describedby="{{uniqid}}_mode_{{key}}"
+                        data-action="style" data-style="{{key}}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide elediaai-chat-modeitem-check"><path d="M20 6 9 17l-5-5"/></svg>
+                    <span class="elediaai-chat-modeitem-text">
+                        <span class="elediaai-chat-modeitem-label" data-region="mode-item-label">{{label}}</span>
+                        <span class="elediaai-chat-modeitem-desc" id="{{uniqid}}_mode_{{key}}">{{description}}</span>
+                    </span>
+                </button>
+            {{/styles}}
+        </div>
+    {{/stylechoice}}
+    {{#stylelocked}}
+        <button type="button" class="elediaai-chat-modebtn" data-region="mode-locked"
+                aria-disabled="true" aria-describedby="{{uniqid}}_modelock">
+            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span class="visually-hidden">{{#str}}answerstyle, block_elediaai_tutor{{/str}}:</span>
+            <span>{{lockedlabel}}</span>
+        </button>
+        <span class="elediaai-chat-modelock" id="{{uniqid}}_modelock">{{#str}}answerstyle_locked, block_elediaai_tutor{{/str}}</span>
+    {{/stylelocked}}
+</div>

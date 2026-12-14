@@ -79,7 +79,12 @@ class moodle_quiz_get_review implements ai_tool {
             'additionalProperties' => false,
             'required' => ['attempt_id'],
             'properties' => [
-                'attempt_id' => ['type' => 'integer', 'minimum' => 1],
+                'attempt_id' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'Id of the attempt, as returned in attempt_id by moodle_quiz_start_attempt or '
+                        . 'moodle_quiz_info. Not the running number of the attempt (attempt: 1, 2, ...).',
+                ],
                 'offset' => [
                     'type' => 'integer',
                     'minimum' => 0,

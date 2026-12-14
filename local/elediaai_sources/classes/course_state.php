@@ -630,6 +630,12 @@ class course_state {
     public static function queue_divergent_reconciles(): int {
         global $DB;
 
+        // Abgeschaltet wird nichts Neues eingereiht (Einstellungen, naechtlicher
+        // Abgleich, Reindex-Seite); nach dem Wiedereinschalten holt der naechste
+        // Lauf alles nach, was dann abweicht.
+        if (local\suite_switch::is_off()) {
+            return 0;
+        }
         if (!sink_manager::active()->is_configured()) {
             return 0;
         }
@@ -735,6 +741,12 @@ class course_state {
     public static function queue_pending_ingestions(): int {
         global $DB;
 
+        // Abgeschaltet wird nichts Neues eingereiht (Einstellungen, naechtlicher
+        // Abgleich, Reindex-Seite); nach dem Wiedereinschalten holt der naechste
+        // Lauf alles nach, was dann abweicht.
+        if (local\suite_switch::is_off()) {
+            return 0;
+        }
         if (!sink_manager::active()->is_configured()) {
             return 0;
         }

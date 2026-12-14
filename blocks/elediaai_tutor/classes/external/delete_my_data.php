@@ -86,6 +86,7 @@ class delete_my_data extends external_api {
             'usagedeleted' => new external_value(PARAM_INT, 'Usage counter records deleted'),
             'diagnosticsdeleted' => new external_value(PARAM_INT, 'Diagnostic records deleted'),
             'ltmpreferencedeleted' => new external_value(PARAM_INT, 'LTM preferences deleted'),
+            'feedbackdeleted' => new external_value(PARAM_INT, 'Feedback on answers deleted'),
             'externalsupported' => new external_value(PARAM_BOOL, 'Whether external deletion is configured'),
             'externaldeleted' => new external_value(PARAM_INT, 'External deletions that succeeded'),
             'externalfailed' => new external_value(PARAM_INT, 'External deletions that failed'),

@@ -46,6 +46,15 @@ class ingest_module_task extends \core\task\adhoc_task {
      * Errors are logged but never thrown to prevent cron disruption.
      */
     public function execute(): void {
+        if (
+            \local_elediaai_sources\local\suite_switch::is_off()
+            || \local_elediaai_sources\local\deferral::destination_paused()
+        ) {
+            // Abgeschaltet: nicht senden, aber die Zusage behalten.
+            \local_elediaai_sources\local\deferral::defer($this);
+            return;
+        }
+
         $data = $this->get_custom_data();
 
         if (empty($data->courseid) || empty($data->cmid)) {

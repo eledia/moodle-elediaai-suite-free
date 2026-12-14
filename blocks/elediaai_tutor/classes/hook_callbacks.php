@@ -27,8 +27,10 @@ namespace block_elediaai_tutor;
 use core\hook\output\before_http_headers;
 use core\hook\output\before_standard_top_of_body_html_generation;
 use block_elediaai_tutor\local\branding;
+use block_elediaai_tutor\local\exam_guard;
 use block_elediaai_tutor\local\registry;
 use block_elediaai_tutor\local\security;
+use block_elediaai_tutor\local\suite_switch;
 use block_elediaai_tutor\local\widget;
 use moodle_url;
 
@@ -36,18 +38,6 @@ use moodle_url;
  * Output hooks.
  */
 final class hook_callbacks {
-    /**
-     * Offers the eLeDia.ai Tutor home as a normal Moodle start-page option.
-     *
-     * @param \core_user\hook\extend_default_homepage $hook Homepage options hook.
-     */
-    public static function add_tutor_home_option(\core_user\hook\extend_default_homepage $hook): void {
-        $hook->add_option(
-            new \core\url('/blocks/elediaai_tutor/home.php'),
-            new \lang_string('landingpage_tutorhome', 'block_elediaai_tutor')
-        );
-    }
-
     /**
      * Inject the learner-facing floating tutor outside block regions.
      *
@@ -61,6 +51,11 @@ final class hook_callbacks {
     public static function inject_sitewide_tutor(before_standard_top_of_body_html_generation $hook): void {
         global $PAGE;
 
+        // Abgeschaltet: kein schwebender Tutor, dessen Nachrichten nur noch
+        // abgewiesen wuerden. Damit findet auch die Palette keinen Tutor mehr.
+        if (suite_switch::is_off()) {
+            return;
+        }
         if (!self::sitewide_tutor_allowed_on_page()) {
             return;
         }
@@ -85,6 +80,11 @@ final class hook_callbacks {
         if (!has_capability('block/elediaai_tutor:use', $context)) {
             return;
         }
+        // No tutor in a secure quiz window, in Safe Exam Browser, or beside a
+        // running attempt unless the tutor is set to stay open there (#304).
+        if (exam_guard::blocks_page($PAGE, $instance)) {
+            return;
+        }
 
         // For the global hook, configuration problems are silent. The block and
         // configuration shell still surface actionable messages to managers.
@@ -104,45 +104,6 @@ final class hook_callbacks {
         // Outside a block region only a floating launcher has a place (#260).
         $instance[branding::OUTSIDE_BLOCK_REGION] = true;
         $hook->add_html(widget::render($context, $courseid, $instance));
-    }
-
-    /**
-     * Inject an admin-only navbar launcher that opens the tutor dashboard.
-     *
-     * @param before_standard_top_of_body_html_generation $hook
-     */
-    public static function inject_admin_launcher(before_standard_top_of_body_html_generation $hook): void {
-        global $PAGE;
-
-        if (!isloggedin() || isguestuser()) {
-            return;
-        }
-        if (in_array($PAGE->pagelayout, ['login', 'popup', 'embedded', 'maintenance'], true)) {
-            return;
-        }
-        if (!has_capability('moodle/site:config', \core\context\system::instance())) {
-            return;
-        }
-
-        $url = (new moodle_url('/local/elediaai_core/health.php'))->out(false);
-        $label = get_string('navbar_dashboard_label', 'block_elediaai_tutor');
-        $PAGE->requires->js_call_amd('block_elediaai_tutor/admin_launcher', 'init');
-        $hook->add_html(
-            '<div id="eat-admin-launcher-host" class="eat-admin-launcher-host" hidden>' .
-                // The nav-link and icon-no-margin classes are what core's own toggles carry
-                // (see message/templates/message_popover.mustache), so colour, size
-                // and hover come from the theme rather than from this plugin.
-                '<a class="nav-link icon-no-margin eat-admin-launcher-host__link" ' .
-                    'href="' . s($url) . '" title="' . s($label) . '" ' .
-                    'aria-label="' . s($label) . '">' .
-                    // Moodle's own icon markup, so the launcher matches the size,
-                    // weight and colour of the neighbouring navbar icons instead of
-                    // sitting next to them as a stroked SVG in a different style.
-                    '<i class="icon fa fa-robot" aria-hidden="true"></i>' .
-                    '<span class="sr-only">' . s($label) . '</span>' .
-                '</a>' .
-            '</div>'
-        );
     }
 
     /**
@@ -173,16 +134,14 @@ final class hook_callbacks {
         if ($PAGE->user_is_editing()) {
             return false;
         }
-        // The course front page renders the real block region. Let that instance
-        // own the UI so per-instance overrides remain visible there.
-        if (str_starts_with((string) $PAGE->pagetype, 'course-view-')) {
-            return false;
-        }
-        // The same holds wherever a tutor block is placed on the page, not only
-        // on course pages. The front page (site-index) is a course page in
-        // everything but its page type: a block in its region rendered its own
-        // launcher with its own settings, and the site-wide one came on top
-        // with the site defaults -- two launchers (#207).
+        // Genau ein Einstieg je Seite (task61, feat19.AC03): wo ein Tutor-Block
+        // auf der Seite steht, ist er der Einstieg (die Karte), und der
+        // websiteweite bleibt weg -- auf Kursseiten wie ueberall sonst. Die
+        // Website-Startseite (site-index) ist eine Kursseite in allem ausser
+        // dem Seitentyp (#207). Frueher galt fuer `course-view-*` pauschal
+        // „nie“, auch ohne Block auf der Seite: liegt der Block eines Kurses
+        // nur in einer Aktivitaet (widget::course_has_tutor()), hatte die
+        // Kursseite dann gar keinen Einstieg.
         if (self::page_has_tutor_block()) {
             return false;
         }

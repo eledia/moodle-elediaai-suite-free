@@ -164,6 +164,53 @@ class branding {
     }
 
     /**
+     * The `--eac-*` tokens that carry colour.
+     *
+     * Every token of the colour groups (accent, surfaces, text, bubbles,
+     * states) whose type is a colour, plus the translucent washes of those
+     * groups (overlays, code background, backdrop, hover wash, focus ring) --
+     * they are colours written as `rgba()`. Font, type sizes, shape and
+     * shadows are not colours: setting them keeps a tutor following the page.
+     *
+     * @return string[] Token names.
+     */
+    public static function colour_token_names(): array {
+        $names = [];
+        foreach (registry::all() as $entry) {
+            if ($entry['token'] === null) {
+                continue;
+            }
+            $colourgroup = in_array($entry['group'], ['accent', 'surfaces', 'states', 'bubbles'], true);
+            if ($entry['type'] === 'colour' || ($colourgroup && $entry['type'] === 'cssvalue')) {
+                $names[] = $entry['token'];
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * Whether a tutor with these resolved tokens follows the colours of the page (#275).
+     *
+     * Ja, solange niemand eine Farbe gesetzt hat -- weder die Website noch die
+     * Instanz noch ein Chat-Design. Dann folgt der Tutor den --eai-*-Token
+     * und damit auch `data-bs-theme="dark"`. Eine einzige gesetzte Farbe
+     * genuegt fuer "nein": ein halb eingefaerbter Tutor, dessen Akzent fest
+     * bleibt und dessen Flaechen mit dem Modus wechseln, waere schlechter
+     * lesbar als einer, der ganz so bleibt, wie man ihn eingestellt hat.
+     *
+     * @param array<string, string> $tokens Resolved `--eac-*` map (design and branding merged).
+     * @return bool
+     */
+    public static function follows_suite(array $tokens): bool {
+        foreach (self::colour_token_names() as $name) {
+            if (isset($tokens[$name]) && trim((string) $tokens[$name]) !== '') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Whether a launcher style floats in the corner of the page.
      *
      * Both floating styles are portalled to <body>, hide the empty block

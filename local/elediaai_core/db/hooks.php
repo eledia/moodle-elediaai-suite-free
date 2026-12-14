@@ -33,13 +33,11 @@ $callbacks = [
         'priority' => 500,
     ],
     [
-        // Without this the suite is unreachable on any theme that hides the
-        // launcher pill -- theme_elediaai does exactly that, by design.
-        'hook' => \core\hook\navigation\primary_extend::class,
-        'callback' => \local_elediaai_core\hook_callbacks::class . '::extend_primary_navigation',
+        'hook' => \core\hook\output\before_standard_head_html_generation::class,
+        'callback' => \local_elediaai_core\hook_callbacks::class . '::tint_ai_chooser_icons',
     ],
     [
         'hook' => \core\hook\output\before_standard_head_html_generation::class,
-        'callback' => \local_elediaai_core\hook_callbacks::class . '::tint_ai_chooser_icons',
+        'callback' => \local_elediaai_core\hook_callbacks::class . '::line_memory',
     ],
 ];

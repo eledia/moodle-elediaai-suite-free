@@ -270,6 +270,8 @@ class observer {
      * @param int $cmid The course module ID.
      */
     private static function queue_ingestion(int $courseid, int $cmid): void {
+        // Auch bei abgeschalteter Funktion: der Auftrag stellt sich dann selbst
+        // zurueck (local\deferral), so geht keine Aenderung verloren.
         $task = new task\ingest_module_task();
         $task->set_custom_data([
             'courseid' => $courseid,

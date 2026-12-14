@@ -69,6 +69,21 @@ class block_elediaai_tutor extends block_base {
     }
 
     /**
+     * No new tutor blocks while the suite has the tutor switched off.
+     *
+     * Existing instances stay where they are and render nothing.
+     *
+     * @param moodle_page $page The page the block would be added to.
+     * @return bool
+     */
+    public function user_can_addto($page) {
+        if (\block_elediaai_tutor\local\suite_switch::is_off()) {
+            return false;
+        }
+        return parent::user_can_addto($page);
+    }
+
+    /**
      * Hide Moodle's block title chrome.
      *
      * The widget renders its own polished header (avatar, persona, presence and
@@ -114,8 +129,7 @@ class block_elediaai_tutor extends block_base {
             return $this->content;
         }
         // Switched off in the suite's feature list: the block renders nothing.
-        $registry = '\\local_elediaai_core\\feature\\registry';
-        if (class_exists($registry) && !$registry::is_enabled('tutor')) {
+        if (\block_elediaai_tutor\local\suite_switch::is_off()) {
             $this->content->text = '';
             return $this->content;
         }
@@ -131,12 +145,23 @@ class block_elediaai_tutor extends block_base {
         // On the Dashboard (/my/) the widget may render its hero variant; the
         // registry toggle 'dashboardenabled' decides whether it actually does.
         $instance['dashboard'] = $this->page->pagetype === 'my-index';
+        // In its region the block shows the card instead of a lone start button (task60).
+        $instance[\block_elediaai_tutor\local\block_card::IN_BLOCK] = true;
+
+        // No tutor in a secure quiz window, in Safe Exam Browser, or beside a
+        // running attempt unless this tutor is set to stay open there (#304).
+        // Before the configuration notice: an exam page gets no tutor at all.
+        if (\block_elediaai_tutor\local\exam_guard::blocks_page($this->page, $instance)) {
+            $this->content->text = '';
+            return $this->content;
+        }
 
         // Surface configuration problems to those who can fix them; everyone else
         // gets a friendly unavailable notice instead of a broken widget.
         $canmanage = has_capability('block/elediaai_tutor:manage', $context);
         $configerror = widget::config_error($courseid, $instance);
         if ($configerror !== null) {
+            widget::report_config_error($context, $courseid, $instance);
             // Mit schwebendem Startknopf sitzt der Block in der meist
             // geschlossenen Blockleiste; der Hinweis stand dort, wo ihn niemand
             // sah, und der Tutor war fuer alle einfach verschwunden. Er erscheint

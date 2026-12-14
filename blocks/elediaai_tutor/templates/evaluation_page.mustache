@@ -1,0 +1,62 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/evaluation_page
+
+    The page "KI-Auswertung" of a course (feat18, task53, task54): metrics,
+    feedback, topics with their gaps, the hints of the pilot (task59) and the AI analysis, counted without
+    names; each section with its own small-number protection and empty state.
+
+    Context variables required for this template:
+    * courseid - The course
+    * filters - Rendered period selector (HTML)
+    * windowlabel - "Last N days"
+    * insightsurl - The core's course insights, empty when not offered
+    * metrics - See evaluation_metrics
+    * feedback - See evaluation_feedback
+    * topics - See evaluation_topics
+    * nudges - See evaluation_nudges; absent while the pilot of proactive hints is off and nothing was sent
+
+    Example context (json):
+    {
+        "courseid": 42,
+        "filters": "",
+        "windowlabel": "Last 30 days",
+        "insightsurl": "https://example.com/local/elediaai_core/course_insights.php?courseid=42",
+        "metrics": {"nodata": false, "smallnumber": false, "hasvalues": true, "smallnumbertext": "",
+            "figures": [{"key": "groundedpct", "label": "Answers based on course material", "value": "60 %", "nodata": false}]},
+        "feedback": {"nodata": true, "smallnumber": false, "hasvalues": false, "smallnumbertext": ""},
+        "topics": {"nodata": false, "smallnumber": true, "hasvalues": false,
+            "smallnumbertext": "Fewer than 5 different persons asked questions in the last 30 days. To protect them, no values are shown."}
+    }
+}}
+<div class="eat-admin eat-report eat-report-evaluation" data-region="evaluation">
+    <div class="eat-report-evaluation-head">
+        <p class="eat-report-evaluation-intro">{{#str}}evaluation_intro, block_elediaai_tutor{{/str}}</p>
+        <div class="eat-report-evaluation-filters" data-region="evaluation-filters">{{{filters}}}</div>
+        {{#insightsurl}}
+            <p class="eat-report-evaluation-waypoint">
+                <a href="{{insightsurl}}" data-region="evaluation-insights">{{#str}}evaluation_open_insights, block_elediaai_tutor{{/str}}</a>
+            </p>
+        {{/insightsurl}}
+    </div>
+    {{#metrics}}{{> block_elediaai_tutor/evaluation_metrics}}{{/metrics}}
+    {{#feedback}}{{> block_elediaai_tutor/evaluation_feedback}}{{/feedback}}
+    {{#topics}}{{> block_elediaai_tutor/evaluation_topics}}{{/topics}}
+    {{#nudges}}{{> block_elediaai_tutor/evaluation_nudges}}{{/nudges}}
+    {{> block_elediaai_tutor/copilot_section}}
+</div>

@@ -58,6 +58,21 @@ class token_provider {
     }
 
     /**
+     * Whether the administration switched the MCP connector off in the suite.
+     *
+     * Not the same as "not installed": the token still identifies the person
+     * to the backend (LiteRAG resolves the user from it), so it is still
+     * issued. What stops are the tool calls back into Moodle, which the MCP
+     * endpoint would answer with 503 -- the engine sends such turns without
+     * tools ({@see \local_elediaai_chatengine\chat_service}).
+     *
+     * @return bool
+     */
+    public static function is_mcp_switched_off(): bool {
+        return !\local_elediaai_core\feature\registry::is_enabled('mcp');
+    }
+
+    /**
      * Assert that the connector is correctly configured, or throw.
      *
      * Used by the external functions to fail fast with an admin-actionable

@@ -92,7 +92,8 @@ class moodle_quiz_info implements ai_tool {
             . '"how did my last attempt go?" and to plan revision. my_grade and attempt grades are null '
             . 'while Moodle does not show them to the user: grade_withheld is true when a value exists but '
             . 'is not released yet, and false when there is no value yet (also for an attempt in progress). '
-            . 'Never report a withheld value as "no grade" or as 0. ' . response_budget::DESCRIPTION_SENTENCE;
+            . 'Never report a withheld value as "no grade" or as 0. In the attempt history attempt_id is the id for the '
+            . 'quiz tools and attempt is only the running number. ' . response_budget::DESCRIPTION_SENTENCE;
     }
 
     /**

@@ -55,4 +55,15 @@ $capabilities = [
             'user' => CAP_ALLOW,
         ],
     ],
+    // Find existing questions in question banks and build a quiz from them with
+    // the MCP tools moodle_questions_search and moodle_quiz_create (#246).
+    // Needed in addition to the Moodle question and quiz capabilities, which
+    // keep deciding which questions a person may see and use.
+    'webservice/elediamcp:usequestiontools' => [
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
 ];

@@ -114,6 +114,12 @@ class curl_transport implements transport {
         require_once($CFG->libdir . '/filelib.php');
 
         $collected = '';
+        // An exception the chunk handler throws -- the person stopped the
+        // answer (feat10) -- must end the transfer, not only the handler. Let
+        // through, PHP would keep the exception pending while cURL went on
+        // reading the whole answer from the backend. Returning 0 makes cURL
+        // abort the transfer; the exception is thrown once it has returned.
+        $failure = null;
         $curl = new curl($this->ignoresecurity ? ['ignoresecurity' => true] : []);
         $options = [
             'CURLOPT_TIMEOUT' => $timeout,
@@ -121,15 +127,26 @@ class curl_transport implements transport {
             'CURLOPT_FOLLOWLOCATION' => 0,
             'CURLOPT_HTTPHEADER' => $headers,
             // Without this cURL buffers the whole response before returning.
-            'CURLOPT_WRITEFUNCTION' => function ($ch, string $chunk) use (&$collected, $onchunk): int {
+            'CURLOPT_WRITEFUNCTION' => function ($ch, string $chunk) use (&$collected, $onchunk, &$failure): int {
+                if ($failure !== null) {
+                    return 0;
+                }
                 $collected .= $chunk;
-                $onchunk($chunk);
+                try {
+                    $onchunk($chunk);
+                } catch (\Throwable $e) {
+                    $failure = $e;
+                    return 0;
+                }
                 // Confirm every byte, or cURL aborts the transfer.
                 return strlen($chunk);
             },
         ];
 
         $curl->post($url, $body, $options);
+        if ($failure !== null) {
+            throw $failure;
+        }
         $info = $curl->get_info();
         $errno = $curl->get_errno();
         $error = $curl->error ?? '';

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="blocks/elediaai_tutor/db" VERSION="20260919" COMMENT="eLeDia.ai Tutor block database schema."
+<XMLDB PATH="blocks/elediaai_tutor/db" VERSION="20261201" COMMENT="eLeDia.ai Tutor block database schema."
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -52,6 +52,69 @@
       <INDEXES>
         <INDEX NAME="shortname" UNIQUE="true" FIELDS="shortname" COMMENT="One profile per machine name."/>
         <INDEX NAME="sortorder" UNIQUE="false" FIELDS="sortorder" COMMENT="Listing order."/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="block_elediaai_tutor_usage" COMMENT="Pseudonymous usage measurement of the tutor (feat12, task33): one row per counted action (opening the tutor, a suggested question, a source, an answer style). Holds no user id and no time finer than the day; askerkey is the salted pseudonym of local_elediaai_core, so persons can be counted (small-number protection) but not named. Pruned with the retention of the core turn log.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Course the tutor was used in, 0 for the global chat."/>
+        <FIELD NAME="blockinstanceid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Block instance the action happened in, 0 for a surface without one."/>
+        <FIELD NAME="eventname" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false" COMMENT="What was counted: open, starter, source, style, action, followup or feedback (usage_meter::EVENTS)."/>
+        <FIELD NAME="eventvalue" TYPE="char" LENGTH="32" NOTNULL="false" SEQUENCE="false" COMMENT="Optional short value, e.g. the chosen answer style. Never free text."/>
+        <FIELD NAME="askerkey" TYPE="char" LENGTH="64" NOTNULL="true" SEQUENCE="false" COMMENT="Salted pseudonym of the person (local_elediaai_core pseudonym::for_user). Never displayed, never resolved."/>
+        <FIELD NAME="daystart" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Midnight (server time) of the day the action happened; no finer time is stored."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="courseid-daystart" UNIQUE="false" FIELDS="courseid, daystart" COMMENT="Counts per course and period."/>
+        <INDEX NAME="eventname-daystart" UNIQUE="false" FIELDS="eventname, daystart" COMMENT="Site-wide counts per action and period, retention pruning."/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="block_elediaai_tutor_feedback" COMMENT="Feedback on single tutor answers (feat14, task45): one row per person and answer, helpful or not helpful, for not helpful optionally one reason from a fixed list, never free text. The answer is the chat engine's message id, so feedback works for answers restored from the history as well. Personal (one per person and answer, export, erasure); teachers see it only aggregated. Kept as long as the core turn log.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The person who gave the feedback; the owner of the conversation."/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Course of the conversation, 0 for the global chat."/>
+        <FIELD NAME="contextid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Context of the conversation (course or system); privacy export and erasure per context."/>
+        <FIELD NAME="blockinstanceid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Block instance the feedback was given in, 0 for a surface without one."/>
+        <FIELD NAME="threadid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The conversation (local_elediaai_chateng_thread.id)."/>
+        <FIELD NAME="messageid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The answer (local_elediaai_chateng_msg.id, the engine's message id)."/>
+        <FIELD NAME="rating" TYPE="int" LENGTH="1" NOTNULL="true" SEQUENCE="false" COMMENT="1 = helpful, -1 = not helpful."/>
+        <FIELD NAME="reason" TYPE="char" LENGTH="20" NOTNULL="false" SEQUENCE="false" COMMENT="With not helpful optionally one of wrong, unclear, offtopic, source, other; null otherwise."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="When the feedback was first given."/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="When it was last changed; the retention clock."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid-messageid" UNIQUE="true" FIELDS="userid, messageid" COMMENT="One feedback per person and answer."/>
+        <INDEX NAME="courseid-timemodified" UNIQUE="false" FIELDS="courseid, timemodified" COMMENT="Aggregates per course and period, retention pruning."/>
+        <INDEX NAME="contextid" UNIQUE="false" FIELDS="contextid" COMMENT="Privacy export and erasure per context."/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="block_elediaai_tutor_nudgelog" COMMENT="Log of the proactive hints of the voluntary pilot (feat16, task58): one row per hint sent to a person, so the same occasion is never sent twice and the weekly limits hold. Holds no message text. Personal (export and erasure per person in the course context); teachers see only counts per occasion.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The person the hint was sent to."/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The course the occasion belongs to."/>
+        <FIELD NAME="blockinstanceid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="The tutor instance that sent the hint; its link leads there."/>
+        <FIELD NAME="occasion" TYPE="char" LENGTH="32" NOTNULL="true" SEQUENCE="false" COMMENT="The occasion, e.g. deadline_approaching or unanswered_forum."/>
+        <FIELD NAME="objectid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="The object of the occasion: course module id for a due date, discussion id for a forum question."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="When the hint was sent."/>
+        <FIELD NAME="clicked" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 once the person followed the link of the hint."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid-courseid-occasion-objectid" UNIQUE="true" FIELDS="userid, courseid, occasion, objectid" COMMENT="The same occasion is never sent twice."/>
+        <INDEX NAME="userid-timecreated" UNIQUE="false" FIELDS="userid, timecreated" COMMENT="Weekly limit per person."/>
+        <INDEX NAME="courseid-timecreated" UNIQUE="false" FIELDS="courseid, timecreated" COMMENT="Counts per course for the evaluation."/>
       </INDEXES>
     </TABLE>
   </TABLES>

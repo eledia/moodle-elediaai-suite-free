@@ -18,7 +18,7 @@ configured in `local_elediaai_sources` (external RAG agent or LiteRAG).
 | Release | see `version.php` |
 | Moodle | 4.5 to 5.2 (`$plugin->supported = [405, 502]`) |
 | Required plugin | `local_elediaai_core` |
-| Used when present | `local_elediaai_sources`, `webservice_elediamcp`, `local_literag`, `local_aitransparency`, `local_elediaai_guide` |
+| Used when present | `local_elediaai_sources`, `webservice_elediamcp`, `local_literag`, `local_aitransparency` |
 
 ## Installation
 

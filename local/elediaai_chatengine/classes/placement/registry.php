@@ -56,15 +56,23 @@ class registry {
     /**
      * The placement for a component, or a failure naming it.
      *
+     * Der Engpass fuer den Suite-Schalter: Senden, Streamen, Verlauf, Liste
+     * und Loeschen laufen alle hier durch. Hat die Administration jede
+     * Funktion der Komponente abgeschaltet (Tutor-Block, KI-Chat, Elli, jedes
+     * kuenftige Placement), endet jeder dieser Wege hier -- ohne dass das
+     * Placement selbst daran denken muss.
+     *
      * @param string $component Frankenstyle component name.
      * @return placement The implementation.
      * @throws \coding_exception When the component is not a placement.
+     * @throws \moodle_exception When the component's suite features are switched off.
      */
     public static function require_placement(string $component): placement {
         $placement = self::get($component);
         if ($placement === null) {
             throw new \coding_exception('Not a chat engine placement: ' . $component);
         }
+        \local_elediaai_core\feature\registry::require_component_enabled($component);
 
         return $placement;
     }

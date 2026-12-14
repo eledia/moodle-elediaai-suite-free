@@ -47,6 +47,11 @@ class reconcile_all_task extends \core\task\scheduled_task {
      * @return void
      */
     public function execute(): void {
+        if (\local_elediaai_sources\local\suite_switch::is_off()) {
+            mtrace('  [local_elediaai_sources] Reconcile skipped: '
+                . get_string('feature_disabled', 'local_elediaai_core'));
+            return;
+        }
         if (!sink_manager::active()->is_configured()) {
             mtrace('local_elediaai_sources: no ingestion destination configured — skipping reconcile.');
             return;

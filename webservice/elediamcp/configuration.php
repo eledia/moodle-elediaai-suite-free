@@ -22,7 +22,7 @@
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-require_once(__DIR__ . '/../../../config.php');
+require_once(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/formslib.php');
 require_once($CFG->dirroot . '/webservice/lib.php');
 
@@ -207,6 +207,7 @@ $current = (object) [
         ? get_config('webservice_elediamcp', 'expose_raw_functions') : 0),
     'rate_limit_per_minute' => get_config('webservice_elediamcp', 'rate_limit_per_minute') ?: 60,
     'rate_limit_per_hour' => get_config('webservice_elediamcp', 'rate_limit_per_hour') ?: 600,
+    'rate_limit_ip_with_token' => (int) security::rate_limit_ip_with_token(),
     'max_request_size' => get_config('webservice_elediamcp', 'max_request_size') ?: 1048576,
     'response_max_chars' => response_budget::max_chars(),
     'tools_page_size' => get_config('webservice_elediamcp', 'tools_page_size') ?: 50,
@@ -221,6 +222,8 @@ $current = (object) [
     'oauth_refresh_enabled' => (int) security::oauth_refresh_enabled(),
     'oauth_refresh_ttl' => security::oauth_refresh_ttl(),
     'oauth_refresh_grace' => security::oauth_refresh_grace(),
+    'questions_scope' => security::questions_scope(),
+    'help_language_fallback' => (int) security::help_language_fallback(),
 ];
 $mform->set_data($current);
 
@@ -243,6 +246,7 @@ if ($data = $mform->get_data()) {
     set_config('expose_raw_functions', empty($data->expose_raw_functions) ? 0 : 1, 'webservice_elediamcp');
     set_config('rate_limit_per_minute', max(0, (int) $data->rate_limit_per_minute), 'webservice_elediamcp');
     set_config('rate_limit_per_hour', max(0, (int) $data->rate_limit_per_hour), 'webservice_elediamcp');
+    set_config('rate_limit_ip_with_token', empty($data->rate_limit_ip_with_token) ? 0 : 1, 'webservice_elediamcp');
     set_config('max_request_size', max(0, (int) $data->max_request_size), 'webservice_elediamcp');
     set_config(
         'response_max_chars',
@@ -263,6 +267,14 @@ if ($data = $mform->get_data()) {
     set_config('oauth_refresh_enabled', empty($data->oauth_refresh_enabled) ? 0 : 1, 'webservice_elediamcp');
     set_config('oauth_refresh_ttl', max(HOURSECS, min(365 * DAYSECS, (int) $data->oauth_refresh_ttl)), 'webservice_elediamcp');
     set_config('oauth_refresh_grace', max(0, min(300, (int) $data->oauth_refresh_grace)), 'webservice_elediamcp');
+    set_config(
+        'questions_scope',
+        $data->questions_scope === security::QUESTIONS_SCOPE_ALL
+            ? security::QUESTIONS_SCOPE_ALL : security::QUESTIONS_SCOPE_COURSE_SHARED,
+        'webservice_elediamcp'
+    );
+
+    set_config('help_language_fallback', empty($data->help_language_fallback) ? 0 : 1, 'webservice_elediamcp');
 
     redirect($url, get_string('configuration_saved', 'webservice_elediamcp'), null, notification::NOTIFY_SUCCESS);
 }

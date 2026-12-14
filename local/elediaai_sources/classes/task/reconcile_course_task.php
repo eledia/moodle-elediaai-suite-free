@@ -32,6 +32,15 @@ class reconcile_course_task extends \core\task\adhoc_task {
      * @return void
      */
     public function execute(): void {
+        if (
+            \local_elediaai_sources\local\suite_switch::is_off()
+            || \local_elediaai_sources\local\deferral::destination_paused()
+        ) {
+            // Abgeschaltet: nicht senden, aber die Zusage behalten.
+            \local_elediaai_sources\local\deferral::defer($this);
+            return;
+        }
+
         $data = $this->get_custom_data();
         $courseid = (int) ($data->courseid ?? 0);
         if ($courseid <= 0) {

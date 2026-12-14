@@ -36,9 +36,6 @@ final class shell {
     /** @var string Settings section key. */
     public const ACTIVE_SETTINGS = 'settings';
 
-    /** @var string Help page section key. */
-    public const ACTIVE_HELP = 'help';
-
     /**
      * Require styles used by the shell and LiteRAG admin UI.
      */
@@ -62,8 +59,8 @@ final class shell {
      *
      * Returned rather than echoed because this plugin's settings live under
      * Moodle's admin tree: a small AMD module moves the header into that
-     * page, so it cannot be printed where the page is built. The help page
-     * uses {@see plugin_page::open()} instead.
+     * page, so it cannot be printed where the page is built. The help lives
+     * on the suite's help page (`local/elediaai_core/doc.php`).
      *
      * @param string $active Active section key.
      * @param string|null $tagline Optional tagline override.

@@ -36,4 +36,25 @@ $tasks = [
         'month' => '*',
         'dayofweek' => '*',
     ],
+    // Pseudonymous usage rows follow the core's turn retention (task33).
+    [
+        'classname' => 'block_elediaai_tutor\\task\\prune_usage',
+        'blocking' => 0,
+        'minute' => 'R',
+        'hour' => '4',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
+    // Proaktive Hinweise des Pilots (task58): stuendlich; die Aufgabe wirkt
+    // nur, wenn der Pilot an ist, im Zeitfenster und an Werktagen.
+    [
+        'classname' => 'block_elediaai_tutor\\task\\send_nudges',
+        'blocking' => 0,
+        'minute' => 'R',
+        'hour' => '*',
+        'day' => '*',
+        'month' => '*',
+        'dayofweek' => '*',
+    ],
 ];

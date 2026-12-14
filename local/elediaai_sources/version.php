@@ -24,12 +24,12 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2026112600;
+$plugin->version   = 2026120900;
 $plugin->requires  = 2024100700;
 $plugin->supported = [405, 502];
 $plugin->component = 'local_elediaai_sources';
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '1.6.4';
+$plugin->release   = '1.6.12';
 
 // Die Design-Token der Suite (--eai-*, --font-size-*) stehen in
 // local_elediaai_core; dieses Plugin liest sie ohne Rueckfallwert. Ohne Core
@@ -38,5 +38,7 @@ $plugin->release   = '1.6.4';
 $plugin->dependencies = [
     // Der Feature-Schalter registry::require_enabled() (K2) kam mit 2026092800,
     // das Aufloesen relativer Bildpfade auf der Hilfeseite mit 2026112501.
-    'local_elediaai_core' => 2026112501,
+    // 2026120901: Kern 1.14.7, die Hilfe liegt auf doc.php des Kerns
+    // (feature_docs::help_url(), doc_access_provider), help.php ist weg.
+    'local_elediaai_core' => 2026120901,
 ];

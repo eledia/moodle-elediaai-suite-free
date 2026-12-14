@@ -109,6 +109,61 @@ class provenance {
     }
 
     /**
+     * One person's records for a batch of outputs, by content hash (#339).
+     *
+     * For a caller that shows stored outputs again -- a chat restoring a
+     * conversation -- and has to find the record each output was marked with
+     * when it was first shown. The key is the one {@see record()} itself
+     * deduplicates on, (contenthash, contextid), so the match is the record the
+     * first display linked to. Only records of the given person, component and
+     * context are returned: a link to somebody else's record, or to one written
+     * elsewhere, would be evidence for an output this person never received.
+     * A record anonymised after the retention window no longer names anybody
+     * and is therefore not returned either.
+     *
+     * One query for the whole batch, none for an empty one.
+     *
+     * @param string $component Generating plugin.
+     * @param int $userid Whose outputs; 0 or less returns nothing.
+     * @param int $contextid Where they were produced.
+     * @param string[] $contenthashes SHA-256 hex of the outputs.
+     * @return record[] Keyed by content hash; hashes without a record are absent.
+     */
+    public static function get_own_by_contenthashes(
+        string $component,
+        int $userid,
+        int $contextid,
+        array $contenthashes
+    ): array {
+        global $DB;
+
+        $hashes = array_values(array_unique(array_filter(
+            array_map('strval', $contenthashes),
+            static fn(string $hash): bool => preg_match('/^[0-9a-f]{64}$/', $hash) === 1
+        )));
+        if ($userid <= 0 || $component === '' || $hashes === []) {
+            return [];
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal($hashes, SQL_PARAMS_NAMED, 'hash');
+        $params += ['component' => $component, 'userid' => $userid, 'contextid' => $contextid];
+        $rows = $DB->get_records_select(
+            self::TABLE,
+            "contenthash {$insql} AND contextid = :contextid AND component = :component AND userid = :userid",
+            $params,
+            'id ASC'
+        );
+
+        // Should a hash have more than one row (two writers racing past the
+        // check in record()), the oldest wins, so the answer is stable.
+        $byhash = [];
+        foreach ($rows as $row) {
+            $byhash[(string) $row->contenthash] ??= record::from_row($row);
+        }
+        return $byhash;
+    }
+
+    /**
      * Recent records, newest first, for the site report.
      *
      * @param int $limit

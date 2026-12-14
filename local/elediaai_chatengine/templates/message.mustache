@@ -23,6 +23,21 @@
     assistant messages, the "html" value is server-sanitised Markdown output and
     is intentionally rendered unescaped (triple-mustache).
 
+    aborted (feat10) marks an answer the person stopped while it was being
+    produced: data-aborted on the wrapper and a note under the text, visible
+    and for screen readers. Without it the output is unchanged.
+
+    Extension point (feat10, task06; docs/contract.md, "Optional extension
+    points"). A placement that shows an answer differently extends this
+    template and replaces one of three blocks; the panel renders its template
+    when ChatPanel.messageTemplate() names it:
+      answersources - the source list of an answer (default: the list below)
+      answeractions - the action row under an answer (default: "Copy")
+      answerfooter  - after the action row; empty by default
+    The child template uses Mustache inheritance on this template's name and
+    fills the block it changes; docs/contract.md shows an example. Without an
+    override the output is byte for byte what it was before.
+
     Example context (json):
     {
         "isuser": false,
@@ -37,6 +52,8 @@
         "noretry": false,
         "aigenerated": true,
         "aisystem": "eLeDia.ai Tutor",
+        "messageid": 42,
+        "aborted": false,
         "sources": [
             {"title": "Week 1 notes", "url": "https://example.com/n", "hasurl": true, "snippet": "..."}
         ],
@@ -59,7 +76,7 @@
     }
 }}
 <div class="{{prefix}}-message {{#isuser}}{{prefix}}-user{{/isuser}}{{#isassistant}}{{prefix}}-assistant{{/isassistant}}{{#failed}} {{prefix}}-failed{{/failed}}"
-     data-region="message" role="article"{{#aigenerated}} data-ai-generated="true" data-ai-system="{{aisystem}}"{{/aigenerated}}>
+     data-region="message" role="article"{{#aigenerated}} data-ai-generated="true" data-ai-system="{{aisystem}}"{{/aigenerated}}{{#messageid}} data-messageid="{{messageid}}"{{/messageid}}{{#aborted}} data-aborted="true"{{/aborted}}>
     <div class="{{prefix}}-meta">
         {{#isassistant}}<span class="{{prefix}}-msg-avatar" aria-hidden="true">
             <img class="{{prefix}}-msg-avatar-img" src="{{avatarurl}}" alt="" width="20" height="20">
@@ -119,6 +136,12 @@
                 {{#failuretext}}<p>{{failuretext}}</p>{{/failuretext}}
                 {{^failuretext}}{{{html}}}{{/failuretext}}
             </div>
+            {{#aborted}}
+                <p class="{{prefix}}-aborted" data-region="aborted-note">
+                    <span aria-hidden="true">{{#str}}answeraborted, local_elediaai_chatengine{{/str}}</span>
+                    <span class="visually-hidden">{{#str}}answeraborted_sr, local_elediaai_chatengine{{/str}}</span>
+                </p>
+            {{/aborted}}
             {{#hasconfirmation}}
                 {{! Generic confirmation card: facts from the tool preview,
                     danger styling when the tool is annotated destructive.
@@ -158,6 +181,7 @@
                     <p class="{{prefix}}-confirmation__hint">{{#str}}confirmation_hint, local_elediaai_chatengine{{/str}}</p>
                 </div>
             {{/hasconfirmation}}
+            {{$answersources}}
             {{#hassources}}
                 <div class="{{prefix}}-sources">
                     <div class="{{prefix}}-sources-title">{{#str}}sources, local_elediaai_chatengine{{/str}}</div>
@@ -176,15 +200,20 @@
                     </ul>
                 </div>
             {{/hassources}}
+            {{/answersources}}
         {{/isassistant}}
     </div>
     {{#isassistant}}
+        {{$answeractions}}
         <div class="{{prefix}}-message-actions">
             <button type="button" class="btn btn-icon btn-sm {{prefix}}-iconbtn"
                     data-action="copy" aria-label="{{copylabel}}" title="{{copylabel}}">
                 <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
             </button>
         </div>
+        {{/answeractions}}
+        {{$answerfooter}}
+        {{/answerfooter}}
     {{/isassistant}}
     {{#failed}}{{^noretry}}
         <div class="{{prefix}}-message-actions">

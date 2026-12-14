@@ -32,21 +32,10 @@ $callbacks = [
         'priority' => 500,
     ],
     [
-        // Offer the full-page tutor home as a selectable Moodle start page.
-        'hook' => \core_user\hook\extend_default_homepage::class,
-        'callback' => \block_elediaai_tutor\hook_callbacks::class . '::add_tutor_home_option',
-        'priority' => 500,
-    ],
-    [
         // Render the learner-facing floating tutor outside Moodle block regions.
         'hook' => \core\hook\output\before_standard_top_of_body_html_generation::class,
         'callback' => \block_elediaai_tutor\hook_callbacks::class . '::inject_sitewide_tutor',
         'priority' => 490,
-    ],
-    [
-        'hook' => \core\hook\output\before_standard_top_of_body_html_generation::class,
-        'callback' => \block_elediaai_tutor\hook_callbacks::class . '::inject_admin_launcher',
-        'priority' => 480,
     ],
     [
         // The "Configure <this tutor block>" action opens the Plugin Shell (the suitable settings UI)

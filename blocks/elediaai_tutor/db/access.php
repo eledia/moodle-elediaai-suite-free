@@ -95,6 +95,17 @@ $capabilities = [
         ],
     ],
 
+    // See the tutor metrics (task34, feat12.AC05/AC06): aggregated, without
+    // names, but about people's use of the tutor -- hence RISK_PERSONAL.
+    'block/elediaai_tutor:viewmetrics' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     // Delete one's own stored conversations.
     'block/elediaai_tutor:deleteownhistory' => [
         'captype' => 'write',

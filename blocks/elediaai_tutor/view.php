@@ -27,6 +27,15 @@
  *   enforced); omit or 0 for global chat at the system context.
  * - embedded (optional bool): use Moodle's chrome-less "embedded" page layout —
  *   pass 1 when opening inside the app or an iframe.
+ * - resume (optional bool): a person continues one of their conversations
+ *   (#297, the link of „Heute“ and {@see \block_elediaai_tutor\local\resume}).
+ *   The page is then the learner's chat, never the administration preview:
+ *   no tutor shell, also for administrators. Which conversation opens is
+ *   named by the fragment `#elediaai-tutor-<scope>-<thread>`, read by the
+ *   chat module.
+ * - hero (optional bool): the dashboard variant, only without a course and
+ *   only while the website switch "Dashboard variant in the app" is on
+ *   (task62, feat19.AC05); the app's main-menu entry asks for it then.
  *
  * @package     block_elediaai_tutor
  * @author      Christopher Reimann <christopher.reimann@eledia.de>
@@ -45,6 +54,8 @@ require(__DIR__ . '/../../config.php');
 
 $courseid = optional_param('courseid', 0, PARAM_INT);
 $embedded = optional_param('embedded', 0, PARAM_BOOL);
+$resume = optional_param(\block_elediaai_tutor\local\resume::PARAM, 0, PARAM_BOOL);
+$herorequested = (bool) optional_param(\block_elediaai_tutor\output\mobile::HERO_PARAM, 0, PARAM_BOOL);
 
 if ($courseid > 0 && $courseid != SITEID) {
     $course = get_course($courseid);
@@ -63,12 +74,15 @@ if ($courseid > 0 && $courseid != SITEID) {
 if (isguestuser()) {
     throw new moodle_exception('noguest');
 }
+$hero = \block_elediaai_tutor\output\mobile::page_hero($herorequested, $courseid);
 require_capability('block/elediaai_tutor:use', $context);
-if (class_exists(\local_elediaai_core\feature\registry::class)) {
-    \local_elediaai_core\feature\registry::require_enabled('tutor');
-}
+\block_elediaai_tutor\local\suite_switch::require_on();
 
+// Die Vorschau der Verwaltung nur fuer ihre eigenen Aufrufe (Reiter, Kachel):
+// wer ein Gespraech fortsetzt, landet im Chat, nicht in der Verwaltung (#297).
 $useshell = !$embedded
+    && !$resume
+    && !$hero
     && $courseid === 0
     && shell::is_available()
     && has_capability('moodle/site:config', \core\context\system::instance());
@@ -78,7 +92,7 @@ $useshell = !$embedded
 // Settings / Tutor / Preview / MCP menu persists for teachers (who lack site:config).
 $blockid = optional_param('blockid', 0, PARAM_INT);
 $useinstanceshell = false;
-if (!$embedded && !$useshell && $blockid > 0 && shell::is_available()) {
+if (!$embedded && !$resume && !$useshell && $blockid > 0 && shell::is_available()) {
     $blockrecord = $DB->get_record('block_instances', ['id' => $blockid, 'blockname' => 'elediaai_tutor']);
     if ($blockrecord && has_capability('block/elediaai_tutor:manage', \core\context\block::instance($blockid))) {
         $useinstanceshell = true;
@@ -86,10 +100,14 @@ if (!$embedded && !$useshell && $blockid > 0 && shell::is_available()) {
 }
 $anyshell = $useshell || $useinstanceshell;
 
-$PAGE->set_url(new moodle_url(
-    '/blocks/elediaai_tutor/view.php',
-    ['courseid' => $courseid, 'embedded' => $embedded]
-));
+$urlparams = ['courseid' => $courseid, 'embedded' => $embedded];
+if ($resume) {
+    $urlparams[\block_elediaai_tutor\local\resume::PARAM] = 1;
+}
+if ($hero) {
+    $urlparams[\block_elediaai_tutor\output\mobile::HERO_PARAM] = 1;
+}
+$PAGE->set_url(new moodle_url('/blocks/elediaai_tutor/view.php', $urlparams));
 if ($useinstanceshell) {
     // Render in the block context (as edit_instance.php / instance_tutor.php do) so the
     // page does not pull in the course's secondary navigation and course-header banner:
@@ -154,6 +172,11 @@ if ($courseid > 0 && !widget::course_has_tutor($courseid)) {
 // ragmode to decide whether grounded mode (and the MCP connector) is required.
 $rendercontext = $context;
 $instancecfg = ['displaymode' => 'embedded'];
+if ($hero) {
+    // The dashboard variant (task62): the widget renders its hero when the
+    // site allows it (dashboardenabled), as on the Dashboard.
+    $instancecfg['dashboard'] = true;
+}
 if ($useinstanceshell) {
     // Mirror the in-page block render (see block_elediaai_tutor::get_content) so the
     // preview reflects THIS instance's saved settings — branding, persona and any
@@ -168,6 +191,7 @@ if ($useinstanceshell) {
 
 $configerror = widget::config_error($courseid, $instancecfg);
 if ($configerror !== null) {
+    widget::report_config_error($context, $courseid, $instancecfg);
     $canmanage = has_capability('block/elediaai_tutor:manage', $context);
     echo $OUTPUT->render_from_template('block_elediaai_tutor/unavailable', [
         'isadmin' => $canmanage,

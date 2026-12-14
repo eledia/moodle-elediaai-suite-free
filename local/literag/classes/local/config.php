@@ -93,10 +93,16 @@ class config {
     public static function is_disabled(): bool {
         // Switched off in the suite's feature list counts like the emergency
         // switch: both endpoints answer 503 and the chat engine finds no backend.
-        $registry = '\\local_elediaai_core\\feature\\registry';
-        if (class_exists($registry) && !$registry::is_enabled('literag')) {
-            return true;
-        }
+        // The one exception is ingest.php's delete action, see there.
+        return suite_switch::is_off() || self::is_emergency_disabled();
+    }
+
+    /**
+     * Whether the administrator pulled LiteRAG's own emergency switch.
+     *
+     * @return bool
+     */
+    public static function is_emergency_disabled(): bool {
         return self::bool('emergency_disable', false);
     }
 

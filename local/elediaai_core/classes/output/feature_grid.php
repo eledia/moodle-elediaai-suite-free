@@ -27,6 +27,8 @@ namespace local_elediaai_core\output;
 use html_writer;
 use local_elediaai_core\feature\descriptor;
 use local_elediaai_core\feature\registry;
+use local_elediaai_core\local\feature_docs;
+use local_elediaai_core\local\feature_switch;
 use local_elediaai_core\output\lucide_icon;
 use moodle_url;
 
@@ -38,59 +40,28 @@ class feature_grid {
     /** @var string Drawn when a feature names an icon the sprite does not have. */
     private const ICON_FALLBACK = 'cube';
 
+    /** @var string Modifier of a card whose feature is switched off. */
+    public const CARD_OFF = 'lh-ai-suite-card--off';
+
+    /** @var string Modifier of a card that opens a tool (see opens_tool()). */
+    public const CARD_OPENS = 'lh-ai-suite-card--opens';
+
+    /** @var string Lucide name of the arrow behind a title that opens a tool. */
+    private const ARROW_ICON = 'arrow-right';
+
+    /** @var string Lucide name of the book that leads to a plugin's documentation. */
+    private const DOC_ICON = 'book';
+
+    /** @var array<string, \stdClass|null> Release and version per component, once per request. */
+    private static array $versions = [];
+
     /**
-     * CSS for the suite-wide feature-card grid and audience legend.
+     * CSS for the suite-wide feature-card grid and its search box.
      *
      * @return string Raw CSS (without a wrapping <style> tag).
      */
     public static function styles(): string {
         return '
-.lh-ai-suite-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    margin: 0 0 1rem;
-}
-.lh-ai-suite-legend__item {
-    align-items: center;
-    background: var(--eai-surface);
-    border: 1px solid var(--lh-border);
-    border-radius: var(--eai-radius-pill);
-    color: var(--lh-muted);
-    display: inline-flex;
-    font-size: var(--font-size-small);
-    font-weight: 700;
-    gap: .4rem;
-    line-height: 1.2;
-    padding: .35rem .7rem;
-    text-decoration: none;
-    transition: border-color 120ms ease, color 120ms ease;
-}
-.lh-ai-suite-legend__item:hover,
-.lh-ai-suite-legend__item:focus-visible {
-    border-color: var(--eai-accent);
-    color: var(--eai-accent);
-    text-decoration: none;
-}
-/* Die gewaehlte Gruppe ist nicht nur farbig, sondern auch gefuellt: eine
-   Farbe allein waere fuer alle, die sie nicht unterscheiden koennen, kein
-   Unterschied.
-
-   Die Fuellung ist --eai-accent-strong und nicht --eai-accent: die
-   Beschriftung ist 14px fett, also Fliesstext, und Weiss auf --eai-accent
-   haelt nur 3,01:1. Gemessen am 06.09.2026 -- mit dem tieferen Ton sind es
-   4,52:1. */
-.lh-ai-suite-legend__item--current {
-    background: var(--eai-accent-strong);
-    border-color: var(--eai-accent-strong);
-    color: var(--eai-accent-ink);
-}
-.lh-ai-suite-legend__item--current:hover,
-.lh-ai-suite-legend__item--current:focus-visible {
-    background: var(--eai-accent-strong-hover);
-    border-color: var(--eai-accent-strong-hover);
-    color: var(--eai-accent-ink);
-}
 .lh-ai-suite-controls {
     align-items: center;
     display: flex;
@@ -124,8 +95,8 @@ class feature_grid {
     outline: 2px solid var(--eai-accent);
     outline-offset: 1px;
 }
-/* Uniform, calm icon tiles (round, soft grey, slate glyph) — the audience is
-   carried by the per-card audience label, so the
+/* Uniform, calm icon tiles (round, soft grey, slate glyph) — the group is
+   carried by the section heading, so the
    grid reads clean instead of a patchwork of pastel colours. */
 .lh-plugin-card__icon {
     align-items: center;
@@ -241,75 +212,131 @@ class feature_grid {
     height: 1.7rem;
     width: 1.7rem;
 }
-.lh-ai-suite-card__audience {
-    color: var(--lh-muted);
-    font-size: var(--font-size-small);
-    font-weight: 700;
-    letter-spacing: .04em;
-    line-height: 1.2;
-    margin-top: .15rem;
-    text-transform: uppercase;
-}
+/* Die Fusszeile: der Schalter links, die Symbolaktionen rechts in einer
+   eigenen Gruppe. Die Gruppe schiebt sich mit margin-left: auto nach rechts,
+   damit die Symbole auch dort stehen, wo die Karte keinen Schalter hat --
+   sonst saesse das Zahnrad einer Lehrkraft-Ansicht links und das einer
+   Admin-Ansicht rechts. */
 .lh-ai-suite-card .lh-plugin-card__actions {
     align-items: center;
     display: flex;
+    gap: .5rem;
     justify-content: space-between;
     margin-top: auto;
     min-height: 48px;
     width: 100%;
 }
-/* Die ganze Kachel ist der Link.
+.lh-ai-suite-card__tools {
+    align-items: center;
+    display: flex;
+    gap: .25rem;
+    margin-left: auto;
+}
+/* Eine Kachel, die ein Werkzeug oeffnet, ist als Ganze der Link.
    Der Titel traegt ihn -- damit hat er einen echten Namen -- und ein ::after
-   legt sich ueber die Karte, so dass jede Stelle klickt, auch das Bild. Der
-   fruehere Pfeilknopf war ein zweites Ziel fuer dasselbe Ziel: doppelt in der
-   Tabreihenfolge, und daneben eine grosse Flaeche, die anklickbar aussah und
-   nichts tat. */
+   legt sich ueber die Karte, so dass jede Stelle klickt, auch das Bild.
+   Kacheln ohne Ziel tragen die Klasse --opens nicht und keinen Link: bis zum
+   27.11.2026 war jede Kachel klickbar, und rund die Haelfte lud dabei nur die
+   Uebersicht neu. Eine Flaeche, die auf den Zeiger antwortet und dann nichts
+   tut, ist schlechter als eine, die ruhig bleibt. */
 .lh-ai-suite-card {
     position: relative;
 }
 .lh-ai-suite-card__link {
     color: inherit;
     text-decoration: none;
+    transition: color .15s ease;
 }
-.lh-ai-suite-card__link::after {
+.lh-ai-suite-card--opens .lh-ai-suite-card__link::after {
     content: "";
     inset: 0;
     position: absolute;
 }
 .lh-ai-suite-card__link:hover {
-    color: var(--eai-accent-text);
+    color: inherit;
     text-decoration: none;
+}
+/* Der Pfeil sagt vor dem Klick, dass die Kachel irgendwohin fuehrt. Er steht
+   im Link (damit er mit dem Titel die Farbe wechselt) und ist fuer
+   Hilfstechnik stumm: der Name des Links ist der Name des Werkzeugs. */
+.lh-ai-suite-card__arrow {
+    display: none;
+}
+.lh-ai-suite-card--opens .lh-ai-suite-card__arrow {
+    display: inline-block;
+    height: .85em;
+    margin-left: .3em;
+    transition: transform .15s ease;
+    vertical-align: -.05em;
+    width: .85em;
+}
+.lh-ai-suite-card--opens:hover .lh-ai-suite-card__link,
+.lh-ai-suite-card--opens .lh-ai-suite-card__link:focus-visible {
+    color: var(--eai-accent-text);
+}
+.lh-ai-suite-card--opens:hover .lh-ai-suite-card__arrow,
+.lh-ai-suite-card--opens .lh-ai-suite-card__link:focus-visible .lh-ai-suite-card__arrow {
+    transform: translateX(3px);
 }
 /* Der Fokusring gehoert um die Karte, nicht um die Ueberschrift: geklickt
    wird die Karte, also muss man am Ring sehen, was man trifft. */
-.lh-ai-suite-card:has(.lh-ai-suite-card__link:focus-visible) {
+.lh-ai-suite-card--opens:has(.lh-ai-suite-card__link:focus-visible) {
     outline: 2px solid var(--eai-accent);
     outline-offset: 2px;
 }
 .lh-ai-suite-card__link:focus-visible {
     outline: none;
 }
-.lh-ai-suite-card:hover {
+.lh-ai-suite-card--opens:hover {
     border-color: var(--eai-accent);
 }
-.lh-ai-suite-card:hover .lh-ai-suite-card__image {
+.lh-ai-suite-card--opens:hover .lh-ai-suite-card__image {
     background: var(--eai-accent-wash);
 }
-/* Das Zahnrad ist ein eigenes Ziel und muss ueber der Klickflaeche liegen. */
-.lh-ai-suite-card__settings {
+/* Eine Symbolaktion der Kachel (Buch, Zahnrad): eine feste,
+   runde Trefferflaeche von 40px, die ueber der Klickflaeche der Karte liegt.
+   Ohne eigene Farbregel erbte sie die Linkfarbe des Wirtsthemes und stand
+   unter Boost blau in einer orangen Karte. Der Rahmen des Kunden gehoert
+   ihm; die Flaeche darin uns. */
+.lh-ai-suite-card__action {
+    align-items: center;
+    border-radius: 50%;
+    color: var(--eai-accent);
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: 2.5rem;
+    justify-content: center;
     position: relative;
+    text-decoration: none;
+    transition: background-color .15s ease, color .15s ease;
+    width: 2.5rem;
     z-index: 1;
 }
-/* Eine Symbolaktion in unserer Karte -- ohne Farbregel erbte sie die
-   Linkfarbe des Wirtsthemes und stand unter Boost blau in einer orangen
-   Karte. Der Rahmen des Kunden gehoert ihm; die Flaeche darin uns. */
-.lh-ai-suite-card__settings {
-    color: var(--eai-accent);
-    flex: 0 0 auto;
+.lh-ai-suite-card__action .lucide {
+    height: 1.25rem;
+    transition: transform .2s ease;
+    width: 1.25rem;
 }
-.lh-ai-suite-card__settings:hover,
-.lh-ai-suite-card__settings:focus-visible {
+.lh-ai-suite-card__action:hover,
+.lh-ai-suite-card__action:focus-visible {
+    background: var(--eai-accent-wash);
     color: var(--eai-accent-hover);
+    text-decoration: none;
+}
+.lh-ai-suite-card__action:focus-visible {
+    outline: 2px solid var(--eai-accent);
+    outline-offset: 2px;
+}
+/* Das Zahnrad dreht an: eine Bewegung, die nur dieses Symbol hat und die
+   sagt, dass hier etwas eingestellt wird. */
+.lh-ai-suite-card__settings:hover .lucide,
+.lh-ai-suite-card__settings:focus-visible .lucide {
+    transform: rotate(60deg);
+}
+/* Das Buch hebt sich ein wenig an, als naehme man es aus dem Regal. */
+.lh-ai-suite-card__doc:hover .lucide,
+.lh-ai-suite-card__doc:focus-visible .lucide {
+    transform: translateY(-2px);
 }
 .lh-ai-suite-section__title {
     color: var(--eai-fg);
@@ -339,6 +366,134 @@ class feature_grid {
     margin-top: .15em;
     width: 1em;
 }
+/* Release und Version, nur fuer die Administration: eine leise Zeile unter
+   der Zielgruppe, keine Marke. Tabellarische Ziffern, damit zwei Karten
+   nebeneinander vergleichbar bleiben. */
+.lh-ai-suite-card__version {
+    color: var(--eai-muted);
+    font-size: var(--font-size-caption);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    margin-top: .2rem;
+}
+/* Abgeschaltet (nur fuer die Administration sichtbar). Gedaempft, aber nicht
+   durch Deckkraft auf dem Text: halbtransparente Schrift faellt unter 4,5:1.
+   Gedaempft werden die Flaeche und das Bild; Titel und Text lesen den
+   gedaempften Ton, der den Kontrast haelt. Der gestrichelte Rand sagt es
+   ein zweites Mal, ohne Farbe. */
+.lh-ai-suite-card.lh-ai-suite-card--off {
+    background: var(--eai-bg);
+    border-style: dashed;
+}
+.lh-ai-suite-card--off .lh-ai-suite-card__image {
+    filter: grayscale(1);
+    opacity: .55;
+}
+.lh-ai-suite-card--off .lh-plugin-card__title,
+.lh-ai-suite-card--off .lh-plugin-card__body {
+    color: var(--eai-muted);
+}
+/* Der Schalter. Er liegt wie das Zahnrad ueber der Klickflaeche der Karte. */
+.lh-ai-suite-switch {
+    margin: 0;
+    position: relative;
+    z-index: 1;
+}
+.lh-ai-suite-switch__button {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--eai-radius-pill);
+    color: var(--eai-fg);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: var(--font-size-small);
+    font-weight: 700;
+    gap: .5rem;
+    min-height: 44px;
+    padding: 0 .35rem;
+}
+.lh-ai-suite-switch__button:focus-visible {
+    outline: 2px solid var(--eai-accent);
+    outline-offset: 2px;
+}
+.lh-ai-suite-switch__button[aria-busy="true"] {
+    cursor: progress;
+}
+.lh-ai-suite-switch__track {
+    background: var(--eai-surface);
+    border: 2px solid var(--eai-muted);
+    border-radius: var(--eai-radius-pill);
+    display: inline-block;
+    flex: none;
+    height: 1.5rem;
+    position: relative;
+    transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+    width: 2.75rem;
+}
+.lh-ai-suite-switch__track::after {
+    background: var(--eai-muted);
+    border-radius: 50%;
+    content: "";
+    height: 1rem;
+    left: .15rem;
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    transition: left 120ms ease, background-color 120ms ease, transform 120ms ease;
+    width: 1rem;
+}
+/* Unter dem Zeiger deutet der Knopf an, wohin ein Klick ihn schiebt: an
+   rueckt er nach links, aus nach rechts. Der Ring um die Bahn sagt, dass der
+   Schalter gemeint ist und nicht die Karte darunter. Die erste box-shadow-
+   Zeile ist der Rueckfall fuer Browser ohne color-mix. */
+.lh-ai-suite-switch__button:hover .lh-ai-suite-switch__track,
+.lh-ai-suite-switch__button:focus-visible .lh-ai-suite-switch__track {
+    box-shadow: 0 0 0 4px var(--eai-accent-wash);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--eai-accent) 22%, transparent);
+}
+.lh-ai-suite-switch__button[aria-checked="false"]:hover .lh-ai-suite-switch__track::after,
+.lh-ai-suite-switch__button[aria-checked="false"]:focus-visible .lh-ai-suite-switch__track::after {
+    transform: translate(3px, -50%);
+}
+.lh-ai-suite-switch__button[aria-checked="true"]:hover .lh-ai-suite-switch__track::after,
+.lh-ai-suite-switch__button[aria-checked="true"]:focus-visible .lh-ai-suite-switch__track::after {
+    transform: translate(-3px, -50%);
+}
+.lh-ai-suite-switch__button[aria-checked="true"] .lh-ai-suite-switch__track {
+    background: var(--eai-accent-strong);
+    border-color: var(--eai-accent-strong);
+}
+.lh-ai-suite-switch__button[aria-checked="true"] .lh-ai-suite-switch__track::after {
+    background: var(--eai-accent-ink);
+    left: 1.4rem;
+}
+.lh-ai-suite-switch__button[aria-checked="true"] .lh-ai-suite-switch__state--off,
+.lh-ai-suite-switch__button[aria-checked="false"] .lh-ai-suite-switch__state--on {
+    display: none;
+}
+/* Ohne Bewegung bleibt, was die Farbe sagt: Ring, Akzentflaeche, Titelton.
+   Knopf, Pfeil, Zahnrad und Buch stehen still. */
+@media (prefers-reduced-motion: reduce) {
+    .lh-ai-suite-switch__track,
+    .lh-ai-suite-switch__track::after,
+    .lh-ai-suite-card__arrow,
+    .lh-ai-suite-card__action .lucide {
+        transition: none;
+    }
+    .lh-ai-suite-switch__button:hover .lh-ai-suite-switch__track::after,
+    .lh-ai-suite-switch__button:focus-visible .lh-ai-suite-switch__track::after {
+        transform: translateY(-50%);
+    }
+    .lh-ai-suite-card--opens:hover .lh-ai-suite-card__arrow,
+    .lh-ai-suite-card--opens .lh-ai-suite-card__link:focus-visible .lh-ai-suite-card__arrow,
+    .lh-ai-suite-card__settings:hover .lucide,
+    .lh-ai-suite-card__settings:focus-visible .lucide,
+    .lh-ai-suite-card__doc:hover .lucide,
+    .lh-ai-suite-card__doc:focus-visible .lucide {
+        transform: none;
+    }
+}
 ';
     }
 
@@ -347,16 +502,28 @@ class feature_grid {
      *
      * @param \local_elediaai_core\feature\descriptor[] $features Features to display, keyed by id.
      * @param array $options {
-     *     showaudiencebadge?: bool  Show the per-card audience label (default true).
      *     showsettingsgear?: bool   Show the settings gear-link for users with
      *                               moodle/site:config (default true).
+     *     showadmincontrols?: bool  Show release, version and the on/off switch
+     *                               for users with moodle/site:config (default true).
+     *     switchurl?: moodle_url    Where the switch form posts to (default: the
+     *                               dashboard). Pass the page's own URL, filters
+     *                               included, so the redirect keeps them.
+     *     matching?: string[]       Ids that pass the current filter; the rest
+     *                               is rendered hidden.
+     *     groupbypurpose?: bool     One section per purpose (default true);
+     *                               false draws a single grid without headings.
      * }
      * @return string HTML.
      */
     public static function render(array $features, array $options = []): string {
-        $showaudiencebadge = $options['showaudiencebadge'] ?? true;
         $showsettingsgear = $options['showsettingsgear'] ?? true;
-        $grouped = $options['groupbykind'] ?? true;
+        // Versions and switches are the administration's business. Asked once
+        // here, not per card; null means "draw the card as everybody sees it".
+        $switchurl = ($options['showadmincontrols'] ?? true) && feature_switch::can_switch()
+            ? ($options['switchurl'] ?? new moodle_url('/local/elediaai_core/index.php'))
+            : null;
+        $grouped = $options['groupbypurpose'] ?? true;
         // Ids that pass the current filter. Everything else is rendered but
         // hidden: the page ships every tile so the browser can widen the
         // filter again without a round trip, while a reader without
@@ -367,44 +534,48 @@ class feature_grid {
             && has_capability('moodle/site:config', \core\context\system::instance());
 
         if (!$grouped) {
-            return self::render_grid($features, $showaudiencebadge, $cansiteconfig, $matching);
+            return self::render_grid($features, $cansiteconfig, $matching, $switchurl);
         }
 
-        // Two sections, because there are two sorts of thing here and pretending
-        // otherwise is what made the page look arbitrary. Everything in the first
-        // opens; nothing in the second can, so those cards say where to find the
-        // thing instead of offering a door that is not there.
-        $bykind = [descriptor::KIND_PAGE => [], descriptor::KIND_IN_COURSE => []];
+        // Ein Abschnitt je Zweck, in der Reihenfolge von registry::purposes()
+        // (Entscheidung des Product Owners, 27.11.2026). Vorher teilte die
+        // Seite nach "oeffnen / im Kurs" und filterte zusaetzlich nach
+        // Zielgruppe -- zwei Achsen, von denen keine sagte, wozu ein Werkzeug
+        // da ist. Ob eine Kachel oeffnet oder sagt, wo man sie findet, steht
+        // weiter auf der Kachel selbst (Nutzungshinweis).
+        $bypurpose = array_fill_keys(registry::purposes(), []);
         foreach ($features as $id => $feature) {
-            $bykind[registry::kind($id)][$id] = $feature;
+            $bypurpose[registry::purpose($id)][$id] = $feature;
         }
 
         $html = '';
-        foreach ($bykind as $kind => $group) {
+        foreach ($bypurpose as $purpose => $group) {
             if (empty($group)) {
                 continue;
             }
             // A section whose every tile is filtered away folds up with them,
-            // heading and all -- otherwise the page keeps a promise ("tools you
-            // open") under which nothing stands.
+            // heading and all -- otherwise the page keeps a promise ("Material
+            // and sources") under which nothing stands.
             $empty = $matching !== null
                 && array_intersect(array_keys($group), $matching) === [];
             $html .= html_writer::start_tag('section', [
                 'class' => 'lh-ai-suite-section',
                 'data-region' => 'feature-section',
+                'data-purpose' => $purpose,
+                'aria-labelledby' => 'lh-ai-suite-section-' . $purpose,
                 'hidden' => $empty ? 'hidden' : null,
             ]);
             $html .= html_writer::tag(
                 'h2',
-                get_string('dashboard_kind_' . $kind, 'local_elediaai_core'),
-                ['class' => 'lh-ai-suite-section__title']
+                get_string('dashboard_purpose_' . $purpose, 'local_elediaai_core'),
+                ['class' => 'lh-ai-suite-section__title', 'id' => 'lh-ai-suite-section-' . $purpose]
             );
             $html .= html_writer::tag(
                 'p',
-                get_string('dashboard_kind_' . $kind . '_intro', 'local_elediaai_core'),
+                get_string('dashboard_purpose_' . $purpose . '_intro', 'local_elediaai_core'),
                 ['class' => 'lh-ai-suite-section__intro']
             );
-            $html .= self::render_grid($group, $showaudiencebadge, $cansiteconfig, $matching);
+            $html .= self::render_grid($group, $cansiteconfig, $matching, $switchurl);
             $html .= html_writer::end_tag('section');
         }
 
@@ -415,15 +586,16 @@ class feature_grid {
      * One grid of cards, without a heading of its own.
      *
      * @param \local_elediaai_core\feature\descriptor[] $features
-     * @param bool $showaudiencebadge
      * @param bool $cansiteconfig
+     * @param string[]|null $matching Ids that pass the filter, null for all.
+     * @param moodle_url|null $switchurl Target of the switch form, null without admin controls.
      * @return string HTML.
      */
     private static function render_grid(
         array $features,
-        bool $showaudiencebadge,
         bool $cansiteconfig,
-        ?array $matching = null
+        ?array $matching = null,
+        ?moodle_url $switchurl = null
     ): string {
         $html = html_writer::start_tag('div', [
             'class' => 'lh-plugin-grid lh-plugin-grid--cols-3 lh-ai-suite-grid',
@@ -432,7 +604,7 @@ class feature_grid {
 
         foreach ($features as $id => $feature) {
             $hidden = $matching !== null && !in_array($id, $matching, true);
-            $html .= self::render_card($feature, $showaudiencebadge, $cansiteconfig, $hidden);
+            $html .= self::render_card($feature, $cansiteconfig, $hidden, $switchurl);
         }
 
         $html .= html_writer::end_tag('div');
@@ -441,23 +613,22 @@ class feature_grid {
     }
 
     /**
-     * The search box and the audience filter, above the grid.
+     * The search box above the grid.
      *
-     * The colour legend used to sit here and do nothing but explain. It is
-     * the same four groups a reader wants to filter by, so the legend *is*
-     * the filter now: one control instead of a key next to a control.
+     * The audience pills that stood next to it are gone since 27.11.2026: the
+     * page is divided by purpose now, and the sections already are the
+     * groups. A second grouping as a filter would only cut across them.
      *
      * Server-side, over GET. Twenty-two tiles would filter fine in the
      * browser, but a link that survives being bookmarked and works without
      * JavaScript is worth more than the animation -- and the guide's handbook
      * search next door already works exactly this way.
      *
-     * @param moodle_url $baseurl Page the form and the pills submit to.
+     * @param moodle_url $baseurl Page the form submits to.
      * @param string $query Current search phrase.
-     * @param string $audience Currently selected audience, '' for all.
      * @return string HTML.
      */
-    public static function render_controls(moodle_url $baseurl, string $query = '', string $audience = ''): string {
+    public static function render_controls(moodle_url $baseurl, string $query = ''): string {
         $html = html_writer::start_tag('form', [
             'class' => 'lh-ai-suite-controls',
             'method' => 'get',
@@ -465,16 +636,6 @@ class feature_grid {
             'role' => 'search',
             'data-region' => 'feature-search-form',
         ]);
-
-        // Die Zielgruppe reist als verstecktes Feld mit, damit eine Suche die
-        // gewaehlte Gruppe nicht stillschweigend aufhebt.
-        if ($audience !== '') {
-            $html .= html_writer::empty_tag('input', [
-                'type' => 'hidden',
-                'name' => 'audience',
-                'value' => $audience,
-            ]);
-        }
 
         $html .= html_writer::tag(
             'label',
@@ -502,94 +663,185 @@ class feature_grid {
         );
         $html .= html_writer::end_tag('form');
 
-        $html .= self::render_audience_filter($baseurl, $query, $audience);
-
         return $html;
     }
 
     /**
-     * The four audience groups as filter links, plus "all".
+     * Release and version of the plugin the feature belongs to.
      *
-     * @param moodle_url $baseurl
-     * @param string $query Kept, so filtering does not drop the search.
-     * @param string $audience Currently selected audience, '' for all.
+     * One quiet line in the card's meta area, for the administration only --
+     * the inventory that used to stand under the grid answered the same
+     * question one table away from the tile it was about. Values as Moodle
+     * installed them (`release`, `versiondb`), not as the files on disk say.
+     *
+     * @param descriptor $feature
+     * @return string HTML, or '' when the component is not installed.
+     */
+    private static function render_version(descriptor $feature): string {
+        $component = $feature->component;
+        if (!array_key_exists($component, self::$versions)) {
+            $info = \core_plugin_manager::instance()->get_plugin_info($component);
+            self::$versions[$component] = $info === null || empty($info->versiondb)
+                ? null
+                : (object) ['release' => (string) ($info->release ?? ''), 'version' => (string) $info->versiondb];
+        }
+        $v = self::$versions[$component];
+        if ($v === null) {
+            return '';
+        }
+
+        $visible = $v->release !== '' ? $v->release . ' · ' . $v->version : $v->version;
+        $label = get_string('feature_version', 'local_elediaai_core', (object) [
+            'component' => $component,
+            'release' => $v->release !== '' ? $v->release : '—',
+            'version' => $v->version,
+        ]);
+
+        return html_writer::tag(
+            'div',
+            html_writer::span(s($visible), '', ['aria-hidden' => 'true'])
+                . html_writer::span(s($label), 'sr-only'),
+            [
+                'class' => 'lh-ai-suite-card__version',
+                'title' => $label,
+                'data-region' => 'feature-version',
+            ]
+        );
+    }
+
+    /**
+     * The on/off switch of a card.
+     *
+     * A real form, so it works without JavaScript: it posts the state it
+     * would switch to, and `index.php` writes it and comes back to the same
+     * filtered view. The module `local_elediaai_core/feature_switch` catches
+     * the submit and does the same through the external function, without
+     * leaving the page.
+     *
+     * The button carries `role="switch"` and `aria-checked`; its name is the
+     * feature's, in a visually hidden span, and does not change with the
+     * state -- that is what `aria-checked` is for. "On"/"Off" next to the
+     * track is for the eye and hidden from assistive technology, which hears
+     * the state already.
+     *
+     * @param descriptor $feature
+     * @param bool $enabled Current state.
+     * @param moodle_url $switchurl Where the form posts to.
      * @return string HTML.
      */
-    /**
-     * Die vier Zielgruppen als Pillen, plus "Alle".
-     *
-     * Ohne Farbpunkte, und das ist eine Aenderung gegenueber der Legende, aus
-     * der diese Reihe hervorging. Eine Legende braucht einen Schluessel: der
-     * Punkt zeigte, welche Farbe anderswo welche Gruppe meint. Ein Filter
-     * braucht ihn nicht -- die Pille traegt den Namen der Gruppe im Klartext.
-     *
-     * Gemessen am 06.09.2026 hielten die vier Punkte 1,05:1 bis 1,15:1 gegen
-     * die weisse Pille. Sichtbar waren sie damit nicht, und ihre Farben kamen
-     * auf der Seite kein zweites Mal vor -- zwei von ihnen waren sogar die
-     * Wash-Toene von Akzent und Erfolg, also Rollen, die etwas anderes
-     * bedeuten. Vier Farben, die niemand sieht und die nichts benennen,
-     * sind kein Schluessel.
-     *
-     * @param moodle_url $baseurl Seite, auf die die Pillen zeigen.
-     * @param string $query Aktuelle Suche, damit sie beim Filtern nicht faellt.
-     * @param string $audience Aktuell gewaehlte Gruppe.
-     * @return string
-     */
-    private static function render_audience_filter(moodle_url $baseurl, string $query, string $audience): string {
-        $html = html_writer::start_tag('nav', [
-            'class' => 'lh-ai-suite-legend',
-            'aria-label' => get_string('feature_audience_legend', 'local_elediaai_core'),
+    private static function render_switch(descriptor $feature, bool $enabled, moodle_url $switchurl): string {
+        $label = get_string('feature_switch_label', 'local_elediaai_core', $feature->name);
+
+        $html = html_writer::start_tag('form', [
+            'class' => 'lh-ai-suite-switch',
+            'method' => 'post',
+            'action' => $switchurl->out(false),
+            'data-region' => 'feature-switch-form',
         ]);
-
-        $items = array_merge([''], [
-            registry::AUDIENCE_ADMIN,
-            registry::AUDIENCE_TEACHER,
-            registry::AUDIENCE_DESIGNER,
-            registry::AUDIENCE_STUDENT,
+        $html .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+        $html .= html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'feature', 'value' => $feature->id]);
+        $html .= html_writer::empty_tag('input', [
+            'type' => 'hidden',
+            'name' => 'enabled',
+            'value' => $enabled ? '0' : '1',
+            'data-region' => 'feature-switch-target',
         ]);
+        $html .= html_writer::tag(
+            'button',
+            html_writer::span('', 'lh-ai-suite-switch__track', ['aria-hidden' => 'true'])
+                . html_writer::span(
+                    s(get_string('feature_switch_on', 'local_elediaai_core')),
+                    'lh-ai-suite-switch__state lh-ai-suite-switch__state--on',
+                    ['aria-hidden' => 'true']
+                )
+                . html_writer::span(
+                    s(get_string('feature_switch_off', 'local_elediaai_core')),
+                    'lh-ai-suite-switch__state lh-ai-suite-switch__state--off',
+                    ['aria-hidden' => 'true']
+                )
+                . html_writer::span(s($label), 'sr-only'),
+            [
+                'type' => 'submit',
+                'class' => 'lh-ai-suite-switch__button',
+                'role' => 'switch',
+                'aria-checked' => $enabled ? 'true' : 'false',
+                'title' => $label,
+                'data-region' => 'feature-switch',
+            ]
+        );
+        $html .= html_writer::end_tag('form');
 
-        foreach ($items as $key) {
-            $params = [];
-            if ($query !== '') {
-                $params['q'] = $query;
-            }
-            if ($key !== '') {
-                $params['audience'] = $key;
-            }
-            $url = new moodle_url($baseurl->out_omit_querystring(), $params);
-
-            $label = $key === ''
-                ? get_string('dashboard_audience_all', 'local_elediaai_core')
-                : get_string('feature_audience_' . $key, 'local_elediaai_core');
-            $classes = 'lh-ai-suite-legend__item';
-            $attributes = ['class' => $classes];
-            if ($key === $audience) {
-                $attributes['class'] = $classes . ' lh-ai-suite-legend__item--current';
-                $attributes['aria-current'] = 'true';
-            }
-            $attributes['data-region'] = 'feature-audience';
-            $attributes['data-audience'] = $key;
-            $html .= html_writer::link($url, html_writer::span(s($label)), $attributes);
-        }
-
-        $html .= html_writer::end_tag('nav');
         return $html;
     }
 
     /**
-     * The handbook, opened with one component's chapters on top.
+     * The tool a card opens, whether or not the feature is switched on.
      *
-     * Falls back to the dashboard itself when the guide is absent: a card that
-     * leads nowhere is worse than a card that leads back where you came from.
+     * Only a real destination counts. A `launchurl` that is the feature's own
+     * `configurl` is the settings page under a second name -- the gear already
+     * leads there, and a title doing the same is a second control for one
+     * target. An install tile leads to its install page. A feature outside
+     * the licence (`registry::is_locked`) opens nothing: its pages would turn
+     * the visitor away.
      *
-     * @param string $component Frankenstyle component of the feature.
-     * @return moodle_url
+     * Kept apart from the on/off state because the switch changes that on the
+     * page without a reload, and the module needs to know where the title
+     * would lead once the feature is on again.
+     *
+     * Until 27.11.2026 a card without such a destination led back to the
+     * dashboard -- a click that only reloaded the page it was made on.
+     *
+     * @param descriptor $feature
+     * @return moodle_url|null Null when the card opens nothing.
      */
-    private static function handbook_url(string $component): moodle_url {
-        if (\core_component::get_component_directory('local_elediaai_guide') === null) {
-            return new moodle_url('/local/elediaai_core/index.php');
+    public static function tool_url(descriptor $feature): ?moodle_url {
+        if (registry::is_locked($feature)) {
+            return null;
         }
-        return new moodle_url('/local/elediaai_guide/index.php', ['component' => $component]);
+        if ($feature->installrequired) {
+            return $feature->installurl;
+        }
+        $launch = $feature->launchurl;
+        if ($launch === null) {
+            return null;
+        }
+        if ($feature->configurl !== null && $launch->compare($feature->configurl, URL_MATCH_EXACT)) {
+            return null;
+        }
+        return $launch;
+    }
+
+    /**
+     * Whether the card opens a tool, and so whether its title is a link.
+     *
+     * The one rule for the title: it is a link exactly when it opens a tool.
+     * A switched-off feature opens nothing -- its pages throw
+     * `require_enabled()`.
+     *
+     * @param descriptor $feature
+     * @return bool
+     */
+    public static function opens_tool(descriptor $feature): bool {
+        return self::tool_url($feature) !== null && registry::is_enabled($feature->id);
+    }
+
+    /**
+     * Where the book on the card leads: the plugin's user documentation.
+     *
+     * Null when the plugin ships no `docs/02-user-doc*.md` -- the free package
+     * leaves out what its allow list does not name -- and for placeholders,
+     * whose component stands in for a plugin that is not installed. The rule
+     * lives in {@see feature_docs}, together with the access rule of the page
+     * it leads to, so a book never leads to an error.
+     *
+     * Independent of the switch, the licence and the reader's role: reading
+     * about a feature is something everybody who sees its tile may do.
+     *
+     * @param descriptor $feature
+     * @return moodle_url|null
+     */
+    public static function doc_url(descriptor $feature): ?moodle_url {
+        return feature_docs::url($feature);
     }
 
     /**
@@ -611,6 +863,47 @@ class feature_grid {
      * @param descriptor $feature The feature.
      * @return string
      */
+    /**
+     * The marks in the tile's top right corner, or nothing when it has none.
+     *
+     * Two different questions share the corner: is the tool finished
+     * (maturity), and will it ever reach a customer (distribution). A tile can
+     * carry both, so they sit in one row instead of on top of each other.
+     *
+     * @param descriptor $feature
+     * @return string
+     */
+    private static function render_marks(descriptor $feature): string {
+        $marks = self::render_distribution($feature) . self::render_maturity($feature);
+        if ($marks === '') {
+            return '';
+        }
+
+        return html_writer::tag('span', $marks, ['class' => 'lh-ai-suite-card__marks']);
+    }
+
+    /**
+     * The mark on a tool that stays on eLeDia's own sites.
+     *
+     * Said by the plugin itself (`descriptor::DISTRIBUTION_INTERNAL`), not
+     * looked up in a table here: the core knows no plugins. Shown as text and
+     * not only as a tooltip, because "you will not get this" is the one thing
+     * about the tile a visitor must not miss.
+     *
+     * @param descriptor $feature
+     * @return string
+     */
+    private static function render_distribution(descriptor $feature): string {
+        if (!$feature->is_internal()) {
+            return '';
+        }
+
+        return html_writer::tag('span', s(get_string('feature_distribution_internal', 'local_elediaai_core')), [
+            'class' => 'lh-ai-suite-card__distribution',
+            'title' => get_string('feature_distribution_internal_help', 'local_elediaai_core'),
+        ]);
+    }
+
     /**
      * The quiet mark on a feature that does not call itself finished.
      *
@@ -761,48 +1054,95 @@ class feature_grid {
     }
 
     /**
+     * The card's title: a link when the card opens a tool, plain text otherwise.
+     *
+     * A switchable card with a destination always gets the `<a>`, carrying
+     * the destination in `data-href-on`. Switched off it has no `href` -- an
+     * `<a>` without one is no link, is not focusable and is not announced as
+     * one -- so `local_elediaai_core/feature_switch` only has to set or remove
+     * `href` and the card's `--opens` modifier. Whatever the module draws
+     * after a switch is exactly what this method draws after a reload.
+     *
+     * @param descriptor $feature
+     * @param moodle_url|null $toolurl The card's destination, see tool_url().
+     * @param bool $opens Whether the card opens it now, see opens_tool().
+     * @param bool $switchable Whether the card carries a switch.
+     * @return string HTML.
+     */
+    private static function render_title(
+        descriptor $feature,
+        ?moodle_url $toolurl,
+        bool $opens,
+        bool $switchable
+    ): string {
+        $name = s($feature->name);
+        if ($toolurl === null || (!$opens && !$switchable)) {
+            return $name;
+        }
+
+        $attributes = ['class' => 'lh-ai-suite-card__link'];
+        if ($opens) {
+            $attributes['href'] = $toolurl->out(false);
+        }
+        if ($switchable) {
+            $attributes['data-href-on'] = $toolurl->out(false);
+        }
+
+        return html_writer::tag(
+            'a',
+            $name . lucide_icon::render(self::ARROW_ICON, 'lh-ai-suite-card__arrow'),
+            $attributes
+        );
+    }
+
+    /**
      * One feature card.
      *
      * @param descriptor $feature The feature to draw.
-     * @param bool $showaudiencebadge Whether to print the audience label.
      * @param bool $cansiteconfig Whether the visitor may open settings.
+     * @param bool $hidden Whether the current filter excludes the card.
+     * @param moodle_url|null $switchurl Target of the switch form; null draws no admin controls.
      * @return string
      */
     private static function render_card(
         descriptor $feature,
-        bool $showaudiencebadge,
         bool $cansiteconfig,
-        bool $hidden = false
+        bool $hidden = false,
+        ?moodle_url $switchurl = null
     ): string {
         $cardclasses = 'lh-plugin-card lh-ai-suite-card';
         // Installed, but not part of the licence (#29): shown, dimmed like a
-        // placeholder, and leading to the handbook instead of into a page
-        // that would turn the visitor away.
+        // placeholder, and without a link into a page that would turn the
+        // visitor away (tool_url()).
         $locked = registry::is_locked($feature);
         if ($feature->comingsoon || $feature->installrequired || $locked) {
             $cardclasses .= ' lh-plugin-card--locked';
         }
 
-        // Wer keine eigene Seite hat, fuehrt ins Handbuch -- zu den Kapiteln
-        // dieser Komponente. Bis hierher stand eine Erklaerseite im Kern, die
-        // dieselben Angaben ein zweites Mal ausgab; das Handbuch schreibt das
-        // Plugin selbst, und das Panel daneben zeigt es ohnehin schon.
-        $primaryurl = $feature->installrequired && $feature->installurl !== null
-            ? $feature->installurl
-            : ($feature->launchurl ?? self::handbook_url($feature->component));
-        if ($locked) {
-            $primaryurl = self::handbook_url($feature->component);
+        // Abgeschaltet (27.11.2026): nur die Administration bekommt so eine
+        // Karte zu sehen (registry::dashboard()). Sie bleibt an ihrem Platz,
+        // gedaempft, und fuehrt nicht in die Funktion -- deren Seiten werfen
+        // bei abgeschalteter Funktion require_enabled() eine Ausnahme.
+        $switchable = $switchurl !== null && feature_switch::has_switch($feature);
+        $off = !registry::is_enabled($feature->id);
+        if ($off) {
+            $cardclasses .= ' ' . self::CARD_OFF;
+        }
+        $toolurl = self::tool_url($feature);
+        $opens = self::opens_tool($feature);
+        if ($opens) {
+            $cardclasses .= ' ' . self::CARD_OPENS;
         }
 
         $card = html_writer::start_tag('article', [
             'class' => $cardclasses,
             'role' => 'listitem',
             'data-feature-id' => s($feature->id),
-            // The two values the browser filters on. They carry exactly what
+            // The value the browser filters on. It carries exactly what
             // registry::narrow() reads, so the live filter and the server-side
             // one cannot drift into two different answers.
             'data-search' => registry::search_haystack($feature),
-            'data-audience' => registry::audience($feature->id),
+            'data-feature-name' => $switchable ? $feature->name : null,
             'hidden' => $hidden ? 'hidden' : null,
         ]);
         $card .= self::render_image($feature);
@@ -822,6 +1162,10 @@ class feature_grid {
         //
         // "Installierbar" und "In Vorbereitung" bleiben: die stehen auf
         // wenigen Kacheln und genau das ist ihr Wert.
+        //
+        // Seit 1.6.0 teilt die Seite nach Zweck, nicht mehr nach dieser
+        // Grenze. Die Zeile kommt trotzdem nicht zurueck: wo etwas zu finden
+        // ist, sagt der Nutzungshinweis der Kachel.
         $kicker = null;
         if ($locked) {
             $kicker = get_string('feature_status_locked', 'local_elediaai_core');
@@ -837,23 +1181,29 @@ class feature_grid {
                 ['class' => 'lh-plugin-card__kicker lh-eyebrow lh-eyebrow--upper']
             );
         }
-        // Ein einziger Link je Karte, benannt nach dem Feature, und ein
-        // ::after darueber, das die ganze Kachel zur Klickflaeche macht. Der
-        // fruehere Pfeilknopf war ein zweites Ziel fuer dasselbe Ziel: doppelt
-        // in der Tabreihenfolge, und daneben eine grosse Flaeche, die
-        // anklickbar aussah und nichts tat. Das Zahnrad bleibt ein eigener
-        // Link und liegt per z-index darueber.
+        // Steht auf jeder schaltbaren Karte im Dokument und ist versteckt,
+        // solange die Funktion laeuft: das Modul blendet ihn um, ohne den
+        // Satz ein zweites Mal formulieren zu muessen.
+        if ($switchable || $off) {
+            $card .= html_writer::tag(
+                'div',
+                s(get_string('feature_status_off', 'local_elediaai_core')),
+                [
+                    'class' => 'lh-plugin-card__kicker lh-eyebrow lh-eyebrow--upper',
+                    'data-region' => 'feature-off',
+                    'hidden' => $off ? null : 'hidden',
+                ]
+            );
+        }
         $card .= html_writer::tag(
             'h2',
-            html_writer::link($primaryurl, s($feature->name), ['class' => 'lh-ai-suite-card__link']),
+            self::render_title($feature, $toolurl, $opens, $switchable),
             ['class' => 'lh-plugin-card__title']
         );
-        if ($showaudiencebadge) {
-            $card .= html_writer::tag('div', s(registry::audience_label($feature->id)), [
-                'class' => 'lh-ai-suite-card__audience',
-            ]);
+        if ($switchurl !== null) {
+            $card .= self::render_version($feature);
         }
-        $card .= self::render_maturity($feature);
+        $card .= self::render_marks($feature);
         $card .= html_writer::end_tag('div');
         $card .= html_writer::end_tag('div');
 
@@ -877,20 +1227,49 @@ class feature_grid {
             );
         }
 
-        $actions = html_writer::start_tag('div', ['class' => 'lh-plugin-card__actions']);
+        // Fusszeile: der Schalter links, die Symbolaktionen rechts in einer
+        // eigenen Gruppe (lh-ai-suite-card__tools). Jede Symbolaktion traegt
+        // lh-ai-suite-card__action -- die runde Trefferflaeche und ihr
+        // Hover-Zustand haengen an dieser Klasse, nicht am einzelnen Symbol.
+        $tools = '';
+        // Das Buch zuerst: Lesen darf jede und jeder, die die Kachel sieht --
+        // auch auf abgeschalteten und gesperrten Kacheln, denn gerade dort
+        // ist die Frage "was waere das?" offen. Das Zahnrad folgt dahinter.
+        $docurl = self::doc_url($feature);
+        if ($docurl !== null) {
+            $doclabel = feature_docs::title($feature->component);
+            $tools .= html_writer::link(
+                $docurl,
+                lucide_icon::render(self::DOC_ICON)
+                    . html_writer::tag('span', s($doclabel), ['class' => 'accesshide']),
+                [
+                    'class' => 'lh-ai-suite-card__action lh-ai-suite-card__doc',
+                    'aria-label' => $doclabel,
+                    'title' => $doclabel,
+                ]
+            );
+        }
         if ($cansiteconfig && $feature->configurl !== null) {
-            $actions .= html_writer::link(
+            $tools .= html_writer::link(
                 $feature->configurl,
                 lucide_icon::render('gear')
                     . html_writer::tag('span', s(get_string('feature_settings', 'local_elediaai_core')), [
                         'class' => 'accesshide',
                     ]),
                 [
-                    'class' => 'lh-btn-action lh-ai-suite-card__settings',
+                    'class' => 'lh-ai-suite-card__action lh-ai-suite-card__settings',
                     'aria-label' => get_string('feature_settings', 'local_elediaai_core'),
                     'title' => get_string('feature_settings', 'local_elediaai_core'),
                 ]
             );
+        }
+
+        $actions = html_writer::start_tag('div', ['class' => 'lh-plugin-card__actions']);
+        if ($switchable) {
+            $actions .= self::render_switch($feature, !$off, $switchurl);
+        }
+        if ($tools !== '') {
+            $actions .= html_writer::div($tools, 'lh-ai-suite-card__tools');
         }
         $actions .= html_writer::end_tag('div');
 

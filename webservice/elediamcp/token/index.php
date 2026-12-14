@@ -42,6 +42,7 @@ require_login(null, false);
 if (isguestuser()) {
     throw new require_login_exception('Guests are not allowed to manage MCP tokens.');
 }
+\webservice_elediamcp\local\suite_switch::require_on();
 
 $systemcontext = \core\context\system::instance();
 if (has_capability('moodle/site:config', $systemcontext)) {

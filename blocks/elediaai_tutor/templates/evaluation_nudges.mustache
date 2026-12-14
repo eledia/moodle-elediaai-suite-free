@@ -1,0 +1,75 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/evaluation_nudges
+
+    Section "Hinweise" of the page "KI-Auswertung" (task59, feat16.AC09): per
+    occasion of the pilot of proactive hints the hints sent and the links
+    followed, without names; below the small-number threshold a notice instead.
+
+    Context variables required for this template:
+    * nodata, smallnumber, hasvalues - State of the section
+    * smallnumbertext - The protection notice
+    * windowlabel - "Last N days" (from the page)
+    * occasions - key, label, sent, clicked
+
+    Example context (json):
+    {
+        "nodata": false,
+        "smallnumber": false,
+        "hasvalues": true,
+        "smallnumbertext": "",
+        "windowlabel": "Last 30 days",
+        "occasions": [
+            {"key": "deadline_approaching", "label": "Due soon", "sent": 12, "clicked": 5},
+            {"key": "unanswered_forum", "label": "Forum question unanswered", "sent": 3, "clicked": 1}
+        ]
+    }
+}}
+<section class="eat-report-card eat-report-evaluation-section" data-region="evaluation-nudges" aria-labelledby="eat-evaluation-nudges-title">
+    <h2 class="eat-report-title" id="eat-evaluation-nudges-title">{{#str}}evaluation_nudges, block_elediaai_tutor{{/str}}</h2>
+    <p class="eat-report-evaluation-scope">{{windowlabel}}</p>
+    {{#nodata}}
+        <p class="eat-report-evaluation-empty" data-region="evaluation-empty">{{#str}}evaluation_nudges_none, block_elediaai_tutor{{/str}}</p>
+    {{/nodata}}
+    {{#smallnumber}}
+        <div class="alert alert-info" role="status" data-region="evaluation-smallnumber">{{smallnumbertext}}</div>
+    {{/smallnumber}}
+    {{#hasvalues}}
+        <div class="table-responsive">
+            <table class="generaltable eat-report-evaluation-table" data-region="evaluation-nudge-occasions">
+                <caption class="visually-hidden">{{#str}}evaluation_nudges, block_elediaai_tutor{{/str}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}}evaluation_nudges_occasion, block_elediaai_tutor{{/str}}</th>
+                        <th scope="col" class="eat-report-evaluation-num">{{#str}}evaluation_nudges_sent, block_elediaai_tutor{{/str}}</th>
+                        <th scope="col" class="eat-report-evaluation-num">{{#str}}evaluation_nudges_clicked, block_elediaai_tutor{{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#occasions}}
+                        <tr data-occasion="{{key}}">
+                            <th scope="row" class="eat-report-evaluation-label">{{label}}</th>
+                            <td class="eat-report-evaluation-num" data-count="sent">{{sent}}</td>
+                            <td class="eat-report-evaluation-num" data-count="clicked">{{clicked}}</td>
+                        </tr>
+                    {{/occasions}}
+                </tbody>
+            </table>
+        </div>
+    {{/hasvalues}}
+</section>

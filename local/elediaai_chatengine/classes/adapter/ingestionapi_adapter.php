@@ -19,8 +19,10 @@ declare(strict_types=1);
 namespace local_elediaai_chatengine\adapter;
 
 use local_elediaai_chatengine\local\connection;
+use local_elediaai_chatengine\local\hints;
 use local_elediaai_chatengine\local\mcp_client;
 use local_elediaai_chatengine\local\token_provider;
+use local_elediaai_chatengine\local\turn_aborted;
 
 /**
  * The external RAG agent that accompanies the ingestion pipeline.
@@ -117,29 +119,36 @@ class ingestionapi_adapter implements adapter {
         $client = $this->client();
         $token = token_provider::get_token($request->userid);
 
-        $result = $client->chat(
-            $CFG->wwwroot,
-            $token,
-            $request->usermessage,
-            $request->course_argument(),
-            $request->convkey,
-            connection::tool_name('chat'),
-            $request->option('ltmenabled'),
-            $request->option('answerstyle'),
-            $request->language,
-            $request->is_grounded(),
-            $request->allowtools,
-            $request->persona->is_empty() ? null : $request->persona->as_array(),
-            $request->systempromptid,
-            // The intent degradation stays next to the explicit flag on purpose:
-            // it is what a server built before spec 0.28.0 understands, and
-            // dropping it here would silently re-open callbacks on every
-            // deployment that has not caught up. Same pairing in literag_adapter.
-            $request->allowtools ? $request->option('intent') : 'knowledge',
-            $request->option('pendingdecision'),
-            $request->ondelta,
-            searchcourseids: $request->search_argument(),
-        );
+        try {
+            $result = $client->chat(
+                $CFG->wwwroot,
+                $token,
+                $request->usermessage,
+                $request->course_argument(),
+                $request->convkey,
+                connection::tool_name('chat'),
+                $request->option('ltmenabled'),
+                $request->option('answerstyle'),
+                $request->language,
+                $request->is_grounded(),
+                $request->allowtools,
+                $request->persona->is_empty() ? null : $request->persona->as_array(),
+                $request->systempromptid,
+                // The intent degradation stays next to the explicit flag on purpose:
+                // it is what a server built before spec 0.28.0 understands, and
+                // dropping it here would silently re-open callbacks on every
+                // deployment that has not caught up. Same pairing in literag_adapter.
+                $request->allowtools ? $request->option('intent') : 'knowledge',
+                $request->option('pendingdecision'),
+                $request->ondelta,
+                searchcourseids: $request->search_argument(),
+                hintarguments: hints::backend_arguments($request->options),
+            );
+        } catch (turn_aborted $e) {
+            // The stopped answer is kept and can be rated (ai_suite#192), so it
+            // needs the id of the request it came from.
+            throw new turn_aborted($client->last_request_id(), $e);
+        }
 
         return new chat_response(
             answer: (string) $result['answer'],
@@ -157,6 +166,16 @@ class ingestionapi_adapter implements adapter {
             // distinguishable up to that point.
             modelname: $result['modelname'],
             modelprovider: $result['modelprovider'],
+            // The id this request was sent with (ai_suite#192): stored with the
+            // answer, so a rating can name it later.
+            requestid: $result['requestid'] ?? null,
+            // Tokens of the agent's runs after earlier answers (ai_suite#225),
+            // booked separately from this turn.
+            backgroundprompttokens: $result['backgroundprompttokens'],
+            backgroundcompletiontokens: $result['backgroundcompletiontokens'],
+            // Embedding tokens, reported apart from the prompt (ai_suite#225).
+            embeddingtokens: $result['embeddingtokens'] ?? null,
+            backgroundembeddingtokens: $result['backgroundembeddingtokens'] ?? null,
         );
     }
 

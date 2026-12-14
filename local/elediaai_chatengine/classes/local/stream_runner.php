@@ -78,6 +78,8 @@ class stream_runner {
      * @param array $clienthints Hints the client asked for; checked by the engine.
      * @param array $options Hints the calling code supplies server-side.
      * @param bool $newthread Start a fresh conversation instead of continuing the current one.
+     * @param string $turnkey The key the panel sent the turn with, so the person can stop it
+     *        (feat10); '' for a turn that cannot be stopped.
      * @return void
      * @throws \moodle_exception When streaming is not available at all.
      */
@@ -90,13 +92,15 @@ class stream_runner {
         ?int $threadid = null,
         array $clienthints = [],
         array $options = [],
-        bool $newthread = false
+        bool $newthread = false,
+        string $turnkey = ''
     ): void {
         if (!connection::streaming_enabled()) {
             throw new \moodle_exception('error_backend_unavailable', 'local_elediaai_chatengine');
         }
 
-        self::open();
+        $turnkey = turn_abort::normalise($turnkey);
+        self::open($turnkey !== '');
 
         try {
             $result = chat_service::send(
@@ -117,22 +121,11 @@ class stream_runner {
                 },
                 null,
                 $clienthints,
-                $newthread
+                $newthread,
+                $turnkey
             );
 
-            self::frame('final', [
-                'answerhtml' => $result['answerhtml'],
-                'threadid' => $result['threadid'],
-                'iserror' => $result['iserror'],
-                'aigenerated' => !empty($result['aigenerated']),
-                'origin' => $result['origin'],
-                'sources' => array_map(static fn(array $source): array => [
-                    'title' => (string) ($source['title'] ?? ''),
-                    'url' => clean_param((string) ($source['url'] ?? ''), PARAM_URL),
-                    'snippet' => (string) ($source['snippet'] ?? ''),
-                ], $result['sources']),
-                'confirmation' => is_array($result['confirmation'] ?? null) ? $result['confirmation'] : [],
-            ]);
+            self::frame('final', self::final_payload($result));
         } catch (\moodle_exception $e) {
             self::frame('error', [
                 'message' => self::error_message($e, $context),
@@ -143,6 +136,35 @@ class stream_runner {
         }
 
         self::frame('done', '[DONE]');
+    }
+
+    /**
+     * The payload of the `final` frame for a finished turn.
+     *
+     * Public so the frame's shape can be pinned without opening a stream: the
+     * fields a client already reads stay as they were, `messageid` is added
+     * (feat10) and is the same id the buffered call and load_history report,
+     * and `aborted` says whether the person stopped the answer (feat10).
+     *
+     * @param array $result What {@see chat_service::send()} returned.
+     * @return array The frame payload.
+     */
+    public static function final_payload(array $result): array {
+        return [
+            'answerhtml' => $result['answerhtml'],
+            'threadid' => $result['threadid'],
+            'iserror' => $result['iserror'],
+            'aigenerated' => !empty($result['aigenerated']),
+            'origin' => $result['origin'],
+            'sources' => array_map(static fn(array $source): array => [
+                'title' => (string) ($source['title'] ?? ''),
+                'url' => clean_param((string) ($source['url'] ?? ''), PARAM_URL),
+                'snippet' => (string) ($source['snippet'] ?? ''),
+            ], $result['sources']),
+            'confirmation' => is_array($result['confirmation'] ?? null) ? $result['confirmation'] : [],
+            'messageid' => (int) ($result['messageid'] ?? 0),
+            'aborted' => !empty($result['aborted']),
+        ];
     }
 
     /**
@@ -170,9 +192,13 @@ class stream_runner {
     /**
      * Put the request into a state where fragments actually reach the browser.
      *
+     * @param bool $stoppable Whether the person can stop this turn (feat10). Such
+     *        a turn keeps running when the browser goes away, just long enough to
+     *        notice it at the next fragment and store what arrived as an aborted
+     *        answer; any other turn ends with the connection, as before.
      * @return void
      */
-    private static function open(): void {
+    private static function open(bool $stoppable = false): void {
         // The session is not written from here, and holding its lock would block
         // every other request this user makes for the whole generation.
         \core\session\manager::write_close();
@@ -190,8 +216,9 @@ class stream_runner {
             ob_end_flush();
         }
 
-        // Stop generating once the learner has navigated away.
-        ignore_user_abort(false);
+        // Stop generating once the learner has navigated away. A turn the
+        // person can stop notices that itself and ends it in an orderly way.
+        ignore_user_abort($stoppable);
     }
 
     /**

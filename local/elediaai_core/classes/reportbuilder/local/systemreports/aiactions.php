@@ -81,7 +81,9 @@ class aiactions extends system_report {
 
     #[\Override]
     protected function can_view(): bool {
-        return has_capability('local/elediaai_core:viewaiactions', $this->get_context());
+        // Teil des Audits: bei abgeschaltetem Audit auch ueber AJAX und Download zu.
+        return \local_elediaai_core\feature\registry::is_enabled('audit')
+            && has_capability('local/elediaai_core:viewaiactions', $this->get_context());
     }
 
     #[\Override]

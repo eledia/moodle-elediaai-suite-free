@@ -24,17 +24,19 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2026112000;
+$plugin->version   = 2026121400;
 $plugin->requires  = 2024100700;
 $plugin->supported = [405, 502];
 $plugin->component = 'local_literag';
 $plugin->maturity  = MATURITY_STABLE;
-$plugin->release   = '1.1.5';
+$plugin->release   = '1.1.14';
 
 // Die Design-Token der Suite (--eai-*, --font-size-*) stehen in
 // local_elediaai_core; dieses Plugin liest sie ohne Rueckfallwert. Ohne Core
 // gaebe es keine Skala, also ist die Abhaengigkeit echt und nicht kosmetisch
 // (adr05, task22).
 $plugin->dependencies = [
-    'local_elediaai_core' => 2026102000,
+    // 2026120901: Kern 1.14.7, die Hilfe liegt auf doc.php des Kerns
+    // (feature_docs::help_url(), doc_access_provider), help.php ist weg.
+    'local_elediaai_core' => 2026120901,
 ];

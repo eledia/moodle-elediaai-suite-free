@@ -192,6 +192,15 @@ final class moodle_ai_course_insights implements ai_tool {
                 ['courseid' => $courseid]
             );
         }
+        // Die Einblicke lesen das Audit; ist es abgeschaltet, gibt es sie
+        // auch nicht ueber MCP. Der Katalog laesst das Werkzeug dann schon
+        // weg (lib.php) -- dies ist fuer einen Agenten, der es trotzdem ruft.
+        if (!\local_elediaai_core\feature\registry::is_enabled('audit')) {
+            throw new tool_exception(
+                'The AI audit is switched off on this site, and with it the course insights. Do not retry.',
+                ['courseid' => $courseid]
+            );
+        }
 
         $summary = insights::summary($courseid, $days);
         if ($summary->total === 0) {

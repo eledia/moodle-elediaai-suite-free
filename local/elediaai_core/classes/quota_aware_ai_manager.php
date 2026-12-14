@@ -40,6 +40,12 @@ final class quota_aware_ai_manager {
     /** @var int How many suite calls are on the stack; see {@see in_suite_call()}. */
     private static int $insuitecall = 0;
 
+    /** @var int|null Upper bound for the answer of the call on the stack, or null outside a suite call. */
+    private static ?int $currentmaxcompletion = null;
+
+    /** @var array|null Structured-output request for the call on the stack, or null for none (#327). */
+    private static ?array $currentresponseformat = null;
+
     /**
      * Execute a legacy non-core callback under the same quota lifecycle.
      *
@@ -191,6 +197,10 @@ final class quota_aware_ai_manager {
      * @param array $actionparams Quota parameters such as image size/count.
      * @param manager|null $manager Core manager override, primarily for tests.
      * @param callable|null $successvalidator Validates a successful response before quota is committed.
+     * @param string|null $provenanceuuid Receives the provenance record of the answer.
+     * @param array|null $responseformat Structured output for this call: `['type' => 'json_object']` or
+     *     `['type' => 'json_schema', 'json_schema' => [...]]`. The provider adds it to the request and
+     *     leaves it out again if the gateway refuses it (#327). Null leaves the answer format to the prompt.
      * @return response_base The unchanged Moodle AI response.
      */
     public static function process_action(
@@ -201,6 +211,7 @@ final class quota_aware_ai_manager {
         ?manager $manager = null,
         ?callable $successvalidator = null,
         ?string &$provenanceuuid = null,
+        ?array $responseformat = null,
     ): response_base {
         $userid = (int) $action->get_configuration('userid');
         $actionname = $action->get_basename();
@@ -211,6 +222,11 @@ final class quota_aware_ai_manager {
             $component,
             $estimatedprompttokens,
         );
+        // The bound the reservation used is the bound the provider sends (#224).
+        $previousmax = self::$currentmaxcompletion;
+        self::$currentmaxcompletion = quota_manager::max_completion_tokens($actionparams);
+        $previousformat = self::$currentresponseformat;
+        self::$currentresponseformat = $responseformat;
 
         try {
             $manager ??= \core\di::get(manager::class);
@@ -241,6 +257,50 @@ final class quota_aware_ai_manager {
                 'completiontokens',
                 quota_manager::estimate_tokens((string) ($responsedata['generatedcontent'] ?? '')),
             );
+            if (self::was_truncated($actionname, $responsedata)) {
+                // The model hit the bound and the answer is cut off. The tokens were used, so they count,
+                // but a cut-off answer is not handed on: JSON, a course plan or a list of questions that ends
+                // in the middle looks like a result and is none (#224).
+                quota_manager::commit_action(
+                    $userid,
+                    $reservation,
+                    $actionname,
+                    $actionparams,
+                    $prompttokens,
+                    $completiontokens,
+                    $component,
+                );
+                $registerid = self::register_row_since($registerfloor, $action, $actionname, $userid);
+                self::record_turn(
+                    $action,
+                    $component,
+                    $actionname,
+                    $userid,
+                    ['model' => $responsedata['model'] ?? null],
+                    $prompttokens,
+                    $completiontokens,
+                    $registerid,
+                    false,
+                    'responsetruncated',
+                );
+                // Moodle 5.0 fuehrt den Fehlernamen als eigenen Parameter
+                // (success, errorcode, error, errormessage); 4.5 kennt nur
+                // (success, errorcode, errormessage). Positionell landete der
+                // Name dort als Meldung bei den Nutzenden. Benannte Argumente,
+                // den Namen nur, wo es ihn gibt.
+                $responseclass = get_class($response);
+                $args = [
+                    'success' => false,
+                    'errorcode' => 422,
+                    'errormessage' => get_string('error_responsetruncated', 'local_elediaai_core'),
+                ];
+                foreach ((new \ReflectionMethod($responseclass, '__construct'))->getParameters() as $parameter) {
+                    if ($parameter->getName() === 'error') {
+                        $args['error'] = 'responsetruncated';
+                    }
+                }
+                return new $responseclass(...$args);
+            }
             quota_manager::commit_action(
                 $userid,
                 $reservation,
@@ -276,7 +336,48 @@ final class quota_aware_ai_manager {
             throw $exception;
         } finally {
             self::$insuitecall = max(0, self::$insuitecall - 1);
+            self::$currentmaxcompletion = $previousmax;
+            self::$currentresponseformat = $previousformat;
         }
+    }
+
+    /**
+     * The upper bound for the answer of the suite call that is running, in tokens.
+     *
+     * Asked by `aiprovider_eledia` while it builds the request, so the limit it
+     * sends is the one the reservation counted. Null outside a suite call; the
+     * provider then takes the setting ({@see quota_manager::max_completion_tokens()}).
+     *
+     * @return int|null
+     */
+    public static function current_max_completion_tokens(): ?int {
+        return self::$currentmaxcompletion;
+    }
+
+    /**
+     * The structured output the suite call that is running asked for, or null.
+     *
+     * Asked by `aiprovider_eledia` while it builds the request, like {@see current_max_completion_tokens()}.
+     * Null outside a suite call and for a call that did not ask (#327).
+     *
+     * @return array|null
+     */
+    public static function current_response_format(): ?array {
+        return self::$currentresponseformat;
+    }
+
+    /**
+     * Whether a text answer stopped because it reached the length bound.
+     *
+     * @param string $actionname Core AI action name.
+     * @param array $responsedata Data of the response.
+     * @return bool
+     */
+    private static function was_truncated(string $actionname, array $responsedata): bool {
+        if ($actionname === 'generate_image') {
+            return false;
+        }
+        return strtolower((string) ($responsedata['finishreason'] ?? '')) === 'length';
     }
 
     /**
@@ -503,6 +604,8 @@ final class quota_aware_ai_manager {
      * @param int $prompttokens Measured prompt tokens.
      * @param int $completiontokens Measured completion tokens.
      * @param int|null $registerid The row in Moodle's own register, if known.
+     * @param bool $success Whether the turn counts as answered.
+     * @param string|null $errorcode Short reason when it does not.
      * @return int|null The turn's id, when one was written.
      */
     private static function record_turn(
@@ -513,7 +616,9 @@ final class quota_aware_ai_manager {
         array $responsedata,
         int $prompttokens,
         int $completiontokens,
-        ?int $registerid = null
+        ?int $registerid = null,
+        bool $success = true,
+        ?string $errorcode = null
     ): ?int {
         $prompt = '';
         $contextid = 0;
@@ -533,7 +638,8 @@ final class quota_aware_ai_manager {
             userid: $userid,
             prompt: $prompt,
             response: (string) ($responsedata['generatedcontent'] ?? ''),
-            success: true,
+            success: $success,
+            errorcode: $errorcode,
             prompttokens: $prompttokens,
             completiontokens: $completiontokens,
             origin: turn_recorder::ORIGIN_GENERAL,

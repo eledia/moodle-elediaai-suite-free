@@ -19,6 +19,7 @@ namespace local_elediaai_sources\task;
 use local_elediaai_sources\activity_gate;
 use local_elediaai_sources\cm_state;
 use local_elediaai_sources\ingestion_manager;
+use local_elediaai_sources\sink\literag_sink;
 use local_elediaai_sources\sink\sink_manager;
 
 /**
@@ -61,6 +62,9 @@ class cleanup_task extends \core\task\scheduled_task {
         $sink = sink_manager::active();
         $activeid = $sink::id();
         $candelete = $sink->is_configured();
+        // LiteRAG switched off in the suite counts as "not configured", yet its
+        // documents are still there and must be deleted once it is back.
+        $paused = $sink instanceof literag_sink && literag_sink::is_paused();
 
         $orphanstates = 0;
         $hiddenstates = 0;
@@ -74,6 +78,11 @@ class cleanup_task extends \core\task\scheduled_task {
             if (!$DB->record_exists('course_modules', ['id' => $cmid])) {
                 // Module gone. Clean the active destination via the stored id;
                 // stale rows for other destinations are dropped untouched.
+                if ($holdsdocuments && (string) $row->sink === $activeid && $paused) {
+                    // The destination is only switched off, not gone: keep the
+                    // row, it is the only record of what to delete later.
+                    continue;
+                }
                 if ($holdsdocuments && (string) $row->sink === $activeid && $candelete) {
                     $result = $sink->delete((string) $row->sourceid, 'prefix');
                     if (empty($result['success'])) {

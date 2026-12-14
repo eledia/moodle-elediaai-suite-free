@@ -28,8 +28,9 @@ eine **harte Abhängigkeit** in `version.php`. Das Gespräch selbst führt
 `local_elediaai_core` voraussetzt; core liefert die gemeinsame Suite-Oberfläche
 und die Stunden-/Tages-Tokenquota.
 
-- **Release:** `1.0.22` (stable)
-- **Moodle-Unterstützung:** 4.5–5.2 (Mindestversion: 4.5)
+- **Release:** `1.2.0` (stable)
+- **Moodle-Unterstützung:** 5.2 (Mindestversion: 5.2; Websites auf 4.5–5.1
+  bleiben auf der Linie 1.1.x)
 - **PHP-Unterstützung:** 8.3+
 - **Pflicht-Plugins:** `local_elediaai_core`, `local_elediaai_chatengine`,
   `webservice_elediamcp` (liefert das nutzerbezogene Moodle-MCP-Token für jeden
@@ -61,10 +62,13 @@ Adresse des Agenten bleiben serverseitig in der Konfiguration der Chat-Engine.
 
 ## Installation
 
-Release 1.0.22 unterstützt Moodle 4.5 bis 5.2 und PHP 8.3 oder neuer. Moodle
-4.2–4.4 wird nicht unterstützt, weil der Block die Moodle Hooks API ohne
-Legacy-Callback-Fallbacks verwendet. Aktualisieren Sie Moodle vor der
-Installation auf Version 4.5 oder neuer.
+Der Block läuft auf Moodle 4.5 bis 5.2 mit PHP 8.3 oder neuer
+(`requires 2024100700`, `supported [405, 502]`, adr12), wie das übrige
+Tutor-Paket. Release 1.2.0 verlangte Moodle 5.2 (adr09, abgelöst durch
+adr12). Das optionale Premium-Add-on
+`local_elediaai_tutor_premium` bleibt unverändert: Es hängt nur von
+`local_elediaai_core` ab, nicht vom Block, und der Block fragt es weich ab
+(`classes/local/premium.php`); seine eigenen Metadaten bleiben 4.5+.
 
 1. Dieses Verzeichnis nach `blocks/elediaai_tutor` in die Moodle-Installation
    kopieren. Der Verzeichnisname muss exakt `elediaai_tutor` lauten.

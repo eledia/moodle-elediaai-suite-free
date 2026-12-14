@@ -25,20 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['aitransparency:viewreport'] = 'KI-Transparenz-Provenance-Bericht ansehen';
-$string['guide_body'] = 'Die KI-Verordnung verlangt in Art. 50 zweierlei: Menschen müssen erkennen können, dass sie es mit einer KI zu tun haben, und KI-erzeugte Inhalte müssen maschinenlesbar gekennzeichnet sein. Die Suite legt dafür zu jeder KI-Ausgabe einen Herkunftsnachweis an.
-
-Der Bericht unter „KI-Transparenz" zeigt diese Nachweise, die neuesten zuerst: welches Plugin die Ausgabe erzeugt hat, mit welchem Dienst und Modell, wann, und ob sie ihre Kennzeichnung trug.
-
-Worauf zu achten ist:
-
-- **„Ohne Kennzeichnung" ist der Befund, um den es geht.** Ein solcher Nachweis bedeutet, dass die Ausgabe ohne ihre Art.-50-Markierung hinausging.
-- **Jeder Nachweis lässt sich einzeln prüfen.** Über „Öffnen" sehen Sie die Angaben zu genau dieser Ausgabe.
-- **Die Person wird nach einer Frist entfernt.** Nach der eingestellten Zahl von Tagen wird die Verknüpfung zur auslösenden Person gelöst; der Nachweis selbst bleibt.
-
-Den Bericht sehen Personen mit der Berechtigung „local/aitransparency:viewreport", standardmäßig Manager und Administration.';
-$string['guide_summary'] = 'Welche KI-Ausgaben die Website nachweist und ob sie nach Art. 50 gekennzeichnet hinausgingen.';
-$string['guide_title'] = 'KI-Transparenz: der Herkunftsbericht';
-$string['pluginname'] = 'KI-Transparenz';
+$string['pluginname'] = 'eLeDia.ai | KI-Transparenz';
 $string['privacy:metadata:local_aitransparency_file'] = 'Verknüpft einen Provenance-Datensatz mit einer gespeicherten Datei, damit die Kennzeichnung Kopieren, Verschieben und Backup übersteht. Enthält keine personenbezogene Kennung.';
 $string['privacy:metadata:local_aitransparency_file:filecontenthash'] = 'Der Content-Hash der gekennzeichneten Datei.';
 $string['privacy:metadata:local_aitransparency_file:timecreated'] = 'Zeitpunkt, zu dem die Dateiverknüpfung angelegt wurde.';

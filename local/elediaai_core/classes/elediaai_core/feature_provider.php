@@ -29,6 +29,7 @@ use local_elediaai_core\feature\descriptor;
 use local_elediaai_core\feature\registry;
 use local_elediaai_core\feature\feature_provider as feature_provider_contract;
 use local_elediaai_core\local\audit_config;
+use local_elediaai_core\local\palette;
 use core_component;
 use moodle_url;
 
@@ -55,7 +56,7 @@ final class feature_provider implements feature_provider_contract {
                 description: get_string('feature_audit_desc', 'local_elediaai_core'),
                 launchurl: new moodle_url('/local/elediaai_core/audit.php'),
                 icon: 'clipboard-check',
-                audience: registry::AUDIENCE_ADMIN,
+                purpose: registry::PURPOSE_OPERATE,
                 imagename: 'feature_audit',
                 capability: 'moodle/ai:viewaiusagereport',
                 configurl: new moodle_url('/local/elediaai_core/audit_settings.php'),
@@ -76,7 +77,7 @@ final class feature_provider implements feature_provider_contract {
                 description: get_string('feature_coursegen_install_desc', 'local_elediaai_core'),
                 launchurl: null,
                 icon: 'book',
-                audience: registry::AUDIENCE_DESIGNER,
+                purpose: registry::PURPOSE_CREATE,
                 imagename: 'feature_coursegen',
                 capability: 'moodle/site:config',
                 configurl: null,
@@ -100,7 +101,7 @@ final class feature_provider implements feature_provider_contract {
                     : get_string('feature_translate_install_desc', 'local_elediaai_core'),
                 launchurl: null,
                 icon: 'languages',
-                audience: registry::AUDIENCE_ADMIN,
+                purpose: registry::PURPOSE_MATERIAL,
                 imagename: 'feature_translate',
                 capability: self::translate_plugin_available() ? null : 'moodle/site:config',
                 configurl: null,
@@ -124,7 +125,7 @@ final class feature_provider implements feature_provider_contract {
                     : get_string('feature_tutor_install_desc', 'local_elediaai_core'),
                 launchurl: null,
                 icon: 'graduation-cap',
-                audience: registry::AUDIENCE_STUDENT,
+                purpose: registry::PURPOSE_SUPPORT,
                 imagename: 'feature_tutor',
                 capability: self::tutor_plugin_available() ? null : 'moodle/site:config',
                 configurl: null,
@@ -136,6 +137,29 @@ final class feature_provider implements feature_provider_contract {
                     get_string('feature_tutor_key_1', 'local_elediaai_core'),
                     get_string('feature_tutor_key_2', 'local_elediaai_core'),
                     get_string('feature_tutor_key_3', 'local_elediaai_core'),
+                ],
+            ),
+            // Die Zeile (#275): eine Faehigkeit des Kerns auf jeder Seite. Ohne
+            // eigene Seite, deshalb "in course" mit Hinweis, wo sie steht; der
+            // Schalter auf der Kachel ist zugleich die Einstellung, mit der die
+            // Website sie abschaltet (palette::is_enabled()).
+            new descriptor(
+                id: palette::FEATURE_ID,
+                kind: descriptor::KIND_IN_COURSE,
+                usagehint: get_string('feature_palette_usage', 'local_elediaai_core'),
+                component: 'local_elediaai_core',
+                name: get_string('feature_palette_name', 'local_elediaai_core'),
+                description: get_string('feature_palette_desc', 'local_elediaai_core'),
+                launchurl: null,
+                icon: 'search',
+                purpose: registry::PURPOSE_SUPPORT,
+                imagename: 'feature_palette',
+                capability: null,
+                detaildescription: get_string('feature_palette_detail', 'local_elediaai_core'),
+                keyfeatures: [
+                    get_string('feature_palette_key_1', 'local_elediaai_core'),
+                    get_string('feature_palette_key_2', 'local_elediaai_core'),
+                    get_string('feature_palette_key_3', 'local_elediaai_core'),
                 ],
             ),
         ];

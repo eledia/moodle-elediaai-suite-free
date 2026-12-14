@@ -138,5 +138,96 @@ function xmldb_local_elediaai_chatengine_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026112600, 'local', 'elediaai_chatengine');
     }
 
+    if ($oldversion < 2026112904) {
+        // An answer the person stopped while it was being produced is kept
+        // with the text received up to then, and marked (feat10, task02). Every
+        // turn recorded before this was a complete one, so 0 is the truth for
+        // all of them.
+        $table = new xmldb_table('local_elediaai_chateng_msg');
+        $field = new xmldb_field('aborted', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'origin');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026112904, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026120101) {
+        // 1.8.0 joins two lines that grew apart after 1.6.9: 1.6.10-1.6.12 on
+        // 52 and 1.7.x on the tutor branch. A site on 1.6.11 (2026113010) or
+        // 1.6.12 (2026120100) is already past the step above and never got
+        // the stop marker; the same field, guarded, closes that path. On 1.7.x
+        // the field is there and nothing happens.
+        $table = new xmldb_table('local_elediaai_chateng_msg');
+        $field = new xmldb_field('aborted', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'origin');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120101, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026120901) {
+        // 2026120901, not 2026120900: 1.8.4 (#339) took that number on 52, and
+        // a site on 1.8.4 has to run this step.
+        //
+        // Every tutor_chat request is sent with an id of its own, and the
+        // answer keeps it, so a learner's rating can name the answer at the
+        // agent (ai_suite#192). Answers stored before this have no id: they
+        // can still be rated locally, the rating just does not reach the agent.
+        $table = new xmldb_table('local_elediaai_chateng_msg');
+        $field = new xmldb_field('requestid', XMLDB_TYPE_CHAR, '32', null, null, null, null, 'aborted');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_plugin_savepoint(true, 2026120901, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026120902) {
+        // 1.10.0 books the agent's background usage (ai_suite#225) into the
+        // existing quota counters and turn log. No table changes: the step
+        // only marks the version, so the chain ends where version.php does.
+        upgrade_plugin_savepoint(true, 2026120902, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026120904) {
+        // 1.10.2 books background usage without counting it as a request
+        // (ai_suite#225, needs core 1.14.6). No table changes; the step marks
+        // the version, as 1.10.1 (2026120903) should have, so the chain ends
+        // where version.php does.
+        upgrade_plugin_savepoint(true, 2026120904, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026121000) {
+        // 1.10.3 gives the documentation a reading rule on the core's help
+        // page (needs core 1.14.7). No table changes; the step marks the
+        // version, so the chain ends where version.php does.
+        upgrade_plugin_savepoint(true, 2026121000, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026121001) {
+        // 1.11.0 reads embedding_tokens in usage and background_usage
+        // (ai_suite#225) and books them as input with the prompt tokens. No
+        // table changes; the step marks the version, so the chain ends where
+        // version.php does.
+        upgrade_plugin_savepoint(true, 2026121001, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026121100) {
+        // 1.11.1 renders a bullet list written right under a numbered line as
+        // a list (markdown_renderer). No table changes; the step marks the
+        // version, so the chain ends where version.php does.
+        upgrade_plugin_savepoint(true, 2026121100, 'local', 'elediaai_chatengine');
+    }
+
+    if ($oldversion < 2026121400) {
+        // 1.11.2 carries guest turns by a technical guest account instead of
+        // the site guest, for whom no callback token can be issued
+        // (ai_suite#366). Created here for existing sites; idempotent.
+        \local_elediaai_chatengine\local\guest_account::get_or_create();
+        upgrade_plugin_savepoint(true, 2026121400, 'local', 'elediaai_chatengine');
+    }
+
     return true;
 }

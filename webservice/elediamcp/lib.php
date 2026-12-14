@@ -48,6 +48,10 @@ function webservice_elediamcp_extend_navigation_user_settings($navigation, $user
     if (isguestuser() || !isloggedin()) {
         return;
     }
+    // Switched off in the suite: no way to tokens for a server that answers nothing.
+    if (\webservice_elediamcp\local\suite_switch::is_off()) {
+        return;
+    }
     if (!has_capability('webservice/elediamcp:managetokens', \core\context\system::instance())) {
         return;
     }

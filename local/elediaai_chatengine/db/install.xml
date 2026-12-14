@@ -41,6 +41,8 @@
         <FIELD NAME="content" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="Message text as Markdown. Stored raw; rendered through the Markdown renderer on output, never trusted as HTML."/>
         <FIELD NAME="sources" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON-encoded citations the backend returned for an assistant turn, or null. Kept so a reloaded conversation still shows what it was grounded in."/>
         <FIELD NAME="origin" TYPE="char" LENGTH="16" NOTNULL="false" SEQUENCE="false" COMMENT="Where an assistant turn came from: grounded, mcp or general. Null for turns recorded before this was stored, and for user turns. Kept alongside the citations because an answer read out of Moodle through the connector carries no citations and would otherwise be indistinguishable from the model talking to itself once the page is reloaded."/>
+        <FIELD NAME="aborted" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 when the person stopped the answer while it was being produced: the content is the text received up to then. 0 for every other turn (feat10)."/>
+        <FIELD NAME="requestid" TYPE="char" LENGTH="32" NOTNULL="false" SEQUENCE="false" COMMENT="The X-Request-ID (32 lowercase hex characters) of the tutor_chat request whose answer this assistant turn is, so a rating can name the answer at the agent (ai_suite#192, rag_server_spec A.8, B.1). Null for user turns, for backends not asked over HTTP and for answers stored before it was kept."/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="When the turn was recorded."/>
       </FIELDS>
       <KEYS>

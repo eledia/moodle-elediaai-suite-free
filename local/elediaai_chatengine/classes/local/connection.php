@@ -217,6 +217,7 @@ class connection {
         'memoryoptin' => 'tutor_set_memory_optin',
         'recluster' => 'tutor_recluster_questions',
         'memory' => 'tutor_get_memory',
+        'feedback' => 'tutor_feedback',
     ];
 
     /**
@@ -241,6 +242,10 @@ class connection {
      * -- a consent dialog for the learner, a batch job on the server -- and
      * stay off until somebody switches them on.
      *
+     * Forwarding a learner's rating of an answer (ai_suite#192) is on: it
+     * changes nothing the learner sees, and the agent's owners asked for it
+     * to find the answers learners were unhappy with.
+     *
      * @var array<string, int>
      */
     public const OPTIONAL_TOOL_DEFAULTS = [
@@ -249,6 +254,7 @@ class connection {
         'deleteuser' => 1,
         'memoryoptin' => 0,
         'recluster' => 0,
+        'feedback' => 1,
     ];
 
     /**

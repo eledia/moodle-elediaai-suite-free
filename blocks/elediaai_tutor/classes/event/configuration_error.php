@@ -23,8 +23,11 @@ use core\event\base;
 /**
  * Event fired when a configuration error is detected at runtime.
  *
- * Used to surface misconfiguration (missing connector plugin, unconfigured
- * service or RAG URL) to administrators via the logs.
+ * Used to surface misconfiguration (backend unavailable, missing connector
+ * plugin, unconfigured service) to administrators via the logs. Triggered by
+ * {@see \block_elediaai_tutor\local\widget::report_config_error()} when a
+ * person who can fix it is shown the notice, at most once per person, course
+ * and day.
  *
  * @package     block_elediaai_tutor
  * @author      Christopher Reimann <christopher.reimann@eledia.de>
@@ -33,6 +36,8 @@ use core\event\base;
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class configuration_error extends base {
+    use \block_elediaai_tutor\local\event_without_text;
+
     /**
      * Initialise event data.
      *
@@ -60,5 +65,18 @@ class configuration_error extends base {
     public function get_description(): string {
         $problem = (string) ($this->other['problem'] ?? 'unknown');
         return "The eLeDia.ai Tutor detected a configuration error (problem: $problem).";
+    }
+
+    /**
+     * Validate the event data before dispatch.
+     *
+     * @return void
+     */
+    protected function validate_data(): void {
+        parent::validate_data();
+        $this->refuse_text_in_other();
+        if (empty($this->other['problem'])) {
+            throw new \coding_exception('configuration_error event requires other[problem]');
+        }
     }
 }

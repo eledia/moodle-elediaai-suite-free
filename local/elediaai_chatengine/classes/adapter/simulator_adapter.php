@@ -49,6 +49,9 @@ class simulator_adapter implements adapter {
     /** @var int Milliseconds between fragments in the slow variant. */
     private const SLOW_DELAY_MS = 220;
 
+    /** @var int Numbered lines the long variant ends with, on top of its paragraphs. */
+    private const LONG_LINES = 40;
+
     /**
      * Whether an administrator has switched the simulator on.
      *
@@ -134,7 +137,9 @@ class simulator_adapter implements adapter {
 
     #[\Override]
     public function chat(chat_request $request): chat_response {
-        $command = self::command($request->usermessage);
+        // The question as typed, not the framed message (task09): the frame is
+        // for a model, and the simulator plays the words back to a person.
+        $command = self::command($request->question());
         $convkey = ($request->convkey !== null && $request->convkey !== '')
             ? $request->convkey
             : 'sim-' . substr(sha1((string) $request->userid . '|' . time()), 0, 12);
@@ -157,8 +162,18 @@ class simulator_adapter implements adapter {
         return new chat_response(
             answer: $answer,
             convkey: $convkey,
-            sources: $command === 'sources' ? $this->sources() : [],
-            origin: $command === 'sources' ? chat_response::ORIGIN_GROUNDED : chat_response::ORIGIN_GENERAL,
+            sources: match ($command) {
+                'sources' => $this->sources(),
+                'sourcemix' => $this->mixed_sources(),
+                default => [],
+            },
+            origin: match ($command) {
+                'sources', 'sourcemix' => chat_response::ORIGIN_GROUNDED,
+                // Read out of Moodle through the connector's tools: its own
+                // badge and, like a real tool answer, no source cards.
+                'mcp' => chat_response::ORIGIN_MCP,
+                default => chat_response::ORIGIN_GENERAL,
+            },
             topic: get_string('simulator_topic', 'local_elediaai_chatengine'),
             confirmation: in_array($command, ['confirm', 'outline'], true) ? $this->confirmation($command === 'outline') : null,
             prompttokens: $command === 'tokens' ? 1234 : null,
@@ -228,11 +243,12 @@ class simulator_adapter implements adapter {
      * Which variant a message asks for.
      *
      * @param string $message The learner's message.
-     * @return string One of help|sources|error|slow|long|confirm|outline|tokens|default.
+     * @return string One of help|sources|sourcemix|error|slow|long|confirm|outline|tokens|mcp|echohints|default.
      */
     private static function command(string $message): string {
         $known = ['help', 'hilfe', 'sources', 'quellen', 'error', 'fehler',
-            'slow', 'langsam', 'long', 'lang', 'confirm', 'bestaetigen', 'tokens', 'outline', 'gliederung'];
+            'slow', 'langsam', 'long', 'lang', 'confirm', 'bestaetigen', 'tokens', 'outline', 'gliederung',
+            'mcp', 'sourcemix', 'quellenmix', 'echohints', 'hinweise'];
         if (!preg_match('~(?:^|\s)/([a-zA-Z]+)~', $message, $found)) {
             return 'default';
         }
@@ -249,6 +265,8 @@ class simulator_adapter implements adapter {
             'lang' => 'long',
             'bestaetigen' => 'confirm',
             'gliederung' => 'outline',
+            'quellenmix' => 'sourcemix',
+            'hinweise' => 'echohints',
             default => $word,
         };
     }
@@ -261,13 +279,15 @@ class simulator_adapter implements adapter {
      * @return string Markdown.
      */
     private function body(string $command, chat_request $request): string {
-        $echo = \core_text::substr(trim($request->usermessage), 0, 200);
+        $echo = \core_text::substr(trim($request->question()), 0, 200);
 
         return match ($command) {
             'help' => get_string('simulator_help', 'local_elediaai_chatengine'),
-            'long' => get_string('simulator_long', 'local_elediaai_chatengine')
-                . "\n\n" . str_repeat(get_string('simulator_long_para', 'local_elediaai_chatengine') . "\n\n", 8),
+            'long' => $this->long_body(),
             'sources' => get_string('simulator_sources_body', 'local_elediaai_chatengine'),
+            'sourcemix' => get_string('simulator_sourcemix_body', 'local_elediaai_chatengine'),
+            'mcp' => get_string('simulator_mcp_body', 'local_elediaai_chatengine'),
+            'echohints' => $this->hints_body($request),
             'confirm' => get_string('simulator_confirm_body', 'local_elediaai_chatengine'),
             'outline' => get_string('simulator_outline_body', 'local_elediaai_chatengine'),
             'tokens' => get_string('simulator_tokens_body', 'local_elediaai_chatengine'),
@@ -281,6 +301,60 @@ class simulator_adapter implements adapter {
                     : get_string('no'),
             ]),
         };
+    }
+
+    /**
+     * A long answer: the paragraphs for line length, the list for height.
+     *
+     * At least 40 lines however wide the panel is, so a test that needs the
+     * log to overflow (scroll hold, "new answer") does not depend on the
+     * width of the browser it runs in.
+     *
+     * @return string Markdown.
+     */
+    private function long_body(): string {
+        $lines = [];
+        for ($index = 1; $index <= self::LONG_LINES; $index++) {
+            $lines[] = $index . '. ' . get_string('simulator_long_line', 'local_elediaai_chatengine', $index);
+        }
+
+        return get_string('simulator_long', 'local_elediaai_chatengine')
+            . "\n\n" . str_repeat(get_string('simulator_long_para', 'local_elediaai_chatengine') . "\n\n", 8)
+            . implode("\n", $lines);
+    }
+
+    /**
+     * Name the hints the turn arrived with, one per line.
+     *
+     * What reaches a backend is decided in Moodle: the engine's vocabulary
+     * filters what a client asked for, and the placement has the last word.
+     * This answer makes that visible, so a test can check which hint arrived
+     * without a real backend that may or may not read it.
+     *
+     * @param chat_request $request The turn.
+     * @return string Markdown.
+     */
+    private function hints_body(chat_request $request): string {
+        $options = $request->options;
+        ksort($options);
+        $lines = [];
+        foreach ($options as $name => $value) {
+            if ($value === null || $value === '') {
+                continue;
+            }
+            if (is_bool($value)) {
+                $value = $value ? 'true' : 'false';
+            } else if (!is_scalar($value)) {
+                $value = json_encode($value);
+            }
+            // As plain text; the renderer sanitises the answer like any other.
+            $lines[] = '- ' . $name . ': ' . $value;
+        }
+        if ($lines === []) {
+            return get_string('simulator_echohints_none', 'local_elediaai_chatengine');
+        }
+
+        return get_string('simulator_echohints_body', 'local_elediaai_chatengine') . "\n\n" . implode("\n", $lines);
     }
 
     /**
@@ -336,6 +410,31 @@ class simulator_adapter implements adapter {
         }
 
         return $sources;
+    }
+
+    /**
+     * Two source cards of different completeness.
+     *
+     * One as a full citation (address and excerpt), one with its title only,
+     * because real backends send both and the cards have to cope with either.
+     *
+     * @return array<int, array<string, string>>
+     */
+    private function mixed_sources(): array {
+        global $CFG;
+
+        return [
+            [
+                'title' => get_string('simulator_source_one', 'local_elediaai_chatengine'),
+                'url' => $CFG->wwwroot . '/#simulated-source-1',
+                'snippet' => get_string('simulator_source_snippet', 'local_elediaai_chatengine'),
+            ],
+            [
+                'title' => get_string('simulator_source_bare', 'local_elediaai_chatengine'),
+                'url' => '',
+                'snippet' => '',
+            ],
+        ];
     }
 
     /**

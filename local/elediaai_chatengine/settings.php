@@ -31,6 +31,26 @@ if ($hassiteconfig) {
     );
     $ADMIN->add('localplugins', $settings);
 
+    // The engine has no tile, so this page is the only way to its
+    // documentation on the suite's help page (who may read it:
+    // classes/elediaai_core/doc_access_provider.php). Only when the package
+    // carries the documentation: a package may leave it out, and a link that
+    // ends in a refusal would be worse than none.
+    if (
+        during_initial_install() === false
+        && \local_elediaai_core\local\feature_docs::file('local_elediaai_chatengine') !== null
+    ) {
+        $settings->add(new admin_setting_description(
+            'local_elediaai_chatengine/documentation',
+            get_string('settings_documentation', 'local_elediaai_chatengine'),
+            get_string(
+                'settings_documentation_desc',
+                'local_elediaai_chatengine',
+                \local_elediaai_core\local\feature_docs::help_url('local_elediaai_chatengine')->out(false)
+            )
+        ));
+    }
+
     // Which backend answers is not settable here; it follows the destination
     // configured in local_elediaai_sources. Only the connection to it is.
     $settings->add(new admin_setting_heading(

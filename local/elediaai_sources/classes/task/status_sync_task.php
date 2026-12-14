@@ -45,6 +45,11 @@ class status_sync_task extends \core\task\scheduled_task {
      * Check every course whose next status check is due.
      */
     public function execute(): void {
+        if (\local_elediaai_sources\local\suite_switch::is_off()) {
+            mtrace('  [local_elediaai_sources] Status check skipped: '
+                . get_string('feature_disabled', 'local_elediaai_core'));
+            return;
+        }
         $summary = (new status_sync())->run_due();
 
         if (!$summary['applicable']) {

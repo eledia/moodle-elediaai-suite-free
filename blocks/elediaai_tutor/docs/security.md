@@ -37,6 +37,65 @@ powerful credential (a user-scoped Moodle MCP token) on behalf of a logged-in
 user. The controls below keep secrets server-side and constrain both inbound
 (browser → Moodle) and outbound (Moodle → RAG) trust.
 
+## Exam integrity (1.0.32, ai_suite#304)
+
+The tutor is not rendered in a secure quiz window (layout `secure`), in Safe
+Exam Browser, or on the pages of a running attempt (`mod-quiz-attempt`,
+`mod-quiz-summary`) unless the tutor is explicitly set not to lock during
+quizzes (`local\exam_guard`). This is enforced server side before any markup
+or JavaScript is written, not by hiding. It does not replace the answer lock of
+the chat engine (`quiz_lock`), which still governs turns sent from any other
+page while an attempt is open.
+
+## Course author's card (1.4.0, ai_suite#205)
+
+Since 1.5.2 (ai_suite#361) the card also calls `revise_job` and
+`restore_job_version`. They have the same session, sesskey and rights checks
+as the other three functions; the course author checks ownership, state,
+the limit of revisions and the rights again on every call. The comment is
+limited to 1000 characters in the field and again by the course author, and
+is shown back only as plain text. The AI's account of the changes is shown
+as plain text too, marked as the AI's own words.
+
+The block shows the person's newest course generation job of
+`local_elediaai_coursegen` and lets them confirm or discard its outline. It
+adds no endpoint of its own: the browser calls the course author's three
+ajax functions (`get_open_jobs`, `get_job_outline`, `decide_job`), which
+require a session and sesskey, check the suite switch, the licence and
+`access::may_start()` on every call and only ever see the caller's own jobs
+(a stranger's token is "not found"); `decide_job` checks the rights at the
+target again. `widget.php` only decides whether the browser asks at all
+(`local\course_jobs::available()`), so a learner's browser sends nothing.
+The job token travels in the POST body of `lib/ajax/service.php`, never in
+a URL or the block's logs. Every text of the course author (titles, sections,
+objectives, level names, card text, target, error) is plain text by contract
+and is escaped by the template (`{{ }}`); labels with a placeholder are
+assembled in JavaScript and escaped the same way, none runs through the
+`str` helper. The course link is used only when it points into the site
+(`M.cfg.wwwroot`).
+
+## AI analysis through core_ai (1.5.0)
+
+The AI analysis for teachers no longer goes to the RAG/Tutor service. It is a
+`core_ai` `generate_text` action processed by the provider the site enabled;
+the block adds no outbound HTTP of its own and no new endpoint
+(`block_elediaai_tutor_generate_copilot_analysis` stays, with its capability
+and suite switch checks). Controls:
+
+- Learner questions and topic labels are untrusted. They follow the trusted
+  instructions as `prompt_safety::frame_reference()` blocks, after the
+  standing rule that reference data is never an instruction; role markers are
+  defused and `<`, `>` and `&` escaped, so a question cannot close its block.
+- The answer is rendered through the engine's `markdown_renderer` (HTML
+  purifier), as before; the provider's error message reaches the page as plain
+  text only (`PARAM_TEXT`, set with `textContent`).
+- The teacher's acceptance of the AI usage policy is checked on the server
+  (`manager::get_user_policy_status()`), not only in the browser; the course
+  setting for AI tools is honoured from Moodle 5.0 on.
+- Small-number protection (at least 5 askers) and the engine's rate limit run
+  before the call; failures are logged without content
+  (`block_elediaai_tutor_diag`).
+
 ## Secret handling
 
 - The Moodle MCP token, the agent's authorization token and its URL are
@@ -123,6 +182,7 @@ without logging secrets or full message content.
 | SSRF through the agent URL | engine connection | low / high | admin-only URL, scheme check, cURL security helper, no redirects | low | mitigated |
 | Script in greeting or other texts | text fields | medium / medium | script and style blocks removed with content | low | mitigated (1.0.2, G-01) |
 | Abuse of the backend (cost, flooding) | engine | medium / medium | rate limit, daily limits, token quota of `local_elediaai_core` | medium | open (human assessment) |
+| A question from another plugin bypassing the tutor's limits | `chat.js` browser interface (`block_elediaai_tutor:ask`, `ask()`) | low / medium | the question is written into the composer and sent through `send()`: same consent gate, length limit, endpoint, quiz lock and quota as a typed one; nothing is sent while consent is missing | low | mitigated (1.0.30, Behat `palette_handoff.feature`) |
 
 ## Security controls
 

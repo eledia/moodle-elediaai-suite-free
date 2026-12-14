@@ -1,0 +1,60 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/evaluation_metrics
+
+    Section "Kennzahlen" of the page "KI-Auswertung" (task53): the course's
+    metrics from the tutor metrics (task34), with the small-number protection.
+
+    Context variables required for this template:
+    * nodata - Nobody used the tutor in the period
+    * smallnumber - Fewer persons than the small-number threshold
+    * hasvalues - Values are shown
+    * figures - key, label, value, nodata
+    * windowlabel - "Last N days" (from the page)
+    * smallnumbertext - The protection notice
+
+    Example context (json):
+    {
+        "nodata": false,
+        "smallnumber": false,
+        "hasvalues": true,
+        "windowlabel": "Last 30 days",
+        "smallnumbertext": "",
+        "figures": [{"key": "errorpct", "label": "Error and refusal rate", "value": "4 %", "nodata": false}]
+    }
+}}
+<section class="eat-report-card eat-report-evaluation-section" data-region="evaluation-metrics" aria-labelledby="eat-evaluation-metrics-title">
+    <h2 class="eat-report-title" id="eat-evaluation-metrics-title">{{#str}}evaluation_metrics, block_elediaai_tutor{{/str}}</h2>
+    <p class="eat-report-evaluation-scope">{{windowlabel}}</p>
+    {{#nodata}}
+        <p class="eat-report-evaluation-empty" data-region="evaluation-empty">{{#str}}evaluation_nodata, block_elediaai_tutor{{/str}}</p>
+    {{/nodata}}
+    {{#smallnumber}}
+        <div class="alert alert-info" role="status" data-region="evaluation-smallnumber">{{smallnumbertext}}</div>
+    {{/smallnumber}}
+    {{#hasvalues}}
+        <dl class="eat-report-figures">
+            {{#figures}}
+                <div class="eat-report-figure{{#nodata}} eat-report-figure-nodata{{/nodata}}" data-metric="{{key}}">
+                    <dt>{{label}}</dt>
+                    <dd>{{value}}</dd>
+                </div>
+            {{/figures}}
+        </dl>
+    {{/hasvalues}}
+</section>

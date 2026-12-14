@@ -72,6 +72,7 @@ class set_activity_selection extends external_api {
         $context = \core\context\module::instance($cm->id);
         self::validate_context($context);
         require_capability('local/elediaai_sources:selectactivities', $context);
+        \local_elediaai_sources\local\suite_switch::require_on();
 
         // While the test-phase lock is on, the selection is centrally frozen —
         // the UI is hidden, and the backend refuses too.

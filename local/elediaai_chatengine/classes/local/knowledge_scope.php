@@ -185,7 +185,8 @@ final class knowledge_scope {
         }
 
         $state = '\local_elediaai_sources\course_state';
-        if (!class_exists($state)) {
+        // Quellen abgeschaltet: keine Aussage ueber den Index, wie ohne das Plugin.
+        if (!class_exists($state) || !\local_elediaai_core\feature\registry::is_enabled('sources')) {
             return get_string('scope_summary_plain', 'local_elediaai_chatengine', count($resolved));
         }
 

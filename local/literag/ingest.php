@@ -36,6 +36,7 @@ require(__DIR__ . '/../../config.php');
 use local_literag\local\config;
 use local_literag\local\document_store;
 use local_literag\local\ingest_exception;
+use local_literag\local\suite_switch;
 
 /**
  * Emit a JSON response with an explicit HTTP status and stop.
@@ -78,8 +79,8 @@ function local_literag_header(string $name): string {
     return '';
 }
 
-// Administratively disabled.
-if (config::is_disabled()) {
+// Emergency switch: nothing at all, not even deletions.
+if (config::is_emergency_disabled()) {
     local_literag_ingest_respond(503, ['status' => 'disabled']);
 }
 
@@ -107,6 +108,12 @@ if (preg_match('/(health|upsert|delete)\/*$/', $pathinfo, $m)) {
 }
 if ($action === '') {
     local_literag_ingest_respond(404, ['status' => 'unknown_endpoint']);
+}
+// Switched off in the suite: nothing new is indexed and the health probe
+// reports the switch, but deletions still go through -- what the site removes
+// must not stay searchable until the feature comes back.
+if (suite_switch::is_off() && $action !== 'delete') {
+    local_literag_ingest_respond(503, ['status' => 'disabled']);
 }
 if ($action === 'health') {
     local_literag_ingest_respond(200, ['status' => 'ok']);

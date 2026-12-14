@@ -17,33 +17,72 @@
 {{!
     @template block_elediaai_tutor/conversation_list
 
-    The list of a user's stored conversations, rendered client-side.
+    A user's stored conversations, grouped by when they were last used,
+    rendered client-side into the history view (task41, feat13.AC12).
+
+    The groups come in a fixed order (today, yesterday, last 7 days, older)
+    and only when they hold a conversation; amd/src/chat/history_view.js
+    groups them in the user's time zone. Each entry shows its title (its
+    first question, cut to 60 characters, unless renamed; the preview when it
+    has none), the preview of its latest question when that says something
+    else than the title, and the date. A preview equal to the title stays in
+    the entry, hidden, so the search and a later rename still find it. It can be
+    opened, renamed and deleted. The rename field belongs to the entry and
+    stays hidden until "Rename" is chosen.
 
     Example context (json):
     {
-        "conversations": [
+        "idprefix": "elediaai_tutor_abc123",
+        "deletelabel": "Delete",
+        "renamelabel": "Rename",
+        "titlelabel": "Conversation title",
+        "groups": [
             {
-                "id": 12,
-                "conversationid": "abc-123",
-                "title": "Assignment help",
-                "preview": "What do I need to do this week?",
-                "deletelabel": "Delete"
+                "key": "today",
+                "label": "Today",
+                "conversations": [
+                    {
+                        "id": 12,
+                        "title": "Assignment help",
+                        "preview": "What do I need to do this week?",
+                        "date": "30 Nov 2026, 10:05",
+                        "datetime": "2026-11-30T09:05:00.000Z",
+                        "showpreview": true,
+                        "current": true
+                    }
+                ]
             }
         ]
     }
 }}
-<ul class="elediaai-chat-history-list" aria-label="{{#str}}history, block_elediaai_tutor{{/str}}">
-    {{#conversations}}
-        <li class="elediaai-chat-history-item" data-region="conversation"
-            data-id="{{id}}" data-conversationid="{{conversationid}}">
-            <button type="button" class="elediaai-chat-history-open" data-action="open-conversation">
-                <span class="elediaai-chat-history-title">{{#title}}{{title}}{{/title}}{{^title}}{{preview}}{{/title}}</span>
-                <span class="elediaai-chat-history-preview">{{preview}}</span>
-            </button>
-            <button type="button" class="btn btn-icon btn-sm elediaai-chat-iconbtn"
-                    data-action="delete-conversation" aria-label="{{deletelabel}}" title="{{deletelabel}}">
-                <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
-            </button>
-        </li>
-    {{/conversations}}
-</ul>
+{{#groups}}
+    <div class="elediaai-chat-history-group" data-region="history-group" data-group="{{key}}">
+        <h3 class="elediaai-chat-history-grouphead" id="{{idprefix}}_hgroup_{{key}}">{{label}}</h3>
+        <ul class="elediaai-chat-history-list" aria-labelledby="{{idprefix}}_hgroup_{{key}}">
+            {{#conversations}}
+                <li class="elediaai-chat-history-item" data-region="conversation" data-id="{{id}}"
+                    {{#current}}aria-current="true"{{/current}}>
+                    <button type="button" class="elediaai-chat-history-open" data-action="open-conversation">
+                        <span class="elediaai-chat-history-title" data-region="conversation-title">{{#title}}{{title}}{{/title}}{{^title}}{{preview}}{{/title}}</span>
+                        {{#title}}<span class="elediaai-chat-history-preview" data-region="conversation-preview"{{^showpreview}} hidden{{/showpreview}}>{{preview}}</span>{{/title}}
+                        <time class="elediaai-chat-history-date" datetime="{{datetime}}">{{date}}</time>
+                    </button>
+                    <div class="elediaai-chat-history-rename" data-region="rename" hidden>
+                        <label class="sr-only" for="{{idprefix}}_rename_{{id}}">{{titlelabel}}</label>
+                        <input type="text" class="form-control form-control-sm" id="{{idprefix}}_rename_{{id}}"
+                               data-region="rename-input" maxlength="255" autocomplete="off"
+                               aria-describedby="{{idprefix}}_renamehint">
+                    </div>
+                    <button type="button" class="btn btn-icon btn-sm elediaai-chat-iconbtn"
+                            data-action="rename-conversation" aria-label="{{renamelabel}}" title="{{renamelabel}}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>
+                    </button>
+                    <button type="button" class="btn btn-icon btn-sm elediaai-chat-iconbtn"
+                            data-action="delete-conversation" aria-label="{{deletelabel}}" title="{{deletelabel}}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                    </button>
+                </li>
+            {{/conversations}}
+        </ul>
+    </div>
+{{/groups}}

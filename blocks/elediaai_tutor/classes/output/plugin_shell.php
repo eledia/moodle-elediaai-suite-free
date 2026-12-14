@@ -59,9 +59,13 @@ final class plugin_shell {
             }
         }
 
-        // Keep help owned by this plugin. LernHive may render the same docs in
-        // its support hub, but the tutor must not depend on that plugin.
-        $helpurl = self::url_to_string(new moodle_url('/blocks/elediaai_tutor/help.php'));
+        // Die Hilfe liegt auf der einen Hilfeseite des Kerns (doc.php); der
+        // Knopf erscheint nur, wenn die Person sie dort lesen darf -- ein
+        // Hilfe-Knopf, der auf eine Ablehnung fuehrt, ist schlechter als keiner.
+        $docs = \local_elediaai_core\local\feature_docs::class;
+        $helpurl = $docs::can_read('block_elediaai_tutor')
+            ? self::url_to_string($docs::help_url('block_elediaai_tutor'))
+            : '';
 
         return [
             'hasactions' => $resolvedsettingsurl !== '',

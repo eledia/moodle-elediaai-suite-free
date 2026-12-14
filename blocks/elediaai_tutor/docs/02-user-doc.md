@@ -1,338 +1,736 @@
-# User and administration documentation
+# eLeDia.ai Tutor — User documentation
 
 ## Meta
 
-Base user documentation of the eLeDia.ai Tutor (`feat01`–`feat08`). Base
-language: English (`docsBase: en`); the German version is `02-user-doc.de.md`.
-`help.php` shows this file at runtime to everyone whose language is not
-German; this section does not appear there. Do not rename or move the file.
-State: release 1.0.25.
+This document describes **how learners, teachers and administrators work with
+the eLeDia.ai Tutor (`block_elediaai_tutor`)**. It has two tasks: to explain
+the product from the user's point of view and to document how the features
+(`featXX` in `01-features.md`) are operated. It is the **source of truth for
+the user experience**.
+
+English version. The German version is `02-user-doc.de.md`; both say the same
+and are changed together. `02-user-doc.md` without a language code is a
+verbatim copy of this file. It only exists because `../help.php` reads it for
+every language except German (`docsBase: en`); it is not edited on its own
+(see `q25` in `04-tasks.md`). `../help.php` shows this text at runtime; this
+Meta section does not appear there. Do not rename or move the files.
+
+State: release 1.3.0 (`version.php` 2026120901), interface checked on
+2026-12-09 on Moodle 5.2 with the Boost theme. The images are in
+`screenshots/en/`; inventory and alt texts are in `screenshots.md`.
+
+### Usage
+
+#### For humans
+
+Use this document to describe how people interact with the tutor, to keep
+features understandable and usable, to record flows, steps and expected
+results, and to check usability independently of the implementation. Guiding
+question: how does a person experience this product?
+
+#### For AI
+
+- Treat this document as the source of truth for visible behaviour.
+- No technical explanations.
+- Consistent with `01-features.md` and `03-dev-doc.md`.
+- If unclear, add a `qXX` to `04-tasks.md`.
+
+### What belongs here
+
+User flows, step-by-step operation, expected results, constraints from the
+user's point of view, usage examples.
+
+### What does not belong here
+
+Implementation details and architecture (`03-dev-doc.md`), planning (GitLab
+issue, steps of a story in `04-tasks.md`), bugs and test logs
+(`05-quality.md`).
+
+### Rules
+
+- Every feature references a `featXX`.
+- Plain, user-oriented language, no jargon, action-oriented instructions.
+- Button and menu labels are written exactly as in the English interface
+  (`lang/en`).
+- Update as soon as visible behaviour changes (otherwise not "done").
+- The sections "Target audiences", "Requirements and setup", "Privacy",
+  "Limitations" and "FAQ and troubleshooting" stay second-level headings: the
+  manual and the public guide are built from this document.
+- Because `../help.php` shows everything after this Meta section, the
+  template's working rules are kept here in the Meta section and not at the
+  end of the document.
+
+### Basic principle
+
+This document explains how the product feels to its users, not how it is
+built.
 
 ---
 
-## Audiences
+# Using the product — overview
 
-- **Learners** use the tutor as an AI-assisted chat in Moodle.
-- **Teachers** place and configure tutor block instances in courses and let the
-  tutor interpret what learners asked.
-- **Administrators** manage tutor profiles and designs, the privacy text and the
-  tutor settings, and set up the connection and limits in the AI Chat Engine.
+The eLeDia.ai Tutor brings an AI tutor into Moodle: as a card in a course's
+block region, as a sidebar next to the course content, on the Dashboard, as a
+floating button on pages without a tutor block, as a page of its own and in
+the Moodle App. The tutor explains, gives hints or quizzes you. It works with
+the permissions of the person asking and only uses content this person may
+see in Moodle.
+
+## Target audiences
+
+- **Learners** ask the tutor questions about the course, have things
+  explained, get hints or let the tutor quiz them.
+- **Teachers** provide the tutor in their course, give it a name, a welcome
+  message, suggested questions and a knowledge base, and see in the AI
+  analysis where learners struggle.
+- **Administrators** set the site settings, tutor profiles and the privacy
+  text, and decide what teachers may change per tutor.
+
+## Main use cases
+
+- Learners ask about content in a course and get answers that say what they
+  rest on.
+- Learners practise with the tutor: hints in steps instead of a finished
+  solution, or a guided quiz with several questions.
+- Teachers set up a tutor for their course in a few minutes.
+- A cross-course tutor answers from a chosen set of courses and course
+  categories.
+- Teachers see where learners' questions point to gaps in the material.
+- The site offers the tutor through a floating button on pages without a
+  tutor block.
+
+## Typical workflow
+
+1. The administration sets up the tutor and decides what teachers may change.
+2. A teacher adds the block **eLeDia.ai | AI Tutor** to the course and sets it
+   up: name, welcome message, suggested questions, answer source.
+3. A learner opens the course, sees the tutor's card and clicks **Ask a
+   question** or a suggested question.
+4. The tutor answers in the sidebar; the learner asks follow-up questions,
+   changes the answer style or lets the tutor quiz them.
+5. The teacher sees in the **AI analysis**, without names, how the tutor is
+   used and where material is missing.
+
+## Key concepts (user perspective)
+
+- **Tutor block:** decides where the tutor appears, what it is called, how it
+  presents itself and which material it answers from. A page holds at most
+  one tutor block.
+- **Answer source:** "Grounded in course materials" (the tutor answers from the
+  ingested course material) or "General knowledge (LLM only)" (the tutor
+  answers from the language model's general knowledge). In the second case the
+  tutor shows the note "General knowledge mode — answers are not based on your
+  course materials." at the top.
+- **Knowledge base:** courses and course categories the tutor may answer from.
+  Without a selection, it is the course the block sits in.
+- **Answer style:** **Explain**, **Hints only** or **Quiz me**.
+- **Conversation:** your questions and the tutor's answers. Conversations are
+  saved and can be reopened, renamed and deleted in the conversation history.
+- **Tutor profile (template):** a saved presentation of the tutor with
+  colours, persona and welcome message that the administration applies to the
+  site or to individual blocks.
+
+## Requirements and setup
+
+**Requirements**
+
+- Moodle 4.5 to 5.2. This guide was checked on Moodle 5.2.
+- The AI suite add-ons: AI Chat Engine (`local_elediaai_chatengine`), the MCP
+  web service (`webservice_elediamcp`) and the suite core
+  (`local_elediaai_core`). For answers from course material also AI Sources
+  (`local_elediaai_sources`) and a connected AI service.
+- Learners need the permission to use the tutor; teachers the permission to
+  add and set up the block. The standard roles have these permissions.
+
+**Setup by the administration**
+
+1. Open *Site administration > Plugins > Blocks > eLeDia.ai | AI Tutor:
+   Manage tutors*. The tutor's own pages carry a shared tab bar at the top:
+   **Health**, **Settings**, **Tutors**, **Preview**, with links to
+   **LiteRAG**, **AI Sources** and **MCP** when they are installed. (The
+   menu entry *eLeDia.ai | AI Tutor* next to it opens the same settings as a
+   plain Moodle settings page without the tab bar.)
+2. Under **Settings**, choose one of the areas **Design**, **Conversation &
+   display** or **Technical settings**. Under **Conversation & display** you
+   decide, among other things, whether **Enable global chat**, **Enable course
+   chat**, **Site-wide floating tutor** and **Allow LLM-only mode** are on, and
+   you maintain the **Privacy guidelines text**.
+3. Next to each value, **Allow override** decides whether teachers may change
+   it for their tutor.
+4. Under **Tutors** you apply a template to the site or to individual block
+   instances (see "Tutor profiles and site settings" below).
+5. The connection to the AI service, limits per person (such as messages per
+   day) and the site-wide quiz lock are set in the AI Chat Engine settings
+   (*Site administration > Plugins > Local plugins*). The note **Connection to
+   the agent** under **Technical settings** points there.
+6. For the tutor to answer from course material, ingest the course through AI
+   Sources.
+
+![Tutor configuration in the site administration, tab "Settings", area "Conversation & display" with the jump links "Enable chat" to "Privacy"; visible are the ticked values "Enable global chat", "Enable course chat", "Site-wide floating tutor" and "Allow LLM-only mode", each with default "Yes".](screenshots/en/shot16-configuration-conversation-en.png)
+
+**Setup by teachers** is described under "Providing and setting up the tutor
+in a course" (`feat17`).
+
+## Privacy
+
+- Your message and the course context go to the tutor service; Moodle keeps
+  your conversations so that you can continue them. AI answers can be wrong.
+  These notes are always available in the three-dot menu in the tutor's
+  header under **Privacy guidelines**.
+- The browser only talks to Moodle. Access keys and addresses of the AI
+  service stay on the server.
+- The tutor only sees what the person asking may see in Moodle.
+- **Long-term memory** is off by default and only used after you opt in.
+- **Delete all my tutor data** removes your conversations, the
+  pseudonymised questions, your acknowledgement, the message count and the
+  tutor's access key for you. Where the tutor service supports remote
+  deletion, your transcripts are deleted there too; otherwise contact your
+  administration. The record that AI answers were given to you and the site's
+  usage accounting are kept and anonymised or removed after the period your
+  administration has set.
+- Confirming the privacy guidelines before first use is not required by
+  default. The administration can switch it on with **Require confirmation on
+  first use**.
+- Teachers see feedback and analyses only in aggregate and without names; if
+  fewer than 5 different persons contributed, the analysis shows no values.
+- Details for operations are in `privacy.md`.
+
+## Limitations
+
+- The tutor does not replace a teacher. AI answers can be wrong; check
+  important statements against the course material.
+- Answers from course material are only possible when the course has been
+  ingested. Otherwise the tutor answers from the language model's general
+  knowledge (if the site allows it) or is not available.
+- A page holds at most one tutor block. If a course already has one, **Add a
+  block** does not offer the tutor there again.
+- The tutor does not edit Moodle content for you and does not grade. In a
+  quiz the tutor checks your answer; there are no points.
+- During a running quiz the tutor may be locked (see "Lock during quizzes").
+- Memories in long-term memory cannot be edited one by one in Moodle; tell the
+  tutor in the conversation if something is wrong.
+- The analyses show nothing as long as fewer than 5 different persons used the
+  tutor in the period.
+
+## FAQ and troubleshooting
+
+**The tutor shows "General knowledge mode — answers are not based on your
+course materials."** The course has not been ingested, or the tutor is set to
+"General knowledge (LLM only)". Teachers see this in the setup under **Answer
+source**. Ingest the course through AI Sources or choose a **Knowledge base**.
+
+**There is no tutor card in the course.** Open the block drawer (button at the
+top right below the navigation bar). If the card is not there either, the
+course has no tutor block or it is hidden for your role.
+
+**The tutor cannot be chosen in the block dialog.** The course already has a
+tutor block; only one per page is possible.
+
+**"Export conversation" is greyed out.** No conversation is open yet. Ask a
+question first or open a conversation from the history.
+
+**The tutor refuses my message and names a quiz.** You have a quiz attempt
+open and the quiz lock applies. After submitting you can use the tutor again.
+
+**The tutor does not answer or says the service is unavailable.** Try again
+after a short while. If the error remains, the administration checks the
+**Health** area in the tutor's configuration and the connection in the AI Chat
+Engine.
+
+**A setting cannot be changed in the block.** The administration has not
+exposed the value for block instances; it follows the site setting.
+
+**The AI analysis or the metrics show no values.** Fewer than 5 different
+persons used the tutor in the chosen period. To protect them, no values are
+shown. Choose a longer period.
+
+**Answers only appear all at once after a wait.** The web server buffers the
+streamed answer. The administration checks "Stream answers" in the AI Chat
+Engine.
 
 ---
 
-## Product overview
+# Operating the features
 
-The eLeDia.ai Tutor is a Moodle block for an embedded AI chat. Responses are not
-generated in the browser or in the block itself: the suite's AI Chat Engine runs
-the conversation and the connected AI service writes the answers, server-side.
-Moodle remains the source of trust and context: the tutor operates with the
-permissions of the logged-in person and can only use content that this person
-may also see in Moodle.
-
-The tutor can appear as a course block, a docked panel, a dialog, a fullscreen
-view, a floating launcher on every page, a full-page start page (AI home) and in
-the Moodle App. Tutor designs, persona, greeting, suggested questions and answer
-style can be customised site-wide and, if permitted, per block instance.
+Per feature: how you work with it. The images show the English interface with
+the Boost theme; course content and your institution's texts may differ.
 
 ---
 
-## Learners: using the tutor
+### Opening the tutor in a course and asking (`feat01`, `feat19`)
 
-1. Open Moodle and sign in.
-2. Open a course, the dashboard or a page with the eLeDia.ai Tutor.
-3. Type a question into the chat field or pick a suggested starter question.
+**What does it do?** In a course the tutor is a card in the block drawer:
+picture or icon, name, one sentence introducing it, up to two suggested
+questions and **Ask a question**. A click opens the tutor as a sidebar at the
+right edge.
+
+**When do I use it?** When you have a question about the course while
+learning.
+
+**Steps**
+
+1. Open the course. If the block drawer is closed, open it with the button at
+   the top right.
+2. On the tutor's card, click **Ask a question** or one of the suggested
+   questions.
+3. Type your question into the field "Ask a question…" and press Enter or
+   click the send icon. **Shift+Enter** adds a new line.
 4. Read the answer and ask a follow-up question if needed.
+5. **Close** (X) in the header closes the tutor.
 
-> The screenshots in this document show the German user interface. English screenshots are planned.
+![Course page "Klimawandel verstehen" with the block drawer open. It holds the tutor's card with an icon, the name "eLeDia.ai Tutor", the sentence "I answer your questions about this course and help you learn." and the button "Ask a question".](screenshots/en/shot07-course-with-block-en.png)
 
-![Course page “Klimawandel verstehen” with the tutor window “Klima-Tutor” open. At the top an intro note “Was der Tutor ist” with the buttons “Alles klar” and “So arbeiten Sie mit dem Tutor”, below it the greeting, two suggested questions, the answer styles “Erklären”, “Nur Hinweise” and “Abfragen”, and the input field. The header has icons for expand, history, new conversation, privacy and close.](screenshots/de/shot01-chat-geoeffnet-de.png)
+**Expected result** The sidebar shows the tutor's name and picture, the
+welcome message, the line "Refers to: <course>" above the input and the answer
+style. A suggested question is sent at once; **Ask a question** opens the
+tutor with an empty field.
 
-![Expanded tutor window: asked “Was ist der Treibhauseffekt?”, the Klima-Tutor answers in three bullet points on the natural and the enhanced greenhouse effect and the main greenhouse gases. Next to its name is the badge “Quellenbasiert” (source-based); under “Quellen” the answer links source S1 “Der Treibhauseffekt”, the course page it is based on, followed by a copy icon.](screenshots/de/shot02-antwort-mit-quelle-de.png)
+![Course page with the tutor sidebar "eLeDia.ai Tutor" open. At the top the note "General knowledge mode — answers are not based on your course materials.", below it the welcome message. At the bottom "Refers to: Klimawandel verstehen", the answer style "Explain", the hint "Shift+Enter for a new line" and the input field "Ask a question…". The header has icons for new conversation, more actions and close.](screenshots/en/shot01-chat-opened-en.png)
 
-Key usage notes:
+**Restrictions / notes**
 
-- **Enter** sends a message, **Shift+Enter** inserts a line break.
-- Suggested starter questions appear as chips when they are configured.
-- Answer styles can switch between **Explain**, **Hints only** and **Quiz me**,
-  provided the site or the block allows it.
-- Answers can be copied. Failed answers can be retried.
-- **New conversation** (plus) starts a fresh conversation, even when the window
-  is currently empty.
-- When history is enabled, the history icon opens saved conversations. The bin
-  next to a conversation deletes it, here and at the AI agent.
-- Answers from course material carry the badge **Source based** and list the activities they rely on under **Sources**. A click opens the activity.
-- Answers that do not come from course material are marked as a general answer.
-- If the suite's AI labelling is installed, every answer carries a notice that it was generated by AI, with a link to check its provenance.
-- While you have a quiz attempt open, the tutor may refuse your messages and
-  name the quiz. After submitting, you can use it again (see "Lock during
-  quizzes").
-
-![Later in the same conversation: asked the follow-up “Warum widerlegt ein kalter Winter den Klimawandel nicht?”, the tutor explains the difference between weather and climate and cites source S1 “Wetter und Klima”. Both answers carry the notice “Dieser Inhalt wurde von einer KI erzeugt.” (this content was generated by AI) with the link “Herkunft prüfen” (check provenance).](screenshots/de/shot03-folgefrage-de.png)
-
-![Conversation history opened above the chat: one earlier conversation titled “Warum widerlegt ein kalter Winter den Klimawandel nicht?” with a bin icon to its right for deleting it. The clock icon in the header is highlighted as active.](screenshots/de/shot04-gespraechsverlauf-de.png)
-
-### Privacy guidelines, long-term memory and your data
-
-The shield in the tutor's header opens the **privacy guidelines**. There you
-find:
-
-- a note that AI answers can be wrong, and what is sent and stored;
-- the **long-term memory** switch: it allows the tutor to remember information
-  across conversations. It is off by default and only available when the site
-  offers it;
-- **"See what the tutor has remembered about me"**: an overview of the memories
-  by category and of the notes on your conversations with course and date. The
-  data is fetched when you open it and is not stored in Moodle. If nothing is
-  stored, it says so. If a memory is wrong, tell the tutor in the conversation;
-- **"Delete all my tutor data"**.
-
-Switching long-term memory off asks for confirmation first, because everything
-remembered is erased at once and for good. **Look first** shows what is stored.
-Cancelling or closing the dialog keeps memory switched on.
-
-![Dialog “Datenschutzhinweise” (privacy notice): a box saying AI answers can be wrong, then the sections on what is sent while chatting, what is stored, and the optional long-term memory. Below them the unticked checkbox allowing the tutor to remember information across conversations, and the link to see what the tutor has remembered.](screenshots/de/shot05-datenschutzhinweise-de.png)
-
-The text of the privacy guidelines is set by your institution and may differ from the screenshot.
-
-Deleting all tutor data removes the local tutor data. If the AI service offers
-deletion tools, external deletion is requested as well; its outcome is reported
-separately. Deleting the Moodle account removes the same local tutor data
-automatically; external deletion is requested before the account's token
-becomes invalid, and service failures never prevent the local cleanup.
-
-### Course context and knowledge base
-
-Within a course, the tutor answers course-related questions, for example about
-activities, materials or next steps. Outside a course it can help more
-generally, for instance with Moodle navigation or visible courses.
-
-Which material the tutor may answer from is set per block instance:
-
-- **Knowledge base:** course categories and courses. A category includes every
-  course below it, also courses added later. Without a selection the tutor
-  searches the course it sits in. If the asking person is enrolled in none of
-  the selected courses, the tutor answers without course material.
-- **Answer source:** "Grounded in course materials" or "General knowledge (LLM
-  only)". The second mode exists only when the site allows LLM-only mode. A
-  course without an ingested knowledge base then answers from general
-  knowledge; if the mode is not allowed, the tutor shows "not available".
-- **Pass course context:** sends the current course to the tutor.
-
-![Section “Wissensbasis” (knowledge base): “Kurskontext übergeben” (pass course context) is set to “Ja”, “Antwortquelle” (answer source) to “In Kursmaterialien verankert” (grounded in course materials), and nothing is selected under “Wissensbasis” (“Keine Auswahl” with a search field).](screenshots/de/shot09-instanz-wissensbasis-de.png)
-
-Conversation history follows the same scope: global chat lists only global
-conversations, while course conversations appear inside their course. If course
-access is removed, its conversations are no longer available through the tutor.
+- There is exactly one way in per tutor on a page: where a tutor block is on
+  the page, no floating button appears beside it. On pages without a block
+  (such as the profile or activities) the site-wide tutor offers a floating
+  button in the lower corner, if the administration has switched it on.
+- On an activity page the line above the input names the activity and the
+  course; the activity then goes along with every question as context.
+- From 80 % of the maximum message length a counter shows the characters left;
+  a message that is too long cannot be sent.
+- The suggested questions on the card only appear when teachers or the
+  administration have added some.
 
 ---
 
-## Teachers: providing the tutor in a course
+### Header, menu and answer style (`feat13`)
 
-1. Turn on editing in the course.
-2. Add the **eLeDia.ai Tutor** block.
-3. Configure the block via the context menu.
-4. Optionally apply, import or export a tutor design.
-5. Check the course as a user with `block/elediaai_tutor:use`.
+**What does it do?** The tutor's header shows only **New conversation** (plus)
+and **Close** (X) directly. Everything else is in the three-dot menu:
+**Conversation history**, **Privacy guidelines**, **Export conversation** and
+**Enlarge chat**. The answer style is a switch above the input field.
 
-In editing mode you add the block via **Add a block** in the block drawer. The course then shows the button that opens the tutor there.
+**Steps**
 
-![Dialog “Block hinzufügen” (add a block) with an alphabetical list of available blocks, including the entry “eLeDia.ai | Tutor”; a “Abbrechen” (cancel) button at the bottom.](screenshots/de/shot06-block-hinzufuegen-de.png)
+1. Click the three dots in the header to open the menu. Use the arrow keys to
+   choose an entry; Escape closes the menu.
+2. Click the answer style above the input field (for example **Explain**) and
+   choose:
+   - **Explain** — Short, accurate explanations of what you ask.
+   - **Hints only** — Guiding questions or a first step instead of the
+     solution; the hints get more concrete if you get stuck.
+   - **Quiz me** — Practice questions on the topic: your answer is checked, and
+     the difficulty adapts.
+3. **New conversation** (plus) starts an empty conversation.
 
-![Course page “Klimawandel verstehen” with the sections Allgemeines, Grundlagen, Folgen des Klimawandels and Wissen prüfen. The right-hand block drawer holds the tutor block with the button “eLeDia.ai | Tutor öffnen” (open tutor).](screenshots/de/shot07-kurs-mit-block-de.png)
+![Tutor sidebar with the three-dot menu open: "Conversation history", "Privacy guidelines", "Export conversation" (greyed out because no conversation is open yet) and "Enlarge chat".](screenshots/en/shot14-more-actions-en.png)
 
-The block configuration is split into the areas **Design**, **Conversation & display**, **Knowledge base** and **Technical settings**; a **live preview** on the right shows changes immediately.
+![Tutor sidebar with the answer style switch open: "Explain" is ticked, below it "Hints only" and "Quiz me", each with one explaining sentence.](screenshots/en/shot15-answer-style-en.png)
 
-![Settings page “eLeDia.ai | Tutor | Einstellungen (Klimawandel verstehen)” with the tabs Einstellungen, Tutor, Vorschau and MCP-Tokens. Below them the tiles “Design” (selected), “Gespräch & Anzeige”, “Wissensbasis” and “Technische Einstellungen”, jump links to the design sections and the accent colour picker. On the right a live preview of the chat window; at the bottom the buttons to save changes and cancel.](screenshots/de/shot08-instanz-einstellungen-de.png)
+**Expected result** The chosen style applies from your next message. **Export
+conversation** downloads the open conversation as a Markdown file with the
+date, the questions and answers, their origin and sources, and the notice
+that the answers were generated by AI.
 
-![Section “Persona & System-Prompt”: persona name “Klima-Tutor”, a role starting with “Lernbegleitung im Kurs” (learning companion in the course), a tone starting with “freundlich, klar, ermutig…” (friendly, clear, encouraging), a target group starting with “Lernende ohne Vorkennt…” (learners without prior knowledge) and an empty field for custom instructions. The longer values are cut off in their fields.](screenshots/de/shot10-instanz-persona-de.png)
+**Restrictions / notes**
 
-![Field “Begrüßungsnachricht” (greeting) reading “Hallo! Ich bin der Klima-Tutor. Ich beantworte Ihre Fragen zu den Materialien dieses Kurses.” and field “Vorgeschlagene Fragen” (suggested questions) with two lines: “Was ist der Treibhauseffekt?” and “Worin unterscheiden sich Wetter und Klima?”.](screenshots/de/shot11-instanz-begruessung-de.png)
-
-Key block instance settings:
-
-| Setting | Effect |
-|---|---|
-| Block title | Heading of the block. |
-| Display mode | Docked panel, embedded, dialog or fullscreen. |
-| Pass course context | Sends the current course to the tutor. |
-| Answer source | Grounded in course materials, or general knowledge where allowed. |
-| Knowledge base | Course categories and courses the tutor may answer from. |
-| Daily message limit | -1 = site default, 0 = unlimited, otherwise messages per person and day. |
-| Greeting and suggested questions | Starter text and clickable starter questions. |
-| Persona | Name, role, tone, audience and free-form instructions. |
-| Lock during quizzes | Whether this tutor refuses messages while a quiz attempt is open. |
-| Design | Colours, surfaces, typography, message bubbles, launcher, logo and avatar. |
-| History | Shows saved conversations when allowed. |
-
-Which design and persona fields are visible depends on the site's governance
-setting. Locked values always follow the site default.
-
-### Interpreting learners' questions
-
-Teachers with `block/elediaai_tutor:viewreports` open the page **AI
-analysis of the questions** in the course. It creates an AI analysis that
-summarises where learners struggle and suggests measures, based on anonymised
-learner questions. The numbers, topics and the questions themselves are in the
-suite's **course insights**, linked from that page. If too few questions have
-been logged, the page says so.
-
-![Page “KI-Deutung der Fragen” (AI interpretation of questions) in the course “Klimawandel verstehen”: an explanation that figures, the gap list and the questions themselves are in the course insights, the button “Kurs-Einblicke öffnen” (open course insights) and a “Copilot” box with the button “Analyse erstellen” (create analysis).](screenshots/de/shot12-ki-deutung-fragen-de.png)
-
-Every night the tutor assigns a topic to new questions, if the backend offers
-it. A question keeps its topic once assigned. To repair drifted topics, switch
-on "Re-label all questions every 14 days"; on that day the numbers change.
-
-How long the questions are kept is set by the suite core ("Keep questions and
-answers for" on the *AI audit* page, default 90 days); below 30 days the topic
-analysis becomes unusable.
+- If the tutor block fixes a style, the switch shows it with the note "Set by
+  your teachers" and cannot be changed.
+- **Export conversation** is greyed out as long as no conversation is open.
+- **Enlarge chat** is only available with the suite's premium add-on.
 
 ---
 
-## Lock during quizzes
+### Conversation history, renaming and deleting (`feat01`, `feat13`, `feat20`)
 
-The tutor can refuse messages while a person has a quiz attempt open. Every open
-attempt counts, in every course; instead of an answer the tutor names the quiz.
-Preview attempts and quizzes the person can no longer reach do not count.
-Teachers are exempt through `local/elediaai_chatengine:bypassquizlock`.
+**What does it do?** The conversation history shows your saved conversations
+as a view of its own inside the tutor, grouped into **Today**, **Yesterday**,
+**Last 7 days** and **Older**, each with title and date. A conversation's
+title is its first question, cut to 60 characters.
 
-The setting **Lock during quizzes** exists site-wide and per block instance:
+**Steps**
 
-- **Use site default**: whatever the tutor's site settings say.
-- **As set in the chat engine** (default): the AI Chat Engine's site setting
-  "Lock the chat during quizzes".
-- **Lock** / **Do not lock**: for this tutor, regardless of the site.
+1. Open the three-dot menu and choose **Conversation history**.
+2. Click a conversation to continue it.
+3. **Search conversations** filters the list. If nothing matches, **Reset
+   search** shows all conversations again.
+4. The pencil renames a conversation: Enter saves, Escape cancels. An empty
+   title brings back the first question.
+5. The bin deletes a conversation.
+6. **Back** returns to the open conversation.
 
-The site-wide launcher follows the block instance that unlocks the course.
+![Tutor sidebar showing the conversation history: at the top "Back" and "Conversation history", the search field "Search conversations", below it under "Today" the conversations "How do weather and climate differ?" and "What is the greenhouse effect?" with date and time, each with a pencil and a bin.](screenshots/en/shot04-conversation-history-en.png)
+
+**Expected result** A deleted conversation disappears from the list; if it
+was the open conversation, the tutor starts empty.
+
+**Restrictions / notes**
+
+- The history only appears when it is switched on for the site or the block.
+- Course conversations only appear in their course, general conversations only
+  in the general tutor. If you lose access to a course, its conversations are
+  no longer available through the tutor.
 
 ---
 
-## Administrators: central setup
+### Answers with origin, actions and feedback (`feat14`, `feat20`)
 
-Setup is split between two places.
+**What does it do?** Right under every answer a quiet line says what it rests
+on, such as "AI · general knowledge of the language model", "AI · from 2
+course sources" or "AI · with Moodle data". Below it are icons to copy and for
+**Helpful** and **Not helpful**. Under the newest answer suggestions follow:
+the actions **Simpler**, **More detail**, **Example**, **Quiz me on this** and
+**Answer again** in one line, and follow-up questions below. To keep the
+answer in front, only some suggestions are shown at first; whatever does not
+fit is under **More suggestions**.
 
-### Tutor configuration
+**Steps**
 
-The tutor's plugin shell, also under **Site administration > Plugins > Blocks >
-eLeDia.ai Tutor**, has the areas **Health** (surfaces, privacy text, last
-failure), **Settings**, **Tutors** and **Preview**, plus links to LiteRAG, AI
-Sources and MCP when installed.
+1. For answers from course sources, click **Check origin**. The sources appear
+   as cards with the kind of source, the activity's name, a verbatim quote and
+   **Open**, which leads to the activity.
+2. Click a suggestion or a follow-up question. The tutor sends the matching
+   request in your name; the earlier answer stays.
+3. Rate an answer with **Helpful** or **Not helpful**. With "Not helpful" you
+   can pick a reason: Wrong, Unclear, Does not fit the question, Source missing
+   or wrong, Other. Clicking the chosen button again takes the feedback back.
+4. While an answer is being written, **Stop** ends it. If you have scrolled up,
+   **New answer** takes you back down.
 
-| Setting | Effect |
-|---|---|
-| Enable global chat / Enable course chat | Whether general and course conversations are allowed. |
-| Site-wide floating tutor | Shows the tutor outside block regions. Courses are still unlocked by adding the tutor block; afterwards the tutor stays available on course subpages and in activities. |
-| Allow LLM-only mode | Whether instances may answer from the language model's general knowledge. |
-| Require confirmation on first use | Off by default; for institutions that need a documented acknowledgement. |
-| Privacy guidelines text | Institution-specific text, always one click away in the tutor. |
-| Re-label all questions every 14 days | Off by default. |
-| Logging verbosity | How detailed failures are logged. |
-| Custom CSS | Trusted adjustments for the `.elediaai-chat-*` classes. |
+**Expected result** For every answer you see whether it comes from the course
+material, from the language model's general knowledge or from Moodle data,
+and you can carry on with one click.
 
-Under **Technical settings** there are two notes without a value of their own:
-**Connection to the agent** links to the AI Chat Engine settings, and
-**Retention of questions** links to the suite core's *AI audit* page, where
-"Keep questions and answers for" (default 90 days) decides when recorded
-questions are deleted. Up to 1.0.22 the tutor offered its own "Question
-analytics retention (days)"; it had no effect and was removed in 1.0.23. The
-upgrade hands the tutor value to the core if it is shorter than the core's
-retention; a longer one is never taken over.
+**Restrictions / notes**
 
-### AI Chat Engine
+- The administration or your teachers can switch the suggestions and
+  follow-up questions off or add their own follow-up questions.
+- A source without an address shows its name only. Moodle data has no quote.
+- Teachers see feedback only in aggregate and without names.
 
-Connection and limits for every chat surface of the suite are under **Site
-administration > Plugins > Local plugins > AI Chat Engine**:
+---
 
-| Setting | Note |
-|---|---|
-| Agent MCP endpoint, authentication token | Address and access of the RAG agent. Which backend answers follows the destination set in AI Sources. |
-| Callback web service | Web service from MCP the user-scoped Moodle tokens are restricted to. |
-| Callback token lifetime | Lifetime of those tokens. |
-| Offer long-term memory, regroup questions nightly, history and deletion at the agent | Optional agent tools. |
-| Request timeout, maximum message length, requests per minute, messages per day | Limits per request and person. |
-| Stream answers | Needs an unbuffered web server (see README). |
-| Lock the chat during quizzes | Site-wide quiz lock, off by default. |
+### Quiz, hints in steps and practice (`feat15`)
 
-### Moodle MCP token
+**What does it do?** **Quiz me** is a guided flow with several questions.
+**Hints only** first gives a hint, on request a second one, and only then the
+solution.
 
-Every turn carries a user-scoped Moodle MCP token, grounded or LLM-only: the
-backend must know who is asking. For grounded answers the backend also uses it
-to call back into Moodle as that learner to fetch their courses, run Moodle AI
-tools, sync memory or run remote deletion. Tokens are provisioned server-side,
-held briefly in the application cache and never sent to the browser.
+**Steps — quiz**
 
-### Tutor designs and profiles
+1. Choose **Quiz me** in the answer style, or **Quiz me on this** under an
+   answer.
+2. Under "How many questions?" choose 3, 5 or 10 questions and click **Start
+   quiz** (or **Not now**).
+3. Answer each question in the input field. A bar above the input shows which
+   question you are at.
+4. **End** ends the quiz at any time; **Keep practising** starts again.
 
-Administrators manage tutor designs under **Tutors** in the plugin shell. There
-you can apply, duplicate, import and export presets and your own tutor profiles
-to the site or to individual block instances.
+**Steps — hints in steps**
 
-The settings include, among others:
+1. Choose the answer style **Hints only** and ask your question.
+2. **Next hint** asks for a more concrete hint.
+3. **Show solution** asks for the solution.
 
-- Colours, surfaces, lines, typography and shadows.
-- Message bubbles and status states.
-- Launcher button, footer, logo and avatar. The launcher style **Floating
-  button with label (bottom corner)** shows logo and text as a pill; the text
-  comes from "Launcher label", and if that is empty the tutor's name is shown.
-  Below 768 pixels width it turns back into a circle. On pages without a tutor
-  block (administration, profile, activities) the **pill**, **solid** and
-  **compact** styles appear as the floating button with label, because there is
-  no block region there to place them.
-- Chat window width: standard (380 / 640 px), wide (480 / 800 px) or extra wide
-  (600 / 960 px) for the docked panel and the dialog. On small screens the
+**Expected result** After each answer the tutor gives feedback; at the end of
+a quiz it sums up which topics seemed secure and which did not.
+
+**Restrictions / notes**
+
+- There are no points; the tutor checks the answer.
+- If your teachers fixed the style on "Hints only", no solution is offered.
+- Where self-study quizzes are available in the course, **Practise as a
+  self-study quiz** leads to creating a self-study quiz on the topic of the
+  conversation.
+
+---
+
+### Explain this to me (`feat14`)
+
+**Steps** Mark text in the content of a page with a tutor. **Explain this to
+me** appears below it. A click opens the tutor and asks for an explanation of
+the marked text. With the keyboard, Tab reaches the button after marking;
+Escape hides it.
+
+**Restrictions / notes** Very long text is shortened, and you are told so. The
+button is not offered beside a running quiz.
+
+---
+
+### Asking the tutor from the search line (`feat09`)
+
+**Steps** Type your question into the line "Ask, find, open" in the
+navigation bar (or open it with Ctrl+K or Cmd+K) and press Tab, or choose the
+line "Ask the tutor: …" and press Enter.
+
+**Expected result** The tutor on the page opens and asks the question as if
+you had typed it there. If the site asks you to confirm the privacy
+guidelines first, the question waits in the input field until you have
+confirmed and sent it. On pages without a tutor the line does not offer one.
+
+---
+
+### Continuing a conversation (`feat11`)
+
+**Steps** Follow a link to continue a conversation or the last conversation
+(for example on the "Today" page of the eLeDia.ai theme).
+
+**Expected result** The page opens where the conversation continues, with the
+tutor open, the chosen conversation loaded and the focus in the input field.
+If the course is no longer accessible or no tutor is there any more, no link
+is offered.
+
+---
+
+### Light and dark (`feat10`)
+
+When no colour is set for the tutor, it follows the appearance of the page:
+with a theme in dark mode (such as eLeDia.ai) the tutor is dark too. Under
+Boost it stays light. When the site or the block sets colours of its own, the
+tutor stays as configured in both modes.
+
+---
+
+### Privacy guidelines, long-term memory and deletion (`feat04`, `feat08`)
+
+**What does it do?** The privacy guidelines say briefly what happens with your
+data. There you switch long-term memory on or off and delete your tutor data.
+
+**Steps**
+
+1. In the tutor's header, open the three-dot menu and choose **Privacy
+   guidelines**.
+2. **Learn more** unfolds the full text and folds it again.
+3. Under "Long-term memory (optional)" the checkbox allows the tutor to
+   remember information across conversations.
+4. Where offered, **See what the tutor has remembered about me** shows the
+   stored memories by category and notes on your conversations with course and
+   date. If nothing is stored, it says "Nothing is stored."
+5. **Delete all my tutor data** deletes your tutor data.
+
+![Dialog "Privacy guidelines": a short notice that AI answers can be wrong, what goes to the tutor service and that Moodle keeps the conversations, followed by "Learn more". Then the section "Long-term memory (optional)" with the unticked checkbox "Allow the tutor to remember information across conversations (long-term memory)", the section "Deleting your data" and the button "Delete all my tutor data".](screenshots/en/shot05-privacy-notice-en.png)
+
+**Expected result** If you switch long-term memory off, the tutor asks first,
+because everything remembered is erased at once and for good. **Look first**
+shows what is stored; cancelling or closing keeps memory switched on. After
+deleting all data the tutor reports the result, also if deletion at the tutor
+service failed.
+
+**Restrictions / notes** The text of the privacy guidelines may come from your
+institution and differ from the image. Long-term memory is only available when
+the site offers it.
+
+---
+
+### Providing and setting up the tutor in a course (`feat17`, `feat03`)
+
+**What does it do?** Teachers add the tutor as a block and set it up on one
+page: name and picture, welcome message, suggested questions, answer source
+and answer style. Everything else the administration exposes is in the
+collapsed **Expert mode**. A **Live preview** shows the tutor as learners see
+it.
+
+**Steps — adding the block**
+
+1. Switch on **Edit mode** at the top right.
+2. Click **Add a block** in the block drawer.
+3. Choose **eLeDia.ai | AI Tutor**.
+
+![Dialog "Add a block" with an alphabetical list of available blocks, including "eLeDia.ai | AI Tutor"; at the bottom the button "Cancel".](screenshots/en/shot06-add-block-en.png)
+
+**Steps — setting up**
+
+1. In the block's actions menu (three dots), choose the entry for configuring
+   the block. The page "Settings" opens with the tabs **Settings**, **Tutor**,
+   **Preview** and **MCP tokens**.
+2. Enter the **Persona name** and upload a **Conversation avatar** if you
+   like.
+3. Write the **Welcome message**.
+4. Under **Suggested questions**, enter up to six questions: each with a
+   **label** (the button text) and a **text sent** (without it, the label is
+   sent).
+5. Check **Answer source** and choose a **Knowledge base** of course
+   categories and courses if needed.
+6. Set **Default answer style** and **Allow style change**.
+7. Click **Save changes**.
+
+![Page "eLeDia.ai | AI Tutor | Settings (Klimawandel verstehen)" with the tabs "Settings", "Tutor", "Preview" and "MCP tokens", below it "Edit block instance" with a short explanation, the link "Help for eLeDia.ai Tutor", the field "Persona name" with "Climate Tutor" and the field "Conversation avatar". On the right the floating "Live preview" with the tutor "Climate Tutor", its welcome message and the questions "Greenhouse effect" and "Weather and climate".](screenshots/en/shot08-instance-settings-en.png)
+
+![Fields "Welcome message" with "Hello! I am the Climate Tutor. I answer your questions about the materials of this course." and "Suggested questions" with an explanation; question 1 with label "Greenhouse effect" and text sent "What is the greenhouse effect?", question 2 with "Weather and climate" and "How do weather and climate differ?", questions 3 to 6 empty. On the right the live preview with the same values.](screenshots/en/shot11-instance-greeting-en.png)
+
+![Lower part of the setup: "Answer source" with the note that the course has no ingested knowledge base, so only general knowledge is available, "Knowledge base" with "No selection" and a search field, "Default answer style" and "Allow style change" on "Use site default", the collapsed "Expert mode" and the buttons "Save changes" and "Cancel". The live preview is collapsed at the bottom right.](screenshots/en/shot09-instance-knowledge-base-en.png)
+
+**Steps — expert mode**
+
+1. Click **Expert mode** to unfold it (or press Enter).
+2. Read the warning. It is followed by, among others, **Block settings**
+   (**Block title**, **Pass course context**, **Daily message limit**,
+   **Import / export this tutor…**), **Persona & system prompt** (Role, Tone,
+   Audience, Custom instructions), colours and appearance, **Tutor
+   customization** (among others **Display mode**, **Chat window width**,
+   **Conversation history**, **Lock during quizzes**), icon and intent of the
+   suggested questions, **Offers under the answer**, dashboard mode, **Launcher
+   button** and **Logo & avatar**.
+3. Empty fields follow the site settings.
+
+![Unfolded "Expert mode": the warning "These values can change the appearance and behaviour of the tutor considerably. …", below it "Block settings" with "Block title" "eLeDia.ai | AI Tutor", "Pass course context" "Yes", "Daily message limit" "-1" and the button "Import / export this tutor…", then "Persona & system prompt" with the empty fields "Role", "Tone", "Audience" and "Custom instructions", and the start of "Accent colours".](screenshots/en/shot10-instance-expert-mode-en.png)
+
+**Expected result** The live preview shows changes before you save, including
+the line "Refers to". Nothing can be sent from the preview. After saving,
+learners see the tutor like this in the course.
+
+**Restrictions / notes**
+
+- Each field only appears when the administration has exposed it for block
+  instances.
+- **Daily message limit**: -1 = site default, 0 = unlimited, otherwise
+  messages per person and day.
+- The **Live preview** can be moved and collapsed with the dash at its top
+  right.
+- Without ingested course material, **Answer source** shows only a note
+  instead of a choice.
+
+---
+
+### Lock during quizzes (`feat07`)
+
+**What does it do?** The tutor can refuse messages while a person has a quiz
+attempt open; instead of an answer it names the quiz.
+
+**Steps** In the expert mode of the setup, set **Lock during quizzes**:
+
+- **Use site default** — whatever the tutor's site settings say.
+- **As set in the chat engine** — the AI Chat Engine's site setting "Lock the
+  chat during quizzes".
+- **Lock** / **Do not lock** — for this tutor, regardless of the site.
+
+**Expected result** Every open attempt counts, in every course. Preview
+attempts and quizzes the person can no longer reach do not count. On the pages
+of a running attempt the tutor only appears when **Do not lock** applies
+explicitly. In quizzes with browser security (full screen pop-up with some
+JavaScript security) and in Safe Exam Browser it never appears.
+
+**Restrictions / notes** People with the permission to use the chat during
+quizzes (teachers by default) are exempt.
+
+---
+
+### AI analysis in the course (`feat18`, `feat06`)
+
+**What does it do?** The page **AI analysis** shows for a course, without
+names, what the tutor achieves and where material is missing: **Metrics**,
+**Feedback**, **Topics** and an **AI interpretation**.
+
+**Steps**
+
+1. In the course, open **More → AI analysis**.
+2. Under **Period**, choose the last 7, 30 or 90 days.
+3. Under **AI interpretation**, click **Generate analysis** to let the AI sum
+   up what learners struggle with and suggest actions.
+4. **Questions word for word in the course insights** leads to the suite's
+   course insights.
+
+![Page "eLeDia.ai | AI Tutor | AI analysis" in the course "Klimawandel verstehen": an explaining sentence, the selector "Period" with "Last 30 days", the link "Questions word for word in the course insights", the sections "Metrics" and "Topics" with the note that fewer than 5 different persons were involved and therefore no values are shown, "Feedback" with "Nobody has given feedback on an answer in this period yet." and "AI interpretation" with the button "Generate analysis".](screenshots/en/shot12-ai-analysis-en.png)
+
+**Expected result** The sections show values as soon as enough different
+persons are involved. Topics with little course material carry a note that
+sources are missing, with a link to add them.
+
+**Restrictions / notes** Each section only shows values when at least 5
+different persons are behind them. Teachers with the permission for the
+tutor's analysis or for the suite's course insights see the page.
+
+---
+
+### Tutor metrics (`feat12`)
+
+**Steps** As an administrator, open *Site administration > Reports > Tutor
+metrics*. Choose **Scope** (Whole site or a course with a tutor) and
+**Period**.
+
+![Page "Tutor metrics" under "Reports" in the site administration: an explaining sentence, the selectors "Scope" with "Whole site" and "Period" with "Last 30 days", the note that fewer than 5 different persons used the tutor and therefore no values are shown, and the sentence about deleting data older than 90 days.](screenshots/en/shot13-tutor-metrics-en.png)
+
+**Expected result** Without names, the page shows among other things active
+askers, the share of source-based answers, questions per conversation, the
+error and refusal rate and the response time, and how often the tutor was
+opened and its offers used. The page sets no target values.
+
+**Restrictions / notes** If fewer than 5 different persons used the tutor in
+the period, the page shows no values. Data older than the retention period of
+the AI suite core is missing.
+
+---
+
+### Tutor profiles and site settings (`feat03`)
+
+**What does it do?** The administration decides how the tutor presents itself
+site-wide and what teachers may change per block. Templates bundle colours,
+persona and welcome message.
+
+**Steps**
+
+1. In the tutor's configuration, open the tab **Tutors**.
+2. Under **Templates**, apply a template to the site with the tick, export it
+   or duplicate it. The plus creates a tutor, the upward arrow imports one.
+3. Under **Block instances**, choose a template for each tutor block and click
+   **Apply**; a block can also be exported and imported there.
+4. Under **Settings → Design** you set colours, fonts, message bubbles,
+   launcher button, footer and logo and avatar.
+
+![Tab "Tutors" of the configuration: heading "Tutors" with buttons for creating and importing, below it "Templates" with five cards "eLeDia (default)", "Forest (green)", "Midnight (dark)", "High contrast" and "HAL 9000", each marked "PRESET", with a description of the tone (in German for four of them) and buttons to apply, export and duplicate.](screenshots/en/shot17-tutor-presets-en.png)
+
+**Expected result** New tutor blocks use the site settings. A block only
+differs in values that are exposed for block instances.
+
+**Restrictions / notes**
+
+- Welcome message, persona, suggested questions, launcher label and footer
+  can be provided in several languages; each person sees their own language.
+  The filter "Multi-language content" must be switched on. Example:
+  `<span lang="de" class="multilang">Hallo!</span><span lang="en" class="multilang">Hello!</span>`
+- **Chat window width**: standard, wide or extra wide; on small screens the
   window never gets wider than the screen.
-- Persona, system prompt, greeting and suggested questions; on the dashboard
-  separately for learners, teachers and managers.
-- Governance over which values may be overridden per block instance.
-
-Greeting, persona, prompt starters, dashboard greeting, launcher label and
-footer can be provided in several languages. Each person sees the language
-they have set in Moodle, and the AI model receives only that one. Write each
-language in a block of its own:
-
-```
-<span lang="de" class="multilang">Hallo! Wie kann ich helfen?</span><span lang="en" class="multilang">Hello! How can I help?</span>
-```
-
-With the add-on "Multi-Language Content (v2)" the form
-`{mlang de}Hallo!{mlang}{mlang en}Hello!{mlang}` works as well. The filter
-"Multi-language content" (or v2) has to be switched on under *Site
-administration > Plugins > Filters > Manage filters*; "Filter all strings" is
-not required.
 
 ---
 
-## Moodle App
+### Proactive hints (pilot) (`feat16`)
 
-Because third-party blocks are not rendered in the Moodle App the way they are
-on the web, the tutor provides its own page:
+A voluntary pilot, off by default. The administration switches it on under
+**Conversation & display → Proactive hints (pilot)** and sets the lead time,
+hints per person and week and the sending window. Teachers then switch it on
+in the expert mode of their tutor (**Proactive hints in this course
+(pilot)**).
 
-```text
-https://YOURSITE/blocks/elediaai_tutor/view.php
-https://YOURSITE/blocks/elediaai_tutor/view.php?courseid=N
-```
-
-`?embedded=1` uses a reduced layout without Moodle chrome. Login, enrolment,
-capabilities and limits apply just as they do on the web.
+Learners then get a Moodle notification when an assignment or quiz is due
+soon and they have not submitted anything, or when nobody has replied to their
+own forum question for 48 hours. The link **Ask the tutor about it** opens the
+course with the tutor open and a prepared question in the input field;
+nothing is sent until you send it. The hints can be turned off in the
+notification preferences under **Hints from the tutor (pilot)**.
 
 ---
 
-## Troubleshooting
+### Moodle App (`feat01`, `feat19`)
 
-| Symptom | Likely cause | Solution |
-|---|---|---|
-| The tutor shows a hint instead of the chat | No reachable backend, or the course resolves to grounded mode but the callback web service is missing | Set the agent endpoint and the callback web service in the AI Chat Engine; check AI Sources. |
-| Tutor service unavailable | Transport error, wrong URL or server error | Test the endpoint from the Moodle server's perspective; check the cURL security helper. |
-| Repeated auth errors | Moodle MCP token invalid or web service disabled | Check the MCP web service, capabilities and token lifetime. |
-| Messages refused during a quiz | Quiz lock | Check "Lock during quizzes" on the instance and in the AI Chat Engine. |
-| Messages too fast | Rate limit active | Adjust the limit in the AI Chat Engine. |
-| Answers appear all at once after a wait | Web server buffers the stream | See "Streaming answers" in the README, or switch streaming off. |
-| Chat looks outdated | Moodle cache outdated | Purge Moodle caches. |
-| Course context missing | Course not ingested, course chat off, no context passed and no knowledge base | Check the block instance, AI Sources and "Pass course context". |
+Because third-party blocks do not appear in the Moodle App as they do on the
+web, the tutor provides a page of its own (`/blocks/elediaai_tutor/view.php`,
+in a course with `?courseid=<course ID>`). Login, enrolment, permissions and
+limits apply as on the web. With the site setting **Dashboard variant in the
+app**, the tutor's entry in the app's main menu shows the welcome message and
+suggested questions as on the Dashboard.
+
+---
+
+### No operation of their own (`feat02`, `feat05`)
+
+- `feat02`: The tutor queries Moodle on behalf of the logged-in person and only
+  sees what this person may see. There is nothing to operate.
+- `feat05`: The block's technical name is `block_elediaai_tutor`. Nothing
+  changes for users.
 
 ---
 
 ## Accessibility
 
-The interface can be operated by keyboard, new answers are announced to screen
-readers and reduced motion is respected. Visible focus states are part of the
-UI baseline. The overlay panel is a modal dialog.
+The tutor can be operated by keyboard; menus close with Escape. New answers
+are announced to screen readers, AI answers as "AI-generated answer". Reduced
+motion is respected, and focus states are visible.

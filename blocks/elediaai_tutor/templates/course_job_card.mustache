@@ -1,0 +1,239 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/course_job_card
+
+    The card of the person's newest course generation job (ai_suite#205, feat21).
+
+    Rendered by chat/course_jobs.js into [data-region="course-job-card"], the
+    last entry of the transcript (since 1.4.1; it scrolls with the conversation
+    and has no scroll area of its own). Every text from the course author (title, sections,
+    objectives, level names, card_summary, target, error) is plain text by
+    contract and is escaped (double braces, never triple); labels with a
+    placeholder are put together in the module, so no course author text
+    runs through the str helper. The frame (state,
+    progress, buttons) is the block's own. The look borrows the engine's
+    confirmation card, so both cards of a course read alike.
+
+    Classes required for JS:
+    * none; chat/course_jobs.js finds its controls by data-action
+
+    Data attributes required for JS:
+    * data-region="course-job-panel", data-jobtoken, data-status
+    * data-region="course-job-state" (focus after a decision)
+    * data-action="coursejob-confirm|coursejob-discard|coursejob-revise|coursejob-restore|coursejob-recheck|coursejob-dismiss"
+    * data-version on coursejob-restore, data-region="course-job-comment" (the field) and
+      data-region="course-job-comment-counter" (its status line)
+
+    Context variables required for this template:
+    * headingid - id of the title
+    * token, status - the job
+    * title - course title (plain text)
+    * statelabel - the frame text of the state
+    * outlining, revising, review, writing, done, failed, discarded, gone - one is true
+    * showprogress, progress, progresslabel, stage
+    * stalled
+    * cardsummary, targetlabel
+    * sections, sectioncount, outlinelabel
+    * objectives (text, levellabel), hasobjectives
+    * hasdetails - outline or objectives to fold out (closed by default)
+    * courseurl, reasonlabel
+    * busy, busylabel, decisionerror
+    * ended, checkfailed, dismissable
+    * hasendactions - one of open course, recheck, dismiss is offered
+    * hasrevision - the course author sends the revision state (1.10.0 and later); then:
+      canrevise, limitreached, usedlabel, limitlabel, commentid, commentmax, comment,
+      counterlabel, hasaccount, account, haschanges, changes (text), hasversions,
+      versions (version, current, label, meta, hascomment, commentlabel, currentlabel,
+      restorelabel), revisionerror
+
+    Example context (json):
+    {
+        "headingid": "elediaai-tutor-coursejob-1",
+        "token": "abc123",
+        "status": "review",
+        "title": "Photosynthese",
+        "statelabel": "The outline waits for your confirmation",
+        "review": true,
+        "cardsummary": "Confirming writes the contents of 3 sections with one AI call per section and creates a new course.",
+        "targetlabel": "",
+        "sectioncount": 2,
+        "outlinelabel": "Outline (sections: 2)",
+        "hasdetails": true,
+        "sections": [
+            {"num": 1, "title": "Licht", "summary": "Was Pflanzen brauchen", "hassummary": true},
+            {"num": 2, "title": "Zucker", "summary": "", "hassummary": false}
+        ],
+        "objectives": [
+            {"text": "Die Lichtreaktion erklären", "levellabel": "Level: Understand"}
+        ],
+        "hasobjectives": true,
+        "hasendactions": false
+    }
+}}
+<section class="elediaai-chat-bubble elediaai-chat-bubble--confirmation elediaai-tutor-coursejob__card"
+         data-region="course-job-panel" data-jobtoken="{{token}}" data-status="{{status}}"
+         aria-labelledby="{{headingid}}">
+    <div class="elediaai-chat-confirmation__head">
+        <p class="elediaai-chat-confirmation__eyebrow">{{#str}}coursejob_eyebrow, block_elediaai_tutor{{/str}}</p>
+        <p class="elediaai-chat-confirmation__title" id="{{headingid}}">{{title}}</p>
+        <p class="elediaai-tutor-coursejob__state" data-region="course-job-state" tabindex="-1">{{statelabel}}</p>
+    </div>
+
+    {{#showprogress}}
+        {{! The text says it; the bar only repeats it for the eye. }}
+        <p class="elediaai-tutor-coursejob__progress">{{progresslabel}}{{#stage}} · {{stage}}{{/stage}}</p>
+        <span class="elediaai-tutor-coursejob__bar" aria-hidden="true"><span class="elediaai-tutor-coursejob__barfill" style="width: {{progress}}%;"></span></span>
+    {{/showprogress}}
+    {{#stalled}}
+        <p class="elediaai-tutor-coursejob__note">{{#str}}coursejob_stalled, block_elediaai_tutor{{/str}}</p>
+    {{/stalled}}
+
+    {{#revising}}
+        {{! The new outline is made in the background; the card asks again on its own. }}
+        <p class="elediaai-tutor-coursejob__note" data-region="course-job-revising">{{#str}}coursejob_revising_hint, block_elediaai_tutor{{/str}}</p>
+    {{/revising}}
+
+    {{#review}}
+        {{! Kopf, ein Satz und die Knoepfe stehen ohne Scrollen da; Gliederung
+            und Lernziele klappen nur auf Wunsch auf (ai_suite#205, 1.4.1). }}
+        <div class="elediaai-chat-confirmation" role="group" aria-labelledby="{{headingid}}">
+            {{#cardsummary}}<p class="elediaai-chat-confirmation__summary">{{cardsummary}}</p>{{/cardsummary}}
+            {{#targetlabel}}<p class="elediaai-chat-confirmation__summary">{{targetlabel}}</p>{{/targetlabel}}
+            {{#hasdetails}}
+                <details class="elediaai-chat-confirmation__outline elediaai-tutor-coursejob__details" data-region="course-job-details">
+                    <summary>{{#str}}coursejob_details, block_elediaai_tutor{{/str}}</summary>
+                    {{#sectioncount}}
+                        <p class="elediaai-tutor-coursejob__subhead">{{outlinelabel}}</p>
+                        <ol class="elediaai-chat-confirmation__outline-list">
+                            {{#sections}}
+                                <li>
+                                    <span class="elediaai-chat-confirmation__outline-section">{{title}}</span>
+                                    {{#hassummary}}<span class="elediaai-chat-confirmation__outline-summary">{{summary}}</span>{{/hassummary}}
+                                </li>
+                            {{/sections}}
+                        </ol>
+                    {{/sectioncount}}
+                    {{#hasobjectives}}
+                        <p class="elediaai-tutor-coursejob__subhead">{{#str}}coursejob_objectives, block_elediaai_tutor{{/str}}</p>
+                        <ul class="elediaai-tutor-coursejob__objectives">
+                            {{#objectives}}
+                                <li>
+                                    <span>{{text}}</span>
+                                    {{#levellabel}}<span class="elediaai-tutor-coursejob__level">{{levellabel}}</span>{{/levellabel}}
+                                </li>
+                            {{/objectives}}
+                        </ul>
+                    {{/hasobjectives}}
+                </details>
+            {{/hasdetails}}
+            {{#hasrevision}}
+                {{#revisionerror}}
+                    <p class="elediaai-tutor-coursejob__error" role="alert" data-region="course-job-revision-error">{{revisionerror}}</p>
+                {{/revisionerror}}
+                {{#hasaccount}}
+                    <div class="elediaai-tutor-coursejob__revision" data-region="course-job-changes">
+                        <p class="elediaai-tutor-coursejob__subhead">{{#str}}coursejob_ai_account, block_elediaai_tutor{{/str}}</p>
+                        <p class="elediaai-chat-confirmation__summary">{{account}}</p>
+                        {{#haschanges}}
+                            <p class="elediaai-tutor-coursejob__subhead">{{#str}}coursejob_changes, block_elediaai_tutor{{/str}}</p>
+                            <ul class="elediaai-tutor-coursejob__objectives">
+                                {{#changes}}<li>{{text}}</li>{{/changes}}
+                            </ul>
+                        {{/haschanges}}
+                    </div>
+                {{/hasaccount}}
+                {{#hasversions}}
+                    <details class="elediaai-chat-confirmation__outline elediaai-tutor-coursejob__details" data-region="course-job-versions">
+                        <summary>{{#str}}coursejob_versions, block_elediaai_tutor{{/str}}</summary>
+                        <ul class="elediaai-tutor-coursejob__objectives">
+                            {{#versions}}
+                                <li data-version="{{version}}">
+                                    <span>{{label}} · {{meta}}{{#current}} · <strong>{{currentlabel}}</strong>{{/current}}</span>
+                                    {{#hascomment}}<span class="elediaai-tutor-coursejob__level">{{commentlabel}}</span>{{/hascomment}}
+                                    {{^current}}
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="coursejob-restore"
+                                                data-version="{{version}}"{{#busy}} disabled{{/busy}}>{{restorelabel}}</button>
+                                    {{/current}}
+                                </li>
+                            {{/versions}}
+                        </ul>
+                    </details>
+                {{/hasversions}}
+                {{#canrevise}}
+                    <div class="elediaai-tutor-coursejob__revise" data-region="course-job-revise">
+                        <label class="elediaai-tutor-coursejob__subhead" for="{{commentid}}">{{#str}}coursejob_comment_label, block_elediaai_tutor{{/str}}</label>
+                        <textarea class="form-control" id="{{commentid}}" rows="3" maxlength="{{commentmax}}"
+                                  data-region="course-job-comment"
+                                  aria-describedby="{{commentid}}-hint {{commentid}}-counter"{{#busy}} disabled{{/busy}}>{{comment}}</textarea>
+                        <p class="elediaai-chat-confirmation__hint" id="{{commentid}}-hint">{{usedlabel}} {{#str}}coursejob_comment_hint, block_elediaai_tutor{{/str}}</p>
+                        <p class="elediaai-chat-confirmation__hint" id="{{commentid}}-counter" role="status" aria-live="polite"
+                           data-region="course-job-comment-counter">{{counterlabel}}</p>
+                    </div>
+                {{/canrevise}}
+                {{#limitreached}}
+                    <p class="elediaai-chat-confirmation__hint" data-region="course-job-limit">{{limitlabel}}</p>
+                {{/limitreached}}
+            {{/hasrevision}}
+            <div class="elediaai-chat-confirmation__actions elediaai-tutor-coursejob__actions">
+                <button type="button" class="btn btn-sm btn-primary" data-action="coursejob-confirm"
+                        aria-describedby="{{headingid}}"{{#busy}} disabled{{/busy}}>{{#str}}coursejob_confirm, block_elediaai_tutor{{/str}}</button>
+                {{#canrevise}}
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="coursejob-revise"
+                            aria-describedby="{{headingid}}"{{#busy}} disabled{{/busy}}>{{#str}}coursejob_revise, block_elediaai_tutor{{/str}}</button>
+                {{/canrevise}}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="coursejob-discard"
+                        aria-describedby="{{headingid}}"{{#busy}} disabled{{/busy}}>{{#str}}coursejob_discard, block_elediaai_tutor{{/str}}</button>
+            </div>
+            {{#busy}}<p class="elediaai-chat-confirmation__hint">{{busylabel}}</p>{{/busy}}
+            {{^busy}}<p class="elediaai-chat-confirmation__hint">{{#str}}coursejob_hint, block_elediaai_tutor{{/str}}</p>{{/busy}}
+        </div>
+    {{/review}}
+
+    {{#decisionerror}}
+        <p class="elediaai-tutor-coursejob__error" role="alert">{{decisionerror}}</p>
+    {{/decisionerror}}
+
+    {{#failed}}
+        {{#reasonlabel}}<p class="elediaai-tutor-coursejob__error">{{reasonlabel}}</p>{{/reasonlabel}}
+    {{/failed}}
+
+    {{#ended}}
+        <p class="elediaai-tutor-coursejob__note">{{#checkfailed}}{{#str}}coursejob_checkfailed, block_elediaai_tutor{{/str}} {{/checkfailed}}{{#str}}coursejob_ended, block_elediaai_tutor{{/str}}</p>
+    {{/ended}}
+
+    {{! Eine Aktionszeile fuer alles, was nach der Entscheidung bleibt: Kurs
+        oeffnen, erneut pruefen, Hinweis schliessen (ai_suite#205, 1.4.1). }}
+    {{#hasendactions}}
+        <div class="elediaai-chat-confirmation__actions elediaai-tutor-coursejob__actions">
+            {{#done}}
+                {{#courseurl}}
+                    {{! The title stands in the head of the card; the button does not repeat it. }}
+                    <a class="btn btn-sm btn-primary" href="{{courseurl}}">{{#str}}coursejob_opencourse, block_elediaai_tutor{{/str}}</a>
+                {{/courseurl}}
+            {{/done}}
+            {{#ended}}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="coursejob-recheck"
+                        aria-describedby="{{headingid}}">{{#str}}coursejob_recheck, block_elediaai_tutor{{/str}}</button>
+            {{/ended}}
+            {{#dismissable}}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-action="coursejob-dismiss"
+                        aria-describedby="{{headingid}}">{{#str}}coursejob_dismiss, block_elediaai_tutor{{/str}}</button>
+            {{/dismissable}}
+        </div>
+    {{/hasendactions}}
+</section>

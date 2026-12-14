@@ -39,7 +39,7 @@ use moodle_url;
  * **Abs. 2 is for the machine**: synthetic output has to be marked in a way a
  * program can detect. That is {@see wrap_text()}. There is no normed standard
  * for marking *text*, so this follows the interpretation recorded in
- * `docs/offene-rechtsfragen.md` (R-01, still open with legal): the IPTC
+ * `docs/privacy.md` (R-01, still open with legal): the IPTC
  * `digitalSourceType` vocabulary term `trainedAlgorithmicMedia` as a data
  * attribute, plus the provenance record's UUID so the claim is resolvable
  * rather than merely asserted.
@@ -150,12 +150,12 @@ final class marker {
      */
     private static function compact_notice(string $label, ?string $uuid): string {
         $mark = get_string('notice_mark', 'local_aitransparency');
-        $body = html_writer::tag('span', $label, ['class' => 'aitransparency-notice__text visually-hidden']);
+        $body = html_writer::tag('span', $label, ['class' => 'aitransparency-notice__text visually-hidden sr-only']);
         if ($uuid !== null && trim($uuid) !== '') {
             $body .= html_writer::link(
                 self::verify_url(trim($uuid)),
                 html_writer::tag('span', $mark, ['aria-hidden' => 'true'])
-                    . html_writer::tag('span', get_string('notice_verify', 'local_aitransparency'), ['class' => 'visually-hidden']),
+                    . html_writer::tag('span', get_string('notice_verify', 'local_aitransparency'), ['class' => 'visually-hidden sr-only']),
                 ['class' => 'aitransparency-notice__link aitransparency-notice__mark', 'title' => $label]
             );
         } else {

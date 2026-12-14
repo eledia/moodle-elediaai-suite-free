@@ -182,7 +182,8 @@ define(['block_elediaai_tutor/icons'], function(Icons) {
         if (shortname) {
             shortname.hidden = true;
         }
-        const formText = item.querySelector('.form-text');
+        // Moodle 5.x zeichnet die Beschreibung als .form-text aus, 4.5 als .form-description.
+        const formText = item.querySelector('.form-text, .form-description');
         if (formText) {
             formText.hidden = true;
         }

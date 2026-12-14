@@ -12,7 +12,7 @@ keep the CI pipeline green.
 - Never log or return secrets (tokens), and never widen data exposure beyond what
   the acting user could already see in Moodle.
 - Add or update tests with every behavioural change.
-- Update `CHANGELOG.md` (Unreleased section) and bump `version.php` when shipping.
+- Update `CHANGES.md` (Unreleased section) and bump `version.php` when shipping.
 
 ## Branch & commit workflow
 

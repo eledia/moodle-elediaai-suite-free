@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/block_card
+
+    The tutor block as a card (task60, feat19.AC01, AC02): picture or neutral
+    symbol, name, one sentence, at most two suggested questions and "Ask a
+    question". Rendered by launcher.mustache in place of the start button
+    when the tutor sits in a block region (block_card::export()).
+
+    A question opens the tutor in its display and sends it; where the site
+    asks for the privacy confirmation first, it stays in the field
+    (chat/card.js, counted as "cardquestion"). "Ask a question" opens the
+    tutor empty. The block itself is Moodle's card: no second frame here,
+    colours and button shapes come from the theme.
+
+    Example context (json):
+    {
+        "name": "Bio tutor",
+        "intro": "I help you with the course Biology 101.",
+        "imageurl": "",
+        "symbol": "<svg class=\"lucide\"></svg>",
+        "questions": [
+            {"label": "What is due?", "prompt": "What is due this week?", "intent": ""},
+            {"label": "Explain cell respiration", "prompt": "Explain cell respiration", "intent": ""}
+        ],
+        "hasquestions": true
+    }
+}}
+<div class="eat-card" data-region="card">
+    <div class="eat-card-head">
+        {{#imageurl}}
+            <img class="eat-card-picture" src="{{imageurl}}" alt="" width="48" height="48">
+        {{/imageurl}}
+        {{^imageurl}}
+            <span class="eat-card-picture eat-card-symbol" aria-hidden="true">{{{symbol}}}</span>
+        {{/imageurl}}
+        <div class="eat-card-text">
+            <h3 class="eat-card-name">{{name}}</h3>
+            <p class="eat-card-intro text-muted">{{intro}}</p>
+        </div>
+    </div>
+    {{#hasquestions}}
+        <ul class="eat-card-questions" aria-label="{{#str}}starters_label, block_elediaai_tutor{{/str}}">
+            {{#questions}}
+                <li>
+                    <button type="button" class="btn btn-secondary eat-card-ask" data-action="card-ask"
+                            data-prompt="{{prompt}}"{{#intent}} data-intent="{{intent}}"{{/intent}}>{{label}}</button>
+                </li>
+            {{/questions}}
+        </ul>
+    {{/hasquestions}}
+    <button type="button" class="btn btn-primary eat-card-open" data-action="card-open"
+            aria-haspopup="dialog" aria-expanded="false">{{#str}}card_open, block_elediaai_tutor{{/str}}</button>
+</div>

@@ -119,28 +119,39 @@ final class quiz_attempt_helper {
      * @param int $attemptid Attempt id.
      * @param stdClass $user Authenticated user.
      * @param bool $allowoverdue Whether an overdue attempt (grace period) is acceptable.
+     * @param bool $closeexpired Whether an attempt whose time ran out is closed or set overdue, as the attempt page does.
+     *     A read-only caller passes false: it then only reports the expired time (`attempt_overdue`) and changes nothing.
      * @return quiz_attempt
      * @throws tool_exception When the attempt is not the user's, is closed or is blocked.
      */
-    public static function open_attempt(int $attemptid, stdClass $user, bool $allowoverdue = false): quiz_attempt {
+    public static function open_attempt(
+        int $attemptid,
+        stdClass $user,
+        bool $allowoverdue = false,
+        bool $closeexpired = true
+    ): quiz_attempt {
         $attemptobj = self::own_attempt($attemptid, $user);
 
         if (!$attemptobj->is_preview_user()) {
             require_capability('mod/quiz:attempt', $attemptobj->get_context(), $user->id);
         }
 
-        // Closes the attempt when its time ran out, exactly as the attempt page does.
-        $attemptobj->handle_if_time_expired(time(), true);
+        // Closes the attempt when its time ran out, exactly as the attempt page does (#255: not for a read-only caller).
+        if ($closeexpired) {
+            $attemptobj->handle_if_time_expired(time(), true);
+        }
         if ($attemptobj->is_finished()) {
             throw new tool_exception(
                 'This attempt is already finished. Use moodle_quiz_get_review to see the result.',
                 ['attempt_id' => $attemptid, 'state' => $attemptobj->get_state(), 'errorcode' => 'attempt_finished']
             );
         }
-        if (!$allowoverdue && $attemptobj->get_state() === quiz_attempt::OVERDUE) {
+        $timeran = !$closeexpired && $attemptobj->get_state() === quiz_attempt::IN_PROGRESS
+            && $attemptobj->get_due_date() > 0 && time() > $attemptobj->get_due_date();
+        if (!$allowoverdue && ($attemptobj->get_state() === quiz_attempt::OVERDUE || $timeran)) {
             throw new tool_exception(
                 'The time for this attempt has run out. Submit it with moodle_quiz_finish.',
-                ['attempt_id' => $attemptid, 'state' => quiz_attempt::OVERDUE, 'errorcode' => 'attempt_overdue']
+                ['attempt_id' => $attemptid, 'state' => (string) $attemptobj->get_state(), 'errorcode' => 'attempt_overdue']
             );
         }
 

@@ -194,7 +194,8 @@ class tutor_profile {
 
     /**
      * Keep only known registry keys with sanitised values; drop file keys
-     * (images are stored separately) and anything unknown or invalid.
+     * (images are stored separately), switches of one instance (task58) and
+     * anything unknown or invalid.
      *
      * @param array $settings Raw settings map.
      * @return array<string,mixed>
@@ -203,7 +204,10 @@ class tutor_profile {
         $out = [];
         foreach ($settings as $key => $value) {
             $entry = registry::get((string) $key);
-            if ($entry === null || !registry::is_available((string) $key) || $entry['type'] === 'file') {
+            if (
+                $entry === null || !registry::is_available((string) $key) || $entry['type'] === 'file'
+                    || !registry::in_profile((string) $key)
+            ) {
                 continue;
             }
             $clean = registry::sanitise((string) $key, $value);

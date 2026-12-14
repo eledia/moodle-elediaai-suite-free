@@ -28,6 +28,7 @@ use local_elediaai_chatengine\adapter\ingestionapi_adapter;
 use local_elediaai_chatengine\local\connection;
 use local_elediaai_chatengine\local\course_scope;
 use local_elediaai_chatengine\local\guard;
+use local_elediaai_chatengine\local\guest_account;
 use local_elediaai_chatengine\local\hints;
 use local_elediaai_chatengine\local\markdown_renderer;
 use local_elediaai_chatengine\local\message;
@@ -37,7 +38,10 @@ use local_elediaai_chatengine\local\quiz_lock;
 use local_elediaai_chatengine\local\system_prompt;
 use local_elediaai_chatengine\local\thread_store;
 use local_elediaai_chatengine\local\token_provider;
+use local_elediaai_chatengine\local\turn_abort;
+use local_elediaai_chatengine\local\turn_aborted;
 use local_elediaai_chatengine\local\usage;
+use local_elediaai_chatengine\placement\conversation_titles;
 use local_elediaai_chatengine\placement\placement;
 use local_elediaai_chatengine\placement\registry;
 use local_elediaai_chatengine\placement\user_request_framing;
@@ -58,6 +62,9 @@ class chat_service {
     /** @var string The MCP server's confirmation gate, present when webservice_elediamcp is installed (#168). */
     private const CONFIRMATION_GATE = '\\webservice_elediamcp\\local\\confirmation_gate';
 
+    /** @var string The marker of local_aitransparency, a soft dependency. */
+    private const MARKER = '\\local_aitransparency\\marker';
+
     /**
      * Process one turn.
      *
@@ -72,8 +79,9 @@ class chat_service {
      * @param callable|null $ondelta Called per streamed fragment as (string $text, bool $reset).
      * @param int|null $backenduserid The account the backend acts for - the one a callback token
      *        is issued for and the one the quota is booked against. Defaults to $userid. A guest
-     *        surface supplies a nominated account here: the visitor owns the conversation but has
-     *        no account to authenticate or to bill.
+     *        turn ($userid 0) is always carried by the technical guest account
+     *        ({@see \local_elediaai_chatengine\local\guest_account}); leave it null there; any
+     *        other account is refused (ai_suite#366).
      * @param array $clienthints Hints the client asked the turn to carry, as a name => value map.
      *        Checked against {@see \local_elediaai_chatengine\local\hints} and then offered to
      *        the placement, which has the final word on every hint it answers for. Nothing here
@@ -82,10 +90,18 @@ class chat_service {
      * @param bool $newthread Start a fresh conversation for this turn instead of continuing the
      *        caller's most recent one. Only meaningful when $threadid is null: a turn that names
      *        a conversation is asking for that one. The previous conversation is kept.
+     * @param string $turnkey The key the panel sent this turn with, so that the person can
+     *        stop it ({@see \local_elediaai_chatengine\local\turn_abort}, feat10). '' for a
+     *        turn that cannot be stopped: it then runs exactly as before.
      * @return array{
      *     threadid: int, answerhtml: string, answermarkdown: string, sources: array,
-     *     origin: string, confirmation: ?array, iserror: bool
+     *     origin: string, confirmation: ?array, iserror: bool, aigenerated: bool, messageid: int,
+     *     aborted: bool
      * }
+     *     `messageid` is the stored row id of the answer (local_elediaai_chateng_msg.id),
+     *     the same id load_history reports for it later; 0 when no answer was stored
+     *     (a backend error). `aborted` is true when the person stopped the answer: what
+     *     was stored is the text received up to then.
      * @throws \moodle_exception On access, validation, quota or backend failure.
      */
     public static function send(
@@ -99,7 +115,8 @@ class chat_service {
         ?callable $ondelta = null,
         ?int $backenduserid = null,
         array $clienthints = [],
-        bool $newthread = false
+        bool $newthread = false,
+        string $turnkey = ''
     ): array {
         $logged = false;
         try {
@@ -115,6 +132,7 @@ class chat_service {
                 $backenduserid,
                 $clienthints,
                 $newthread,
+                $turnkey,
                 $logged
             );
         } catch (\moodle_exception $e) {
@@ -214,6 +232,7 @@ class chat_service {
      * @param int|null $backenduserid See {@see send()}.
      * @param array $clienthints See {@see send()}.
      * @param bool $newthread See {@see send()}.
+     * @param string $turnkey See {@see send()}.
      * @param bool $logged Set once the turn is in the turn log.
      * @return array See {@see send()}.
      * @throws \moodle_exception On access, validation, quota or backend failure.
@@ -230,13 +249,16 @@ class chat_service {
         ?int $backenduserid,
         array $clienthints,
         bool $newthread,
+        string $turnkey,
         bool &$logged
     ): array {
         // Who holds the conversation and who the backend acts for are two
         // different questions. They coincide for a logged-in learner and come
-        // apart for a guest, who owns the thread but has no account to issue a
-        // callback token for or to bill.
-        $backenduserid ??= $userid;
+        // apart for a guest: the visitor owns the thread (by guest key), the
+        // backend acts for the technical guest account, which gets the
+        // callback token and the quota (ai_suite#366).
+        $guestturn = $userid <= 0;
+        $backenduserid = $guestturn ? self::guest_backend_user($backenduserid, $guestkey) : ($backenduserid ?? $userid);
         $placement = registry::require_placement($component);
         $placement->require_access($instanceid, $userid);
         $placement->require_send($instanceid, $userid);
@@ -280,6 +302,13 @@ class chat_service {
             // to say "nothing" is to stop asking for retrieval.
             $turnmode = mode::UNGROUNDED;
         }
+        if ($guestturn && $turnmode === mode::GROUNDED && $scope->state !== course_scope::STATE_NAMED) {
+            // A guest turn only ever searches the courses named for it (the
+            // surface's own). Without a name the backend would fall back to
+            // the enrolments of the account it acts for -- the account every
+            // guest shares (#366). Same answer as for an exhausted scope.
+            $turnmode = mode::UNGROUNDED;
+        }
         $thread = self::open_thread(
             $placement,
             $component,
@@ -295,15 +324,53 @@ class chat_service {
         );
 
         $history = thread_store::messages((int) $thread->id, connection::history_limit());
+        // A placement that names conversations does so on the first turn, from
+        // the first question (feat10). Only a thread without a title and
+        // without turns: a title somebody set is never overwritten.
+        if ($history === [] && $thread->title === null && $placement instanceof conversation_titles) {
+            thread_store::set_title((int) $thread->id, $placement->default_title($instanceid, $message));
+        }
         $hints = self::resolve_hints($placement, $instanceid, $userid, $clienthints, $options);
+        if ($guestturn) {
+            // Long-term memory is per account, and every guest shares this
+            // one: what one guest said would be remembered for the next. The
+            // flag is left out, which the contract reads as "no memory, read
+            // or write" (rag_server_spec A.1), whatever a placement offered.
+            unset($hints['ltmenabled']);
+        }
+
+        // A turn the person may stop (feat10): the fragments pass a watch that
+        // ends the turn on request, and what arrived until then is kept. A
+        // turn without a key takes exactly the path it took before.
+        $turnkey = turn_abort::normalise($turnkey);
+        $received = '';
+        $aborted = false;
+        if ($turnkey !== '' && $ondelta !== null) {
+            $ondelta = turn_abort::watch($ondelta, $userid, $turnkey, $received);
+        }
+        $onabort = $turnkey === '' ? null : static function (
+            ?string $requestid = null
+        ) use (
+            &$received,
+            &$aborted
+        ): chat_response {
+            $aborted = true;
+            // No origin: what the backend would have said about the answer
+            // never arrived, and a guess is worse than no claim. The request
+            // id did go out with the request: a stopped answer may be rated
+            // like any other (ai_suite#192).
+            return new chat_response(answer: $received, origin: '', requestid: $requestid);
+        };
 
         // Whether this message agrees to what the last answer previewed is
         // decided here, from what the person actually sent -- a click on the
         // confirmation card or a message that is nothing but an agreement --
         // and not by the agent's model (#168). The MCP server then lets a
         // write through only with that approval. Keyed by the account the
-        // backend acts for, because that is who the tool calls run as.
-        if (class_exists(self::CONFIRMATION_GATE)) {
+        // backend acts for, because that is who the tool calls run as. Not
+        // for a guest turn: it has no tools, and an approval kept for the
+        // shared guest account would be one guest agreeing for another.
+        if (!$guestturn && class_exists(self::CONFIRMATION_GATE)) {
             call_user_func(
                 [self::CONFIRMATION_GATE, 'user_turn'],
                 $backenduserid,
@@ -332,7 +399,12 @@ class chat_service {
             courseid: (int) $thread->courseid,
             coursescope: $scope,
             convkey: $thread->convkey !== null ? (string) $thread->convkey : null,
-            allowtools: $placement->allow_tools($instanceid) && $capabilities->supportstools,
+            // MCP abgeschaltet: ohne Werkzeuge, statt dass der Agent in die
+            // 503 des Endpunkts laeuft. Das Token bleibt -- es weist die
+            // Person beim Backend aus. Ein Gastzug hat nie Werkzeuge: das
+            // Token gehoert dem gemeinsamen Gastkonto, nicht dem Gast (#366).
+            allowtools: !$guestturn && $placement->allow_tools($instanceid) && $capabilities->supportstools
+                && !token_provider::is_mcp_switched_off(),
             language: current_language(),
             options: $hints,
             ondelta: $capabilities->supportsstreaming ? $ondelta : null,
@@ -347,8 +419,16 @@ class chat_service {
             $message,
             $backenduserid,
             $ondelta,
-            $booked
+            $booked,
+            $onabort
         );
+        // The buffered path cannot be interrupted: the wish is looked at once
+        // the answer is back, before it is stored. The whole answer is kept,
+        // marked, because the person never saw it.
+        if ($turnkey !== '') {
+            $aborted = $aborted || turn_abort::is_requested($userid, $turnkey);
+            turn_abort::clear($userid, $turnkey);
+        }
 
         // A backend that returned citations for an ungrounded turn must not
         // make the interface claim the answer was grounded, and the audit trail
@@ -363,7 +443,7 @@ class chat_service {
         // Nachweis im Transparenzregister -- fuer einen Satz, den kein Modell
         // geschrieben hat. Gespeichert wird nur die Frage; das Turn-Protokoll
         // haelt den Fehlschlag mit Code fest.
-        self::record_turn($thread, $message, $response->iserror ? null : $response);
+        $messageid = self::record_turn($thread, $message, $response->iserror ? null : $response, $aborted);
         $turnid = self::record_in_turn_log(
             $component,
             $instanceid,
@@ -377,6 +457,10 @@ class chat_service {
             in_array((string) ($hints['pendingdecision'] ?? ''), hints::values('pendingdecision'), true)
         );
         $logged = true;
+        // What the backend used after earlier answers of this person
+        // (ai_suite#225): into the quota counters and a turn-log row of its
+        // own, never into this turn's row.
+        self::book_background($component, $backenduserid, $adapter, $response);
         // Der Simulator erzeugt keinen Text mit einem Modell; seine Antworten
         // tragen schon den Hinweis "Simulation" und sind keine KI-Ausgabe.
         $generated = !$response->iserror && $adapter::id() !== 'simulator';
@@ -392,8 +476,8 @@ class chat_service {
 
         // Which preview the card stands for (#168): a click on it later must
         // approve that one and not a second write the model previewed alongside.
-        $confirmation = $response->confirmation;
-        if (class_exists(self::CONFIRMATION_GATE)) {
+        $confirmation = $guestturn ? null : $response->confirmation;
+        if (!$guestturn && class_exists(self::CONFIRMATION_GATE)) {
             call_user_func([self::CONFIRMATION_GATE, 'answer_shown'], $backenduserid, $confirmation);
             // The card names the tool by its English catalogue title; the
             // person reads it in their own language. After answer_shown(),
@@ -416,6 +500,11 @@ class chat_service {
             // Art. 50 Abs. 2: the panel marks the turn for machines as well as
             // for readers (#52). The same rule as the provenance record above.
             'aigenerated' => $generated,
+            // The answer's stable id (feat10): the row it was stored under, so
+            // a fresh, a streamed and a restored answer carry the same one.
+            'messageid' => $messageid,
+            // Stopped by the person (feat10): stored with what had arrived.
+            'aborted' => $aborted,
         ];
     }
 
@@ -441,15 +530,37 @@ class chat_service {
         ?string $uuid
     ): string {
         $html = markdown_renderer::render($answer, $context);
-        $markerclass = '\\local_aitransparency\\marker';
-        if ($uuid === null || !class_exists($markerclass)) {
+        if ($uuid === null || !class_exists(self::MARKER)) {
+            return $html;
+        }
+
+        // Der Eintrag blieb auf "pending", und die Pruefseite meldete "noch nicht
+        // gekennzeichnet" fuer eine Antwort, die es war.
+        \local_aitransparency\provenance::set_mark_state($uuid, 'marked');
+        return self::mark_html($html, $uuid);
+    }
+
+    /**
+     * Rendered answer HTML with the AI marking and the notice of its record.
+     *
+     * The one place the chat marks an answer: a fresh answer comes through
+     * {@see render_marked()}, a restored one through
+     * {@see \local_elediaai_chatengine\external\load_history} (#339), and both
+     * have to look the same -- the tutor builds its link behind "Herkunft
+     * prüfen" from this notice. Touches no record; the caller vouches that
+     * the UUID belongs to this answer.
+     *
+     * @param string $html The answer, rendered and sanitised.
+     * @param string $uuid The provenance record's UUID.
+     * @return string The HTML unchanged when local_aitransparency is missing.
+     */
+    public static function mark_html(string $html, string $uuid): string {
+        $markerclass = self::MARKER;
+        if (!class_exists($markerclass)) {
             return $html;
         }
 
         $wrapped = call_user_func([$markerclass, 'wrap_text'], $html, $uuid);
-        // Der Eintrag blieb auf "pending", und die Pruefseite meldete "noch nicht
-        // gekennzeichnet" fuer eine Antwort, die es war.
-        \local_aitransparency\provenance::set_mark_state($uuid, 'marked');
         // Ohne Namen in Klammern. Hier stand die Kennung des Backends, und das
         // war zweimal falsch: einmal als rohe Kennung („ingestionapi"), und
         // einmal in der Sache -- dieser Dienst fuellt die Vektordatenbank und
@@ -482,6 +593,10 @@ class chat_service {
      * repeat it to keep it. The caller's own hints come last: code on this side
      * of the wire has already decided.
      *
+     * The hints marked placement-only in the vocabulary (feat10: `activity`,
+     * `followup`, `flow`) are the exception to "stays as the client asked":
+     * they reach the backend only when the placement returns them.
+     *
      * @param placement $placement The placement being addressed.
      * @param int $instanceid The instance id.
      * @param int $userid The acting user id.
@@ -497,8 +612,39 @@ class chat_service {
         array $options
     ): array {
         $wished = hints::sanitise($clienthints);
+        // The hints added with feat10 (activity, followup, flow) travel only
+        // when the placement returns them: an activity id in particular is
+        // only worth passing on once the placement has checked it.
+        $passthrough = array_diff_key($wished, array_flip(hints::placement_only()));
 
-        return array_merge($wished, $placement->options($instanceid, $userid, $wished), $options);
+        return array_merge($passthrough, $placement->options($instanceid, $userid, $wished), $options);
+    }
+
+    /**
+     * The account a guest turn is carried by, after checking what binds it to the guest.
+     *
+     * Every guest shares the technical guest account (#366), so the account
+     * cannot tell guests apart; the guest key does. A key short enough to be
+     * guessed, or none, would let two visitors meet in one conversation, so
+     * the turn is refused. So is a placement that names a different account:
+     * a real person's account here would hand that person's data to a guest,
+     * and the site guest has no token to give.
+     *
+     * @param int|null $requested The account the caller asked for, normally null.
+     * @param string|null $guestkey The guest's session key.
+     * @return int The guest account's id.
+     * @throws \coding_exception When the key is unusable or another account was asked for.
+     */
+    private static function guest_backend_user(?int $requested, ?string $guestkey): int {
+        if (!guest_account::is_usable_key($guestkey)) {
+            throw new \coding_exception('A guest turn needs an unguessable guest key.');
+        }
+        $guestaccountid = guest_account::id();
+        if ($requested !== null && $requested !== $guestaccountid) {
+            throw new \coding_exception('A guest turn is carried by the guest account and by no other.');
+        }
+
+        return $guestaccountid;
     }
 
     /**
@@ -545,7 +691,7 @@ class chat_service {
      * @param \context $context The placement context.
      * @param bool $newthread Start a fresh conversation instead of resuming the current one.
      * @return \stdClass The thread record.
-     * @throws \moodle_exception When a requested conversation is not the caller's.
+     * @throws \moodle_exception When a requested conversation is not the caller's, or not this placement's (#308).
      */
     private static function open_thread(
         placement $placement,
@@ -561,7 +707,7 @@ class chat_service {
         bool $newthread = false
     ): \stdClass {
         if ($threadid !== null) {
-            $thread = thread_store::owned($threadid, $userid, $guestkey);
+            $thread = thread_store::owned_in($threadid, $component, $instanceid, $userid, $guestkey);
             if ($thread === null) {
                 throw new \moodle_exception('error_thread_not_found', 'local_elediaai_chatengine');
             }
@@ -620,6 +766,10 @@ class chat_service {
      * @param callable|null $ondelta Streaming callback, to reset on retry.
      * @param array|null $booked Filled with the token counts the credit ledger
      *                           actually booked, and whether they are estimated.
+     * @param callable|null $onabort Builds the answer of a turn the person stopped
+     *                           ({@see turn_aborted}); null when the turn cannot be stopped.
+     *                           Inside the quota wrapper on purpose: a stopped turn is
+     *                           booked like a sent one (feat10).
      * @return chat_response The answer.
      * @throws \moodle_exception When the backend fails.
      */
@@ -630,9 +780,10 @@ class chat_service {
         string $message,
         int $userid,
         ?callable $ondelta,
-        ?array &$booked = null
+        ?array &$booked = null,
+        ?callable $onabort = null
     ): chat_response {
-        $call = static function () use ($adapter, $request, $userid, $ondelta): chat_response {
+        $attempt = static function () use ($adapter, $request, $userid, $ondelta): chat_response {
             try {
                 return $adapter->chat($request);
             } catch (backend_refusal $e) {
@@ -662,6 +813,13 @@ class chat_service {
                 return $adapter->chat($request);
             }
         };
+        $call = $onabort === null ? $attempt : static function () use ($attempt, $onabort): chat_response {
+            try {
+                return $attempt();
+            } catch (turn_aborted $e) {
+                return $onabort($e->requestid);
+            }
+        };
 
         $manager = '\\local_elediaai_core\\quota_aware_ai_manager';
         if (!class_exists($manager)) {
@@ -673,8 +831,10 @@ class chat_service {
             $component,
             $message,
             $call,
+            // Input is prompt plus embeddings (ai_suite#225): the agent reports
+            // them apart, the quota counts them as before.
             static fn(chat_response $response): array => [
-                'prompttokens' => $response->prompttokens,
+                'prompttokens' => $response->input_tokens(),
                 'completiontokens' => $response->completiontokens,
             ],
             $booked,
@@ -687,19 +847,30 @@ class chat_service {
      * @param \stdClass $thread The thread record.
      * @param string $message The plain user message.
      * @param chat_response|null $response The backend's answer, null when the turn failed.
-     * @return void
+     * @param bool $aborted Whether the person stopped the answer (feat10).
+     * @return int The id of the stored answer, 0 when none was stored.
      */
-    private static function record_turn(\stdClass $thread, string $message, ?chat_response $response): void {
+    private static function record_turn(
+        \stdClass $thread,
+        string $message,
+        ?chat_response $response,
+        bool $aborted = false
+    ): int {
         $threadid = (int) $thread->id;
+        $messageid = 0;
 
         thread_store::add_message($threadid, message::ROLE_USER, $message);
         if ($response !== null) {
-            thread_store::add_message(
+            $messageid = thread_store::add_message(
                 $threadid,
                 message::ROLE_ASSISTANT,
                 $response->answer,
                 $response->sources,
-                $response->origin
+                $response->origin,
+                $aborted,
+                // The id of the request whose answer is kept (ai_suite#192):
+                // after a retry that is the second request's, not the first's.
+                $response->requestid
             );
         }
         if ($response !== null && $response->convkey !== null && $response->convkey !== (string) $thread->convkey) {
@@ -711,6 +882,8 @@ class chat_service {
         // with a request and a reader still sees the turn before the one that
         // was quoted.
         thread_store::trim($threadid, connection::history_limit() * 2);
+
+        return $messageid;
     }
 
     /**
@@ -800,7 +973,7 @@ class chat_service {
             // Schaetzung auf das Guthaben gebucht hat. Das Protokoll haelt
             // dieselbe Zahl fest wie die Abrechnung, und die Kennzeichnung
             // sagt, welche der beiden es ist.
-            'prompttokens' => (int) ($booked['prompttokens'] ?? $response->prompttokens),
+            'prompttokens' => (int) ($booked['prompttokens'] ?? $response->input_tokens()),
             'completiontokens' => (int) ($booked['completiontokens'] ?? $response->completiontokens),
             'tokensestimated' => (bool) ($booked['estimated'] ?? false),
             'instanceid' => $instanceid,
@@ -814,6 +987,86 @@ class chat_service {
             'model' => $model !== '' ? $model : null,
             'timestarted' => $turnstarted,
         ]);
+    }
+
+    /**
+     * Book the tokens of the backend's background runs (ai_suite#225).
+     *
+     * A server may summarise a conversation or update a learner's long-term
+     * memory after an answer has left; those tokens cannot be in that turn's
+     * `usage`. It reports them, summed per person, with the next result as
+     * `background_usage` (rag_server_spec A.1). They go into the person's
+     * quota counters (hour, day, month) and into a turn-log row of their own
+     * with `actionname = background`: no prompt, no answer, no course -- the
+     * runs may belong to another conversation or course -- and the component
+     * of the turn that carried them. The turn's own row stays the cost of
+     * the turn.
+     *
+     * Embedding tokens (`embedding_tokens`, reported apart from the prompt)
+     * are booked as input with the prompt tokens, as for the turn itself
+     * ({@see chat_response::background_input_tokens()}).
+     *
+     * Nothing is booked when the field is absent or all numbers are zero,
+     * and for a turn without a person to book against. Never allowed to fail
+     * the turn: a failure is reported to developers and swallowed.
+     *
+     * @param string $component The placement's frankenstyle component.
+     * @param int $userid The account the backend acted for, as for the turn's quota.
+     * @param adapter $adapter The backend that answered.
+     * @param chat_response $response The answer carrying the report.
+     * @return void
+     */
+    private static function book_background(
+        string $component,
+        int $userid,
+        adapter $adapter,
+        chat_response $response
+    ): void {
+        $prompttokens = $response->background_input_tokens();
+        $completiontokens = max(0, (int) $response->backgroundcompletiontokens);
+        if ($userid <= 0 || ($prompttokens === 0 && $completiontokens === 0)) {
+            return;
+        }
+
+        try {
+            $quota = '\\local_elediaai_core\\local\\quota_manager';
+            if (class_exists($quota)) {
+                // Booked, but not counted as a request: the person did not ask
+                // for these runs (ai_suite#225). Needs core 1.14.6, which
+                // version.php requires.
+                call_user_func(
+                    [$quota, 'record_usage'],
+                    $userid,
+                    $prompttokens,
+                    $completiontokens,
+                    $component,
+                    countrequest: false
+                );
+            }
+            $recorder = '\\local_elediaai_core\\local\\turn_recorder';
+            if (class_exists($recorder)) {
+                call_user_func([$recorder, 'record'], ...[
+                    'component' => $component,
+                    'actionname' => 'background',
+                    // No course: when the tokens are reported, which course the
+                    // runs belonged to is not reliably known.
+                    'contextid' => (int) \context_system::instance()->id,
+                    'userid' => $userid,
+                    'prompt' => '',
+                    'response' => '',
+                    'success' => true,
+                    'prompttokens' => $prompttokens,
+                    'completiontokens' => $completiontokens,
+                    'tokensestimated' => false,
+                    'provider' => $adapter::id(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            debugging(
+                'local_elediaai_chatengine: background usage could not be booked: ' . $e->getMessage(),
+                DEBUG_DEVELOPER
+            );
+        }
     }
 
     /**

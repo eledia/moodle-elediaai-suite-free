@@ -14,280 +14,89 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Re-theme the per-instance settings live preview in real time.
+ * The binding preview of the instance setup (task51, feat17.AC07, AC08).
  *
- * The tutor's appearance is driven entirely by `--eac-*` CSS custom properties on the
- * widget root (server side: branding::resolve() -> branding::css_variables() ->
- * inline style). This module mirrors that client-side: as each design field changes it
- * sets the matching CSS variable on the (inert) preview widget, so the operator sees the
- * result instantly without saving. A handful of text fields (welcome, persona, footer)
- * are also reflected live. Image uploads and the launcher label are not live (the file
- * is not saved yet / the node is absent in embedded mode) — they appear after Save.
+ * The preview frame shows preview.php: this instance's tutor, rendered by the
+ * server exactly as on the course page. Whenever a value of the setup form
+ * changes, the whole form is posted into the frame (debounced by 400 ms), so
+ * the frame shows the unsaved values the same way – there is no second,
+ * client-side copy of the tutor's look that could drift from the real one.
  *
- * Degrades gracefully: if the preview widget is not present (e.g. an "unavailable"
- * notice rendered instead), init() is a no-op.
+ * The panel around the frame stays movable by its title bar and can be
+ * minimised.
  *
  * @module     block_elediaai_tutor/instance_preview
  * @copyright  2026 eLeDia GmbH, Berlin
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-define(['block_elediaai_tutor/icons'], function(Icons) {
-    const ROOT_SELECTOR = '.eat-instance-preview .elediaai-chat-root';
+define(['core/pending', 'block_elediaai_tutor/icons'], function(Pending, Icons) {
+    /** @var {Number} Milliseconds without a change before the form is posted. */
+    const DEBOUNCE = 400;
 
     /**
-     * Port of branding::darken(): darken a hex colour by a fraction (0..1).
+     * Post the form into the preview frame, without saving and without the
+     * form's own submit handling (validation, change checker).
      *
-     * @param {String} hex A #rgb or #rrggbb colour.
-     * @param {Number} fraction Amount to darken.
-     * @return {String} A #rrggbb colour.
+     * @param {HTMLFormElement} form The setup form.
+     * @param {HTMLIFrameElement} frame The preview frame.
+     * @param {String} url The preview address.
      */
-    const darken = function(hex, fraction) {
-        let h = (hex || '').replace(/^#/, '');
-        if (h.length === 3) {
-            h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-        }
-        if (h.length < 6) {
-            return '#' + h;
-        }
-        const parts = [0, 2, 4].map(function(i) {
-            const channel = parseInt(h.substring(i, i + 2), 16);
-            const value = Math.max(0, Math.min(255, Math.round(channel * (1 - fraction))));
-            return ('0' + value.toString(16)).slice(-2);
-        });
-        return '#' + parts.join('');
-    };
+    const post = function(form, frame, url) {
+        const pending = new Pending('block_elediaai_tutor/instance_preview');
+        const done = function() {
+            frame.removeEventListener('load', done);
+            pending.resolve();
+        };
+        frame.addEventListener('load', done);
 
-    const isColour = function(value) {
-        return /^#[0-9a-fA-F]{3,8}$/.test(value);
+        const action = form.getAttribute('action');
+        const target = form.getAttribute('target');
+        form.setAttribute('action', url);
+        form.setAttribute('target', frame.name);
+        // The prototype's submit: a field named "submit" would shadow form.submit,
+        // and it fires no submit event, so the form's own handlers stay out.
+        HTMLFormElement.prototype.submit.call(form);
+        if (action === null) {
+            form.removeAttribute('action');
+        } else {
+            form.setAttribute('action', action);
+        }
+        if (target === null) {
+            form.removeAttribute('target');
+        } else {
+            form.setAttribute('target', target);
+        }
     };
 
     /**
-     * Reject values that could break out of an inline style (mirrors the spirit of
-     * branding::sanitise_css_value); the server still sanitises what is saved.
+     * Make the floating panel minimisable and movable by its title bar.
      *
-     * @param {String} value Candidate CSS value.
-     * @return {String} The value, or '' if unsafe.
+     * @param {HTMLElement} panel The panel.
      */
-    const safeCss = function(value) {
-        return /[;{}<>\\]/.test(value) ? '' : value;
-    };
-
-    /**
-     * Initialise the live preview.
-     *
-     * @param {Object} config tokenMap (key -> --eac-token), fieldTypes (key -> type),
-     *        defaults ({welcome, persona, poweredby}).
-     */
-    const init = function(config) {
-        config = config || {};
-        const tokenMap = config.tokenMap || {};
-        const fieldTypes = config.fieldTypes || {};
-        const defaults = config.defaults || {};
-
-        const root = document.querySelector(ROOT_SELECTOR);
-        if (!root) {
-            return;
-        }
-        const panel = root.querySelector('.elediaai-chat-panel');
-        const targets = panel ? [root, panel] : [root];
-
-        // Which registry key drives --eac-accent-dark, so we can tell whether the
-        // operator set it explicitly before deriving it from the accent colour.
-        let accentDarkKey = null;
-        Object.keys(tokenMap).forEach(function(key) {
-            if (tokenMap[key] === '--eac-accent-dark') {
-                accentDarkKey = key;
-            }
-        });
-
-        const setVar = function(name, value) {
-            targets.forEach(function(el) {
-                if (value === null) {
-                    el.style.removeProperty(name);
-                } else {
-                    el.style.setProperty(name, value);
-                }
-            });
-        };
-
-        const applyToken = function(key) {
-            const token = tokenMap[key];
-            const field = document.getElementById('id_config_' + key);
-            if (!token || !field) {
-                return;
-            }
-            const raw = (field.value || '').trim();
-            if (raw === '') {
-                setVar(token, null);
-            } else if ((fieldTypes[key] || '') === 'colour') {
-                if (isColour(raw)) {
-                    setVar(token, raw);
-                }
-            } else {
-                const clean = safeCss(raw);
-                if (clean !== '') {
-                    setVar(token, clean);
-                }
-            }
-
-            // Derived accent-hover shade (mirrors branding::resolve step 2): only when
-            // the operator has not set --eac-accent-dark explicitly.
-            if (token === '--eac-accent') {
-                const darkField = accentDarkKey
-                    ? document.getElementById('id_config_' + accentDarkKey) : null;
-                const darkSet = darkField && (darkField.value || '').trim() !== '';
-                if (!darkSet) {
-                    setVar('--eac-accent-dark', (raw !== '' && isColour(raw)) ? darken(raw, 0.12) : null);
-                }
-            }
-        };
-
-        // Batch rapid events (colour scrubbing fires many) onto one animation frame.
-        let scheduled = false;
-        const pending = {};
-        const flush = function() {
-            scheduled = false;
-            const keys = Object.keys(pending);
-            keys.forEach(function(key) {
-                delete pending[key];
-                applyToken(key);
-            });
-        };
-        const schedule = function(key) {
-            pending[key] = true;
-            if (!scheduled) {
-                scheduled = true;
-                if (window.requestAnimationFrame) {
-                    window.requestAnimationFrame(flush);
-                } else {
-                    window.setTimeout(flush, 50);
-                }
-            }
-        };
-
-        // Wire every token field for instant CSS re-theming.
-        Object.keys(tokenMap).forEach(function(key) {
-            const field = document.getElementById('id_config_' + key);
-            if (!field) {
-                return;
-            }
-            const apply = function() {
-                schedule(key);
-            };
-            field.addEventListener('input', apply);
-            field.addEventListener('change', apply);
-            // The YUI colour picker sets the input value programmatically (no input
-            // event fires), so also watch the swatch for pointer activity.
-            if ((fieldTypes[key] || '') === 'colour') {
-                const wrap = field.closest('.form-colourpicker');
-                if (wrap) {
-                    wrap.addEventListener('mousemove', apply);
-                    wrap.addEventListener('mouseup', apply);
-                    wrap.addEventListener('click', apply);
-                }
-            }
-        });
-
-        // Simple text fields: reflected live where the node exists; skip otherwise.
-        const setText = function(selector, text) {
-            const node = root.querySelector(selector);
-            if (node) {
-                node.textContent = text;
-            }
-        };
-        const bindText = function(key, handler) {
-            const field = document.getElementById('id_config_' + key);
-            if (!field) {
-                return;
-            }
-            const run = function() {
-                handler(field.value || '');
-            };
-            field.addEventListener('input', run);
-            field.addEventListener('change', run);
-        };
-
-        bindText('welcomemessage', function(value) {
-            setText(
-                '.elediaai-chat-welcome .elediaai-chat-bubble',
-                value.trim() === '' ? (defaults.welcome || '') : value
-            );
-        });
-        bindText('persona', function(value) {
-            const name = value.trim() === '' ? (defaults.persona || '') : value;
-            setText('.elediaai-chat-title', name);
-            // Update every assistant sender label (welcome + sample answers), but not the
-            // learner's "You" label.
-            root.querySelectorAll('.elediaai-chat-assistant .elediaai-chat-sender').forEach(function(node) {
-                node.textContent = name;
-            });
-        });
-
-        // Footer (mode + text). The node only exists when the saved config showed a
-        // footer; if hidden initially it appears after Save (graceful skip).
-        const applyFooter = function() {
-            const node = root.querySelector('.elediaai-chat-footer');
-            if (!node) {
-                return;
-            }
-            const modeField = document.getElementById('id_config_footermode');
-            const textField = document.getElementById('id_config_footertext');
-            const mode = modeField ? (modeField.value || '') : '';
-            if (mode === 'none') {
-                node.hidden = true;
-                return;
-            }
-            node.hidden = false;
-            if (mode === 'custom') {
-                const text = textField ? (textField.value || '').trim() : '';
-                node.textContent = text !== '' ? text : (defaults.poweredby || '');
-            } else {
-                node.textContent = defaults.poweredby || '';
-            }
-        };
-        ['footermode', 'footertext'].forEach(function(key) {
-            const field = document.getElementById('id_config_' + key);
-            if (field) {
-                field.addEventListener('input', applyFooter);
-                field.addEventListener('change', applyFooter);
-            }
-        });
-
-        wireFloatingPanel();
-    };
-
-    /**
-     * Make the floating preview panel minimisable and draggable by its title bar, so it
-     * overlays the page without disturbing the form and can be parked out of the way.
-     */
-    function wireFloatingPanel() {
-        const panel = document.querySelector('.eat-preview-float');
-        if (!panel) {
-            return;
-        }
+    const wirePanel = function(panel) {
         const bar = panel.querySelector('.eat-preview-float__bar');
         const toggle = panel.querySelector('[data-action="eat-preview-toggle"]');
 
         if (toggle) {
             toggle.addEventListener('click', function() {
                 const collapsed = panel.classList.toggle('eat-preview-float--collapsed');
+                toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
                 const icon = toggle.querySelector('svg');
                 if (icon) {
                     icon.replaceWith(Icons.create(collapsed ? 'window-maximize' : 'window-minimize'));
                 }
             });
         }
-
         if (!bar) {
             return;
         }
+
         let dragging = false;
         let originX = 0;
         let originY = 0;
         let baseLeft = 0;
         let baseTop = 0;
-
         const onMove = function(event) {
             if (!dragging) {
                 return;
@@ -295,10 +104,8 @@ define(['block_elediaai_tutor/icons'], function(Icons) {
             const rect = panel.getBoundingClientRect();
             const maxLeft = Math.max(4, window.innerWidth - rect.width - 4);
             const maxTop = Math.max(4, window.innerHeight - rect.height - 4);
-            const left = Math.min(maxLeft, Math.max(4, baseLeft + (event.clientX - originX)));
-            const top = Math.min(maxTop, Math.max(4, baseTop + (event.clientY - originY)));
-            panel.style.left = left + 'px';
-            panel.style.top = top + 'px';
+            panel.style.left = Math.min(maxLeft, Math.max(4, baseLeft + (event.clientX - originX))) + 'px';
+            panel.style.top = Math.min(maxTop, Math.max(4, baseTop + (event.clientY - originY))) + 'px';
             panel.style.right = 'auto';
             panel.style.bottom = 'auto';
         };
@@ -309,7 +116,7 @@ define(['block_elediaai_tutor/icons'], function(Icons) {
         };
         bar.addEventListener('pointerdown', function(event) {
             if (event.target.closest('[data-action="eat-preview-toggle"]')) {
-                return; // Let the minimise button work without starting a drag.
+                return;
             }
             const rect = panel.getBoundingClientRect();
             baseLeft = rect.left;
@@ -321,7 +128,57 @@ define(['block_elediaai_tutor/icons'], function(Icons) {
             document.addEventListener('pointerup', onUp);
             event.preventDefault();
         });
-    }
+    };
+
+    /**
+     * Initialise the preview.
+     *
+     * @param {Object} config url: preview.php of this block (without sesskey; the form carries it).
+     */
+    const init = function(config) {
+        const panel = document.querySelector('[data-region="eat-preview-float"]');
+        const frame = document.querySelector('[data-region="eat-preview-frame"]');
+        const form = document.querySelector('.eat-instance-shell form.mform');
+        if (!panel || !frame || !form || !config || !config.url) {
+            return;
+        }
+        wirePanel(panel);
+
+        let timer = null;
+        let waiting = null;
+        const schedule = function() {
+            if (timer) {
+                clearTimeout(timer);
+            } else {
+                // Behat waits for the post, and then for the frame.
+                waiting = new Pending('block_elediaai_tutor/instance_preview:debounce');
+            }
+            timer = setTimeout(function() {
+                timer = null;
+                post(form, frame, config.url);
+                waiting.resolve();
+            }, DEBOUNCE);
+        };
+        form.addEventListener('input', schedule);
+        form.addEventListener('change', schedule);
+        // The colour picker sets its field without an event; a release on it counts.
+        form.addEventListener('mouseup', function(event) {
+            if (event.target.closest('.form-colourpicker')) {
+                schedule();
+            }
+        });
+        // A file manager shows a new or removed image only in its own markup.
+        if (window.MutationObserver) {
+            const observer = new MutationObserver(schedule);
+            form.querySelectorAll('.filemanager').forEach(function(manager) {
+                observer.observe(manager, {attributes: true, attributeFilter: ['class']});
+            });
+        }
+        // A form shown again with errors holds values the saved tutor does not have.
+        if (form.querySelector('.is-invalid')) {
+            schedule();
+        }
+    };
 
     return {
         init: init

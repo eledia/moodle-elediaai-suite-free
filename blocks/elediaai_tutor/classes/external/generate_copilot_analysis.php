@@ -29,8 +29,9 @@ use moodle_exception;
  * External function: generate the Teacher-Copilot analysis for a course.
  *
  * Available to holders of block/elediaai_tutor:viewreports on the question
- * analytics report page. Reads nothing beyond the already-logged questions
- * and writes nothing to Moodle.
+ * analytics report page. Reads nothing beyond the already-logged questions;
+ * the text is generated through Moodle's AI subsystem, which records the
+ * request in its own AI action log ({@see copilot_service}).
  *
  * @package     block_elediaai_tutor
  * @author      Johannes Moskaliuk
@@ -79,6 +80,7 @@ class generate_copilot_analysis extends external_api {
                 ''
             );
         }
+        \block_elediaai_tutor\local\suite_switch::require_on();
 
         // Kein Schalter mehr davor. Die Analyse hing an der Opt-in-Einstellung
         // "enableanalytics" des alten Frage-Logs; der Turn-Speicher laeuft
@@ -87,10 +89,16 @@ class generate_copilot_analysis extends external_api {
 
         $result = copilot_service::analyse((int) $course->id, (int) $USER->id, $context);
 
+        $now = time();
         return [
             'analysishtml' => $result['analysishtml'],
             'iserror' => $result['iserror'],
-            'generatedat' => time(),
+            'generatedat' => $now,
+            'generatedlabel' => get_string(
+                'copilot_generatedat',
+                'block_elediaai_tutor',
+                userdate($now, get_string('strftimedatetimeshort', 'langconfig'))
+            ),
         ];
     }
 
@@ -102,8 +110,12 @@ class generate_copilot_analysis extends external_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'analysishtml' => new external_value(PARAM_RAW, 'Sanitised HTML of the analysis'),
-            'iserror' => new external_value(PARAM_BOOL, 'Whether the tool reported an error'),
+            'iserror' => new external_value(
+                PARAM_BOOL,
+                'Whether the answer is an error (kept for compatibility; failures raise an exception)'
+            ),
             'generatedat' => new external_value(PARAM_INT, 'Unix timestamp of generation'),
+            'generatedlabel' => new external_value(PARAM_TEXT, 'When it was generated, in words for the page'),
         ]);
     }
 }

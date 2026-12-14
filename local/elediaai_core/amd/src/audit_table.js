@@ -35,7 +35,11 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
-import {eventTypes} from 'core_table/local/dynamic/events';
+// Das Modul exportiert nur ein Standardobjekt mit den Ereignisnamen, keinen
+// benannten Export `eventTypes` (Moodle 5.2, lib/table/amd/src/local/dynamic/
+// events.js). Der benannte Import war undefined und warf beim Laden
+// "Cannot read properties of undefined (reading 'tableContentRefreshed')".
+import tableEvents from 'core_table/local/dynamic/events';
 
 /** @var {String} Every data table of the suite that opts in. */
 const TABLE = '.eai-datatable table';
@@ -80,5 +84,5 @@ export const init = () => {
     // Blaettern, Sortieren und Filtern. Danach stehen die Zellen ohne Namen
     // da, und der gestapelte Block auf dem Telefon waere eine Liste von
     // Werten ohne Bezeichnung.
-    document.addEventListener(eventTypes.tableContentRefreshed, labelAll);
+    document.addEventListener(tableEvents.tableContentRefreshed, labelAll);
 };

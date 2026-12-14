@@ -27,6 +27,11 @@ declare(strict_types=1);
 namespace local_elediaai_core\output;
 
 use core_component;
+use core\output\renderer_base;
+use html_writer;
+use local_elediaai_core\local\course_path;
+use local_elediaai_core\local\course_path\chapter;
+use local_elediaai_core\local\course_path\step;
 
 /**
  * The facts behind `developer.php`, without any rendering.
@@ -126,22 +131,112 @@ final class developer_page {
     public static function environment(): array {
         global $CFG, $PAGE;
 
-        $suite = [];
-        foreach (self::suite_components() as $component) {
-            $version = get_config($component, 'version');
-            $suite[] = $component . ' ' . ($version === false ? '?' : (string) $version);
-        }
-        sort($suite);
-
+        // Die Plugins der Suite standen hier bis 1.4.6 als eine Zeile. Seit
+        // 1.5.0 hat die Seite dafuer einen eigenen Abschnitt mit Release,
+        // Version und Status ({@see components()}); zweimal dieselbe Auskunft
+        // waere eine zu viel.
         return [
             'Moodle' => $CFG->release,
             'PHP' => PHP_VERSION,
             'Theme' => $PAGE->theme->name,
-            // Eine Liste und keine Spalte: siebenundzwanzig Zeilen Versionen
-            // waeren der halbe erste Bildschirm, und gesucht wird darin ohnehin
-            // mit den Augen und nicht Zeile fuer Zeile.
-            'Plugins' => $suite === [] ? '—' : implode(' · ', $suite),
         ];
+    }
+
+    /**
+     * The installed suite components, as a section of this page.
+     *
+     * Until 1.4.6 this table stood under the dashboard grid. Since the release
+     * and version sit on each tile there, the full inventory -- including the
+     * plugins that have no tile, such as the chat engine -- lives here, next to
+     * the other facts about this installation.
+     *
+     * @return string HTML.
+     */
+    public static function components(): string {
+        return component_overview::render();
+    }
+
+    /**
+     * Arc, line and dots, drawn with invented courses.
+     *
+     * Erfundene Kurse statt eines echten: die Seite soll jeden Zustand
+     * zeigen -- unterwegs, nicht begonnen, abgeschlossen, ohne Verfolgung,
+     * mehr als zwoelf Kapitel --, und keine Installation hat alle davon.
+     *
+     * @param renderer_base $output Renderer.
+     * @return string HTML.
+     */
+    public static function path_samples(renderer_base $output): string {
+        $kurs = self::sample_path([
+            'Grundlagen' => [course_path::DONE, course_path::DONE],
+            'Folgen des Klimawandels' => [course_path::HERE, course_path::OPEN, course_path::OPEN, course_path::OPEN],
+            'Wissen prüfen' => [course_path::OPEN, course_path::OPEN],
+        ]);
+        $neun = self::sample_path(array_combine(
+            array_map(fn(int $i): string => 'Kapitel ' . $i, range(1, 9)),
+            array_merge(array_fill(0, 7, [course_path::DONE]), [[course_path::HERE], [course_path::OPEN]])
+        ));
+        $neu = self::sample_path(array_combine(
+            array_map(fn(int $i): string => 'Kapitel ' . $i, range(1, 8)),
+            array_merge([[course_path::HERE]], array_fill(0, 7, [course_path::OPEN]))
+        ));
+        $fertig = self::sample_path(array_fill_keys(['Eins', 'Zwei', 'Drei'], [course_path::DONE, course_path::DONE]));
+        $sechs = ['Eins', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs'];
+        $lehrend = self::sample_path(array_fill_keys($sechs, [course_path::OPEN]), false);
+        $lang = self::sample_path(array_combine(
+            array_map(fn(int $i): string => 'Kapitel ' . $i, range(1, 16)),
+            array_merge(array_fill(0, 10, [course_path::DONE]), [[course_path::HERE]], array_fill(0, 5, [course_path::OPEN]))
+        ));
+
+        $zeile = fn(string $titel, string $inhalt): string => html_writer::div(
+            html_writer::div(s($titel), 'lh-dev__samplemeta') . html_writer::div($inhalt, 'lh-dev__pathsample'),
+            'lh-dev__sample'
+        );
+
+        $boegen = '';
+        foreach ([progress_arc::SIZE_SMALL, progress_arc::SIZE_MEDIUM, progress_arc::SIZE_LARGE] as $groesse) {
+            $boegen .= $output->render(progress_arc::from_path($kurs, $groesse));
+        }
+        $zustaende = $output->render(progress_arc::from_path($neu, progress_arc::SIZE_SMALL))
+            . $output->render(progress_arc::from_path($neun, progress_arc::SIZE_SMALL))
+            . $output->render(progress_arc::from_path($fertig, progress_arc::SIZE_SMALL))
+            . $output->render(progress_arc::from_path($lehrend, progress_arc::SIZE_SMALL))
+            . $output->render(progress_arc::from_path($lang, progress_arc::SIZE_SMALL));
+
+        $punkte = '';
+        foreach ($kurs->get_chapters() as $kapitel) {
+            $punkte .= $output->render(dots::from_chapter($kapitel, true));
+        }
+        $punkte .= $output->render(dots::from_chapter($kurs->get_chapter(2), true, dots::SIZE_MEDIUM));
+
+        return $zeile('progress_arc — small, medium, large', $boegen)
+            . $zeile('progress_arc — nicht begonnen, 9 Kapitel, abgeschlossen, ohne Verfolgung, 16 Kapitel', $zustaende)
+            . $zeile('course_line — mit Kapitelnamen', $output->render(new course_line($kurs)))
+            . $zeile('course_line — ohne Namen, Hof auf Schritt 1', $output->render(new course_line($kurs, false, 1)))
+            . $zeile('dots — small je Kapitel, medium', $punkte);
+    }
+
+    /**
+     * An invented path: chapter name => list of step states.
+     *
+     * @param array<string, string[]> $kapitel Chapters.
+     * @param bool $tracked Whether the path is tracked.
+     * @return course_path
+     */
+    private static function sample_path(array $kapitel, bool $tracked = true): course_path {
+        $chapters = [];
+        $cmid = 0;
+        $nummer = 0;
+        foreach ($kapitel as $name => $zustaende) {
+            $nummer++;
+            $steps = [];
+            foreach ($zustaende as $zustand) {
+                $cmid++;
+                $steps[] = new step($cmid, 'Schritt ' . $cmid, '#schritt-' . $cmid, 'page', $zustand, $tracked);
+            }
+            $chapters[] = new chapter($nummer, $nummer, $nummer, (string) $name, '#kapitel-' . $nummer, $steps);
+        }
+        return course_path::from_chapters($chapters, $tracked);
     }
 
     /**
@@ -166,33 +261,6 @@ final class developer_page {
             return '';
         }
         return trim($treffer[1]);
-    }
-
-    /**
-     * The suite components installed on this site.
-     *
-     * Everything that declares a dependency on this plugin is a suite plugin -
-     * that is what task22 made true, so nothing here needs a list of names.
-     *
-     * @return string[] Frankenstyle component names.
-     */
-    private static function suite_components(): array {
-        $gefunden = [];
-        foreach (core_component::get_plugin_types() as $typ => $verzeichnis) {
-            foreach (core_component::get_plugin_list($typ) as $name => $pfad) {
-                $datei = $pfad . '/version.php';
-                if (!is_readable($datei)) {
-                    continue;
-                }
-                $inhalt = file_get_contents($datei);
-                if ($inhalt === false || !str_contains($inhalt, 'local_elediaai_core')) {
-                    continue;
-                }
-                $gefunden[] = $typ . '_' . $name;
-            }
-        }
-        $gefunden[] = 'local_elediaai_core';
-        return array_values(array_unique($gefunden));
     }
 
     /**

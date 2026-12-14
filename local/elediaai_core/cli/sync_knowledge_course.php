@@ -102,6 +102,13 @@ EOT);
     exit(0);
 }
 
+// Quellen abgeschaltet: kein Reindex. Abgebrochen wird vor allem anderen,
+// damit kein halber Lauf zurueckbleibt (Kurs angelegt, aber nicht indexiert).
+if ($options['reindex'] && !\local_elediaai_core\feature\registry::is_enabled('sources')) {
+    cli_error('The AI Sources feature ("sources") is switched off in the AI Suite, so --reindex cannot run. '
+        . 'Switch it on, or run without --reindex.');
+}
+
 // Run as admin so created activities/events have a sane author.
 $USER = get_admin();
 

@@ -1,8 +1,18 @@
-# eLeDia.ai LiteRAG — Help and handbook
+# eLeDia.ai | LiteRAG — Help and handbook
+
+## Meta
+
+User and administration documentation of LiteRAG (`feat01`–`feat07`). Base
+language: English (`docsBase: en`); the German version is `02-user-doc.de.md`
+with the same content. `help.php` shows this file to everyone whose language is
+not German, the core's `doc.php` shows it on the suite dashboard; this section
+does not appear there. Do not rename or move the file. State: release 1.1.12.
+
+---
 
 ## Overview
 
-eLeDia.ai LiteRAG is the Moodle-local RAG backend for the eLeDia.ai Tutor. It
+eLeDia.ai | LiteRAG is the Moodle-local RAG backend for the eLeDia.ai Tutor. It
 stores indexed course content in the Moodle database, retrieves matching text
 passages, checks Moodle visibility for the requesting user and uses an
 OpenAI-compatible language model to generate grounded tutor answers with
@@ -51,7 +61,7 @@ The typical flow:
 
 ## Setup
 
-Open **Site administration > Plugins > Local plugins > eLeDia.ai LiteRAG** or use the LiteRAG tile in the eLeDia.ai Tutor Plugin Shell. Header actions remain in the shell's action area, keyboard focus is visible, and content can use the configured Full Shell width.
+Open **Site administration > Plugins > Local plugins > eLeDia.ai | LiteRAG** or use the LiteRAG tile in the eLeDia.ai Tutor Plugin Shell. Header actions remain in the shell's action area, keyboard focus is visible, and content can use the configured Full Shell width.
 
 ### Connection
 

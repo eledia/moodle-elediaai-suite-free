@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace local_elediaai_chatengine\adapter;
 
+use local_elediaai_chatengine\local\hints;
 use local_elediaai_chatengine\local\mcp_client;
 use local_elediaai_chatengine\local\token_provider;
 
@@ -208,6 +209,9 @@ class literag_adapter implements adapter {
         if ($intent !== null) {
             $arguments['intent'] = $intent;
         }
+        // The optional hints of feat10, under the same names as for the agent
+        // (rag_server_spec A.1); a LiteRAG that does not read them ignores them.
+        $arguments += hints::backend_arguments($request->options);
 
         // The engine records the answer's provenance under the placement that
         // shows it; LiteRAG would otherwise record the same answer again.
@@ -227,6 +231,7 @@ class literag_adapter implements adapter {
             iserror: (bool) $normalised['iserror'],
             prompttokens: $normalised['prompttokens'],
             completiontokens: $normalised['completiontokens'],
+            embeddingtokens: $normalised['embeddingtokens'],
         );
     }
 
@@ -242,6 +247,13 @@ class literag_adapter implements adapter {
             // lists are therefore the true answer, and asking its dispatcher
             // would only produce "unknown tool" (#238).
             return mcp_client::normalise_tool_result(self::empty_memory_result());
+        }
+
+        if ($tool === 'feedback') {
+            // LiteRAG keeps no traces a rating could be attached to and serves
+            // no tutor_feedback (ai_suite#192). Its answers carry no request
+            // id either, so a caller following the contract never gets here.
+            throw new adapter_exception('error_backend_tool_missing', 'literag: no tool for feedback');
         }
 
         $name = $this->tool_name($tool);

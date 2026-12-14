@@ -20,6 +20,7 @@ namespace webservice_elediamcp\form;
 
 use moodleform;
 use webservice_elediamcp\local\ai\response_budget;
+use webservice_elediamcp\local\security;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -158,6 +159,17 @@ class configuration_form extends moodleform {
             '',
             get_string('setting_rate_limit_per_hour_desc', 'webservice_elediamcp')
         );
+
+        $mform->addElement('html', \html_writer::span('', '', ['id' => 'admin-rate_limit_ip_with_token']));
+        $mform->addElement(
+            'advcheckbox',
+            'rate_limit_ip_with_token',
+            get_string('setting_rate_limit_ip_with_token', 'webservice_elediamcp'),
+            get_string('setting_rate_limit_ip_with_token_desc', 'webservice_elediamcp'),
+            null,
+            [0, 1]
+        );
+        $mform->addHelpButton('rate_limit_ip_with_token', 'setting_rate_limit_ip_with_token', 'webservice_elediamcp');
 
         $mform->addElement('html', \html_writer::span('', '', ['id' => 'admin-max_request_size']));
         $mform->addElement(
@@ -367,6 +379,33 @@ class configuration_form extends moodleform {
         $mform->setType('oauth_refresh_grace', PARAM_INT);
         $mform->addHelpButton('oauth_refresh_grace', 'setting_oauth_refresh_grace', 'webservice_elediamcp');
         $mform->disabledIf('oauth_refresh_grace', 'oauth_refresh_enabled', 'notchecked');
+
+        $mform->addElement('html', \html_writer::span('', '', ['id' => 'admin-questions_scope']));
+        $mform->addElement(
+            'select',
+            'questions_scope',
+            get_string('setting_questions_scope', 'webservice_elediamcp'),
+            [
+                security::QUESTIONS_SCOPE_COURSE_SHARED => get_string(
+                    'setting_questions_scope_course_shared',
+                    'webservice_elediamcp'
+                ),
+                security::QUESTIONS_SCOPE_ALL => get_string('setting_questions_scope_all_accessible', 'webservice_elediamcp'),
+            ]
+        );
+        $mform->setType('questions_scope', PARAM_ALPHANUMEXT);
+        $mform->setDefault('questions_scope', security::QUESTIONS_SCOPE_COURSE_SHARED);
+        $mform->addHelpButton('questions_scope', 'setting_questions_scope', 'webservice_elediamcp');
+
+        $mform->addElement(
+            'advcheckbox',
+            'help_language_fallback',
+            get_string('setting_help_language_fallback', 'webservice_elediamcp'),
+            get_string('setting_help_language_fallback_label', 'webservice_elediamcp')
+        );
+        $mform->setType('help_language_fallback', PARAM_BOOL);
+        $mform->setDefault('help_language_fallback', 1);
+        $mform->addHelpButton('help_language_fallback', 'setting_help_language_fallback', 'webservice_elediamcp');
 
         $this->add_action_buttons(true, get_string('savechanges'));
         $mform->addElement('html', \html_writer::end_tag('section'));

@@ -1,0 +1,90 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/metrics
+
+    The tutor metrics (task34, feat12.AC03, AC05): counts without names.
+
+    Context variables required for this template:
+    * scopelabel - Course name or "Whole site"
+    * windowlabel - "Last N days"
+    * filters - Rendered scope and period selectors (HTML)
+    * hidden - Whether the small-number protection withholds the values
+    * smallnumber - The protection notice
+    * hasrows - Whether there are metric rows
+    * rows - Metrics: key, label, value, nodata
+    * usage - Usage counts: key, label, value, nodata
+    * retention - Note on the retention period of the core
+
+    Example context (json):
+    {
+        "scopelabel": "Biology 101",
+        "windowlabel": "Last 30 days",
+        "filters": "",
+        "hidden": false,
+        "smallnumber": "Fewer than 5 different persons used the tutor in this period.",
+        "hasrows": true,
+        "rows": [{"key": "errorpct", "label": "Error and refusal rate", "value": "4 %", "nodata": false}],
+        "usage": [{"key": "open", "label": "Tutor opened", "value": "12", "nodata": false}],
+        "retention": "Data older than 90 days is deleted."
+    }
+}}
+<div class="eat-admin eat-admin-metrics" data-region="metrics">
+    <p class="eat-admin-intro">{{#str}}metrics_intro, block_elediaai_tutor{{/str}}</p>
+    <div class="eat-admin-metrics-filters" data-region="metrics-filters">{{{filters}}}</div>
+    {{#hidden}}
+        <div class="alert alert-info" role="status" data-region="metrics-smallnumber">{{smallnumber}}</div>
+    {{/hidden}}
+    {{#hasrows}}
+        <table class="generaltable eat-admin-metrics-table" data-region="metrics-table">
+            <caption>{{#str}}metrics_heading_turns, block_elediaai_tutor{{/str}} · {{scopelabel}} · {{windowlabel}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}}metrics_col_metric, block_elediaai_tutor{{/str}}</th>
+                    <th scope="col" class="eat-admin-metrics-value">{{#str}}metrics_col_value, block_elediaai_tutor{{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#rows}}
+                    <tr data-metric="{{key}}">
+                        <th scope="row">{{label}}</th>
+                        <td class="eat-admin-metrics-value{{#nodata}} eat-admin-metrics-nodata{{/nodata}}">{{value}}</td>
+                    </tr>
+                {{/rows}}
+            </tbody>
+        </table>
+        <table class="generaltable eat-admin-metrics-table" data-region="metrics-usage">
+            <caption>{{#str}}metrics_heading_usage, block_elediaai_tutor{{/str}} · {{scopelabel}} · {{windowlabel}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}}metrics_col_metric, block_elediaai_tutor{{/str}}</th>
+                    <th scope="col" class="eat-admin-metrics-value">{{#str}}metrics_col_value, block_elediaai_tutor{{/str}}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#usage}}
+                    <tr data-metric="{{key}}">
+                        <th scope="row">{{label}}</th>
+                        <td class="eat-admin-metrics-value{{#nodata}} eat-admin-metrics-nodata{{/nodata}}">{{value}}</td>
+                    </tr>
+                {{/usage}}
+            </tbody>
+        </table>
+        <p class="eat-admin-metrics-note">{{#str}}metrics_insights_note, block_elediaai_tutor{{/str}}</p>
+    {{/hasrows}}
+    <p class="eat-admin-metrics-note" data-region="metrics-retention">{{retention}}</p>
+</div>

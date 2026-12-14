@@ -23,6 +23,10 @@ use core\event\base;
 /**
  * Event fired when the tutor returns a response to the user.
  *
+ * Only for an answer without error. `other` names where it came from
+ * (`origin`: grounded, general or mcp), how many sources it cited and the
+ * block instance; never the answer itself.
+ *
  * @package     block_elediaai_tutor
  * @author      Christopher Reimann <christopher.reimann@eledia.de>
  * @copyright   2026 eLeDia GmbH, Berlin
@@ -30,6 +34,8 @@ use core\event\base;
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class response_received extends base {
+    use \block_elediaai_tutor\local\event_without_text;
+
     /**
      * Initialise event data.
      *
@@ -56,7 +62,21 @@ class response_received extends base {
      */
     public function get_description(): string {
         $sources = (int) ($this->other['sources'] ?? 0);
+        $origin = (string) ($this->other['origin'] ?? '');
         return "The user with id '{$this->userid}' received a tutor response "
-            . "($sources source(s)).";
+            . "(origin: {$origin}, {$sources} source(s)).";
+    }
+
+    /**
+     * Validate the event data before dispatch.
+     *
+     * @return void
+     */
+    protected function validate_data(): void {
+        parent::validate_data();
+        $this->refuse_text_in_other();
+        if (!in_array($this->other['origin'] ?? null, ['grounded', 'general', 'mcp'], true)) {
+            throw new \coding_exception('response_received event requires other[origin] grounded, general or mcp');
+        }
     }
 }

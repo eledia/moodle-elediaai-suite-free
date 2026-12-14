@@ -190,3 +190,9 @@ Current release: `1.0.0`, maturity `MATURITY_STABLE`.
 ## License
 
 GNU GPL v3 or later. See [LICENSE](LICENSE).
+
+## Documentation
+
+- Handbook: [docs/02-user-doc.md](docs/02-user-doc.md) (German: [docs/02-user-doc.de.md](docs/02-user-doc.de.md))
+- Project state and development documentation (DevFlow): [docs/00-master.md](docs/00-master.md)
+- Changes: [CHANGES.md](CHANGES.md)

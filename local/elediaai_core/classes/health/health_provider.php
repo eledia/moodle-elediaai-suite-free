@@ -31,8 +31,7 @@ namespace local_elediaai_core\health;
  *
  * Implementations are found by convention at
  * `\<component>\elediaai_core\health_provider`, the same shape the suite
- * already uses for `feature_provider`, `guide_provider` and
- * `chatengine\placement`.
+ * already uses for `feature_provider` and `chatengine\placement`.
  *
  * Optional twice over: a plugin that ships none is simply not reported on,
  * and one that ships one still runs when the core plugin is absent -- the
@@ -49,7 +48,7 @@ interface health_provider {
     /**
      * What this component currently reports about itself.
      *
-     * **May be slow.** Unlike `feature_provider` and `guide_provider`, this
+     * **May be slow.** Unlike `feature_provider`, this
      * is allowed to talk to a backend: that is the point. It is called from
      * one page that an administrator opened on purpose, never from ordinary
      * page loads. Implementations should still bound their own timeouts, and

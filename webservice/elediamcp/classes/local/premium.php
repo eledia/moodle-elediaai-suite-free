@@ -19,7 +19,7 @@ declare(strict_types=1);
 namespace webservice_elediamcp\local;
 
 /**
- * Integration with the optional eLeDia.ai Tutor Premium add-on.
+ * Integration with the optional eLeDia.ai | Premium add-on (“AI Suite Premium” in the interface).
  *
  * @package     webservice_elediamcp
  * @copyright   2026 eLeDia GmbH, Berlin

@@ -1,0 +1,135 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/evaluation_feedback
+
+    Section "Rückmeldungen" of the page "KI-Auswertung" (task53, task54,
+    feat18.AC02, AC04): share "helpful", the reasons for "not helpful", the
+    feedback per day and the questions whose answer was rated "not helpful",
+    without names; below the small-number threshold a notice instead.
+
+    Context variables required for this template:
+    * nodata, smallnumber, hasvalues - State of the section
+    * smallnumbertext - The protection notice
+    * windowlabel - "Last N days" (from the page)
+    * total, helpfulpct - Number of feedbacks and share "helpful" as text
+    * hasreasons, reasons - key, label, count
+    * perday - day, helpful, unhelpful
+    * hasquestions, questions - question, reason (label or empty)
+
+    Example context (json):
+    {
+        "nodata": false,
+        "smallnumber": false,
+        "hasvalues": true,
+        "smallnumbertext": "",
+        "windowlabel": "Last 30 days",
+        "total": 20,
+        "helpfulpct": "75 %",
+        "hasreasons": true,
+        "reasons": [{"key": "unclear", "label": "Unclear", "count": 3}, {"key": "source", "label": "Source missing or wrong", "count": 2}],
+        "perday": [{"day": "30/11/26", "helpful": 15, "unhelpful": 5}],
+        "hasquestions": true,
+        "questions": [{"question": "What is osmosis?", "reason": "Unclear"}]
+    }
+}}
+<section class="eat-report-card eat-report-evaluation-section" data-region="evaluation-feedback" aria-labelledby="eat-evaluation-feedback-title">
+    <h2 class="eat-report-title" id="eat-evaluation-feedback-title">{{#str}}evaluation_feedback, block_elediaai_tutor{{/str}}</h2>
+    <p class="eat-report-evaluation-scope">{{windowlabel}}</p>
+    {{#nodata}}
+        <p class="eat-report-evaluation-empty" data-region="evaluation-empty">{{#str}}evaluation_feedback_none, block_elediaai_tutor{{/str}}</p>
+    {{/nodata}}
+    {{#smallnumber}}
+        <div class="alert alert-info" role="status" data-region="evaluation-smallnumber">{{smallnumbertext}}</div>
+    {{/smallnumber}}
+    {{#hasvalues}}
+        <dl class="eat-report-figures">
+            <div class="eat-report-figure" data-metric="helpfulpct">
+                <dt>{{#str}}evaluation_feedback_helpful, block_elediaai_tutor{{/str}}</dt>
+                <dd>{{helpfulpct}}</dd>
+            </div>
+            <div class="eat-report-figure" data-metric="total">
+                <dt>{{#str}}metrics_feedbackcount, block_elediaai_tutor{{/str}}</dt>
+                <dd>{{total}}</dd>
+            </div>
+        </dl>
+
+        <h3 class="eat-report-evaluation-subtitle">{{#str}}evaluation_feedback_reasons, block_elediaai_tutor{{/str}}</h3>
+        {{#hasreasons}}
+            <div class="table-responsive">
+                <table class="generaltable eat-report-evaluation-table" data-region="evaluation-reasons">
+                    <caption class="visually-hidden">{{#str}}evaluation_feedback_reasons, block_elediaai_tutor{{/str}}</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">{{#str}}evaluation_feedback_reason, block_elediaai_tutor{{/str}}</th>
+                            <th scope="col" class="eat-report-evaluation-num">{{#str}}evaluation_feedback_count, block_elediaai_tutor{{/str}}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{#reasons}}
+                            <tr data-reason="{{key}}">
+                                <th scope="row" class="eat-report-evaluation-label">{{label}}</th>
+                                <td class="eat-report-evaluation-num">{{count}}</td>
+                            </tr>
+                        {{/reasons}}
+                    </tbody>
+                </table>
+            </div>
+        {{/hasreasons}}
+        {{^hasreasons}}
+            <p class="eat-report-evaluation-empty" data-region="evaluation-empty">{{#str}}evaluation_feedback_unhelpful_none, block_elediaai_tutor{{/str}}</p>
+        {{/hasreasons}}
+
+        <h3 class="eat-report-evaluation-subtitle">{{#str}}evaluation_feedback_perday, block_elediaai_tutor{{/str}}</h3>
+        <div class="table-responsive">
+            <table class="generaltable eat-report-evaluation-table" data-region="evaluation-perday">
+                <caption class="visually-hidden">{{#str}}evaluation_feedback_perday, block_elediaai_tutor{{/str}}</caption>
+                <thead>
+                    <tr>
+                        <th scope="col">{{#str}}evaluation_feedback_day, block_elediaai_tutor{{/str}}</th>
+                        <th scope="col" class="eat-report-evaluation-num">{{#str}}feedback_helpful, block_elediaai_tutor{{/str}}</th>
+                        <th scope="col" class="eat-report-evaluation-num">{{#str}}feedback_unhelpful, block_elediaai_tutor{{/str}}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{#perday}}
+                        <tr>
+                            <th scope="row" class="eat-report-evaluation-day">{{day}}</th>
+                            <td class="eat-report-evaluation-num">{{helpful}}</td>
+                            <td class="eat-report-evaluation-num">{{unhelpful}}</td>
+                        </tr>
+                    {{/perday}}
+                </tbody>
+            </table>
+        </div>
+
+        <h3 class="eat-report-evaluation-subtitle">{{#str}}evaluation_feedback_questions, block_elediaai_tutor{{/str}}</h3>
+        {{#hasquestions}}
+            <ul class="eat-report-evaluation-questions" data-region="evaluation-questions">
+                {{#questions}}
+                    <li data-region="evaluation-question">
+                        <span class="eat-report-evaluation-question">{{question}}</span>
+                        {{#reason}}<span class="eat-report-evaluation-reason">{{reason}}</span>{{/reason}}
+                    </li>
+                {{/questions}}
+            </ul>
+        {{/hasquestions}}
+        {{^hasquestions}}
+            <p class="eat-report-evaluation-empty" data-region="evaluation-empty">{{#str}}evaluation_feedback_unhelpful_none, block_elediaai_tutor{{/str}}</p>
+        {{/hasquestions}}
+    {{/hasvalues}}
+</section>

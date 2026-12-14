@@ -31,7 +31,7 @@ use local_elediaai_core\local\quota_manager;
 if ($hassiteconfig) {
     $settings = new admin_settingpage(
         'local_elediaai_core_audit',
-        get_string('audit_settings_heading', 'local_elediaai_core')
+        get_string('pluginname', 'local_elediaai_core')
     );
 
     $settings->add(new admin_setting_heading(
@@ -146,12 +146,11 @@ if ($hassiteconfig) {
         }
     }
 
-    $settings->add(new admin_setting_configtext(
-        'local_elediaai_core/quota_completion_buffer',
-        get_string('quota_completion_buffer', 'local_elediaai_core'),
-        get_string('quota_completion_buffer_desc', 'local_elediaai_core'),
-        500,
-        PARAM_INT
+    $settings->add(new \local_elediaai_core\admin\setting_max_completion_tokens(
+        'local_elediaai_core/quota_max_completion_tokens',
+        get_string('quota_max_completion_tokens', 'local_elediaai_core'),
+        get_string('quota_max_completion_tokens_desc', 'local_elediaai_core'),
+        \local_elediaai_core\local\quota_manager::DEFAULT_MAX_COMPLETION_TOKENS
     ));
 
     foreach ([256, 512, 1024] as $edge) {

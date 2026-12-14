@@ -59,7 +59,7 @@ final class text {
         if (!self::has_markup($text)) {
             return $text;
         }
-        $context = $context ?? \context_system::instance();
+        $context = $context ?? \core\context\system::instance();
         // Line lists (prompt starters: one question per line, each with its
         // own language blocks) are resolved line by line. The filter joins
         // blocks separated only by whitespace into one group, a line break

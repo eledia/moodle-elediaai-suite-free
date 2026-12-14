@@ -17,14 +17,18 @@
 {{!
     @template block_elediaai_tutor/privacy_info
 
-    Body of the privacy guidelines modal: AI accuracy warning, what is sent,
-    what is stored, the long-term memory opt-in, and data deletion controls.
-    All visible text comes from language strings; the JS module wires up the
-    toggle and the delete button after the modal is created.
+    Body of the privacy guidelines modal, in two steps (task42, feat13.AC15):
+    first a short notice of at most three sentences and "Learn more", which
+    unfolds the full text (AI accuracy warning, what is sent, what is
+    stored); below that, always open, the long-term memory opt-in and the
+    data deletion controls. "Learn more" is a native <details>/<summary>:
+    keyboard, the open/closed state for screen readers and no-JS work without
+    a script. All visible text comes from language strings; the JS module
+    wires up the toggle and the delete button after the modal is created.
 
     When "hascustom" is set, "customtext" holds admin-provided, server-side
     formatted HTML (institution-specific privacy guidelines) that replaces the
-    built-in informational sections. The long-term memory opt-in and the
+    built-in sections behind "Learn more". The long-term memory opt-in and the
     deletion controls are always rendered.
 
     Example context (json):
@@ -38,23 +42,29 @@
     }
 }}
 <div class="elediaai-chat-privacy" data-region="privacy-info">
-    {{#hascustom}}
-        <div class="elediaai-chat-privacy-custom">{{{customtext}}}</div>
-    {{/hascustom}}
-    {{^hascustom}}
-    <p>{{#str}}privacy_intro, block_elediaai_tutor{{/str}}</p>
+    <p class="elediaai-chat-privacy-short" data-region="privacy-short">{{#str}}privacy_short, block_elediaai_tutor{{/str}}</p>
+    <details class="elediaai-chat-privacy-more" data-region="privacy-more">
+        <summary class="elediaai-chat-privacy-moretoggle">{{#str}}privacy_more, block_elediaai_tutor{{/str}}</summary>
+        <div class="elediaai-chat-privacy-full" data-region="privacy-full">
+            {{#hascustom}}
+                <div class="elediaai-chat-privacy-custom">{{{customtext}}}</div>
+            {{/hascustom}}
+            {{^hascustom}}
+            <p>{{#str}}privacy_intro, block_elediaai_tutor{{/str}}</p>
 
-    <div class="elediaai-chat-callout" role="note">
-        <strong>{{#str}}privacy_accuracy_title, block_elediaai_tutor{{/str}}</strong><br>
-        {{#str}}privacy_accuracy_body, block_elediaai_tutor{{/str}}
-    </div>
+            <div class="elediaai-chat-callout" role="note">
+                <strong>{{#str}}privacy_accuracy_title, block_elediaai_tutor{{/str}}</strong><br>
+                {{#str}}privacy_accuracy_body, block_elediaai_tutor{{/str}}
+            </div>
 
-    <h3 class="elediaai-chat-privacy-heading">{{#str}}privacy_sent_title, block_elediaai_tutor{{/str}}</h3>
-    <p>{{#str}}privacy_sent_body, block_elediaai_tutor{{/str}}</p>
+            <h3 class="elediaai-chat-privacy-heading">{{#str}}privacy_sent_title, block_elediaai_tutor{{/str}}</h3>
+            <p>{{#str}}privacy_sent_body, block_elediaai_tutor{{/str}}</p>
 
-    <h3 class="elediaai-chat-privacy-heading">{{#str}}privacy_storage_title, block_elediaai_tutor{{/str}}</h3>
-    <p>{{#str}}privacy_storage_body, block_elediaai_tutor{{/str}}</p>
-    {{/hascustom}}
+            <h3 class="elediaai-chat-privacy-heading">{{#str}}privacy_storage_title, block_elediaai_tutor{{/str}}</h3>
+            <p>{{#str}}privacy_storage_body, block_elediaai_tutor{{/str}}</p>
+            {{/hascustom}}
+        </div>
+    </details>
 
     <h3 class="elediaai-chat-privacy-heading">{{#str}}privacy_ltm_title, block_elediaai_tutor{{/str}}</h3>
     <p>{{#str}}privacy_ltm_body, block_elediaai_tutor{{/str}}</p>

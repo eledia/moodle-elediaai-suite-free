@@ -25,15 +25,13 @@
  */
 
 /**
- * Add the tutor question-analytics report to the course navigation.
+ * Add the page "KI-Auswertung" to the course navigation (feat18, task53).
  *
- * The link appears in the course's secondary navigation ("More" menu) for users
- * who may read the course insights.
- *
- * It used to be gated on the opt-in setting of the old question log, which is
- * off by default -- so on most sites the entry never appeared at all, and after
- * 27.08.2026 it would have led to an empty page anyway. The turn log of the
- * suite always runs, so capability alone decides now.
+ * The link appears in the course's secondary navigation ("More" menu) for
+ * holders of either capability of the page. It used to lead to the core's
+ * course insights; those now link the tutor's page themselves, and the
+ * questions word for word are one link away from it -- so the course menu
+ * has one entry, not two with different numbers.
  *
  * @param navigation_node $navigation The course navigation node to extend.
  * @param stdClass $course The course record.
@@ -45,18 +43,20 @@ function block_elediaai_tutor_extend_navigation_course(
     stdClass $course,
     \core\context\course $context
 ): void {
-    $allowed = has_capability('local/elediaai_core:viewcourseinsights', $context)
-        || has_capability('block/elediaai_tutor:viewreports', $context);
-    if (!$allowed) {
+    if (!\block_elediaai_tutor\local\evaluation::can_view($context)) {
+        return;
+    }
+    // The page belongs to the tutor: no entry while the tutor is switched off.
+    if (\block_elediaai_tutor\local\suite_switch::is_off()) {
         return;
     }
 
     $navigation->add(
-        get_string('surface_insights_title', 'local_elediaai_core'),
-        new moodle_url('/local/elediaai_core/course_insights.php', ['courseid' => $course->id]),
+        get_string('evaluation_title', 'block_elediaai_tutor'),
+        \block_elediaai_tutor\local\evaluation::url((int) $course->id),
         navigation_node::TYPE_SETTING,
         null,
-        'elediaai_courseinsights',
+        'elediaai_tutorevaluation',
         new pix_icon('i/report', '')
     );
 }

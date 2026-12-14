@@ -54,6 +54,15 @@ class chat_panel implements templatable {
     public const CSS_PREFIX = 'elediaai-chat';
 
     /**
+     * @var string[] Features a placement may switch off (feat10).
+     *
+     * `stop`: no stop button while an answer is produced. `scrollhold`: the
+     * transcript always follows the newest text instead of holding the
+     * reader's position.
+     */
+    public const FEATURES = ['stop', 'scrollhold'];
+
+    /**
      * Constructor.
      *
      * @param string $component The placement's frankenstyle component.
@@ -69,6 +78,12 @@ class chat_panel implements templatable {
      * @param array $designoverrides Token values the placement resolved for itself; these win.
      * @param bool $showheader Whether to paint the identity header.
      * @param string $avatarurl The assistant's mark; the engine's own is used when empty.
+     * @param array $disabledfeatures Features of {@see self::FEATURES} this placement switches
+     *        off (feat10); unknown names are ignored.
+     * @param string $composerstarthtml Optional placement markup inside the composer, before
+     *        the input (feat10 extension point); nothing is rendered when empty.
+     * @param string $composerendhtml Optional placement markup inside the composer, after
+     *        "Send" (feat10 extension point); nothing is rendered when empty.
      */
     public function __construct(
         /** @var string The placement's component. */
@@ -97,6 +112,12 @@ class chat_panel implements templatable {
         protected bool $showheader = true,
         /** @var string The assistant's mark; the engine's own is used when empty. */
         protected string $avatarurl = '',
+        /** @var array Features of self::FEATURES this placement switches off. */
+        protected array $disabledfeatures = [],
+        /** @var string Placement markup in the composer, before the input. */
+        protected string $composerstarthtml = '',
+        /** @var string Placement markup in the composer, after "Send". */
+        protected string $composerendhtml = '',
     ) {
     }
 
@@ -140,9 +161,13 @@ class chat_panel implements templatable {
         // wears, so the two cannot drift apart. A placement that brands itself
         // passes its own; everything else gets the suite's mark rather than an
         // <img> with an empty src.
+        $tokens = design::resolve($this->designid, $this->designoverrides);
+
         $avatarurl = $this->avatarurl !== ''
             ? $this->avatarurl
             : $output->image_url('logo', $component)->out(false);
+
+        $disabled = array_values(array_intersect(self::FEATURES, $this->disabledfeatures));
 
         $config = array_merge([
             'avatarurl' => $avatarurl,
@@ -164,7 +189,7 @@ class chat_panel implements templatable {
             'ainoticeonce' => method_exists('\\local_aitransparency\\marker', 'chat_notice')
                 ? (string) \local_aitransparency\marker::chat_notice()
                 : '',
-        ], $this->config);
+        ], $disabled === [] ? [] : ['disabledfeatures' => $disabled], $this->config);
 
         return [
             'prefix' => $this->prefix,
@@ -186,6 +211,10 @@ class chat_panel implements templatable {
             'placeholder' => get_string('messageplaceholder', $component),
             'sendlabel' => get_string('send', $component),
             'sendaria' => get_string('send', $component),
+            'showstop' => !in_array('stop', $disabled, true),
+            'stoplabel' => get_string('stop', $component),
+            'showjumplatest' => !in_array('scrollhold', $disabled, true),
+            'jumplatestlabel' => get_string('jumplatest', $component),
             // Everything that renders this template sits in the page. The
             // tutor brings its own launcher and its own markup.
             'inline' => true,
@@ -211,12 +240,18 @@ class chat_panel implements templatable {
             'collapselabel' => get_string('collapselabel', $component),
             'headerhtml' => $this->headerhtml,
             'footerhtml' => $this->footerhtml,
+            // Slots in the composer (feat10 extension point). Like the header
+            // and footer, markup the placement built and answers for.
+            'composerstarthtml' => $this->composerstarthtml,
+            'composerendhtml' => $this->composerendhtml,
             'logcontent' => $this->logcontent,
             // Inline rather than in a stylesheet, so two differently designed
             // surfaces can sit on one page.
-            'designvars' => design::css_variables(
-                design::resolve($this->designid, $this->designoverrides)
-            ),
+            'designvars' => design::css_variables($tokens),
+            // Ohne eingestellte Farbe folgt die Flaeche hell und dunkel der
+            // Seite (ai_suite#305); styles.css bildet dann die Grundpalette
+            // auf die Suite-Token ab.
+            'followsuite' => !design::sets_colour($tokens),
         ];
     }
 

@@ -53,7 +53,7 @@ final class feature_provider implements feature_provider_contract {
                 description: get_string('suite_feature_desc', 'local_aitransparency'),
                 launchurl: new moodle_url('/local/aitransparency/report.php'),
                 icon: 'shield',
-                audience: registry::AUDIENCE_ADMIN,
+                purpose: registry::PURPOSE_OPERATE,
                 imagename: 'feature_aitransparency',
                 capability: 'local/aitransparency:viewreport',
                 configurl: new moodle_url('/admin/settings.php', ['section' => 'local_aitransparency']),

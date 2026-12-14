@@ -67,10 +67,32 @@ final class audit_config {
     /**
      * Whether the current user may open the LernHive AI audit view.
      *
+     * Ist die Funktion `audit` abgeschaltet, sieht niemand die Ansicht: weder
+     * die Seiten noch den Reiter noch die Systemberichte mit ihren AJAX- und
+     * Download-Wegen, die alle hier fragen. Die Aufzeichnung selbst laeuft
+     * weiter -- sie ist Pflicht, gesperrt wird nur das Lesen.
+     *
      * @param context $context Report context.
      * @return bool
      */
     public static function can_view(context $context): bool {
+        if (!\local_elediaai_core\feature\registry::is_enabled('audit')) {
+            return false;
+        }
+        return self::has_access($context);
+    }
+
+    /**
+     * The audit's own access rule, regardless of the feature switch.
+     *
+     * Fuer die Registry: Sie haelt eine abgeschaltete Kachel fuer die
+     * Administration stehen (mit dem Schalter darauf) und braucht dafuer die
+     * Zugangsregel ohne den Schalter. Alle anderen fragen {@see can_view()}.
+     *
+     * @param context $context Report context.
+     * @return bool
+     */
+    public static function has_access(context $context): bool {
         // Guard the core-only usage-report capability: on Moodle < 5.0 the
         // `moodle/ai:viewaiusagereport` capability does not exist, so calling
         // has_capability() with it would raise a coding exception. The audit

@@ -1,0 +1,80 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/flow_bar
+
+    The learning flow over the composer (feat15, task55): a UI frame around
+    the sticky answer style, filled by amd/src/chat/flows.js. Rendered with
+    the panel and empty until a flow starts, so its status line is a live
+    region from the start and announces "Question 2 of 5" when it changes.
+
+    flow-status   - role="status": "Question x of n" while a quiz runs,
+                    "k of n questions answered" at its closing, "Hint x of 2"
+                    in "Hints only" (task56).
+    flow-progress - the same progress as <progress>, named by the status line.
+    flow-setup    - the offer of a quiz: the number of questions (3, 5, 10;
+                    5 chosen) as a radio group, "Start quiz" and "Not now".
+    flow-actions  - "Next hint" after the first hint, "Show solution" after
+                    the second (not where the style is locked on "Hints
+                    only"); "End" while a quiz runs; "Keep practising",
+                    "Practise as a self-study quiz" (a link to selfstudy.php,
+                    only where the self-study quizzes are available, task57)
+                    and "Close" at its closing.
+
+    Context variables required for this template:
+    * uniqid - id of the widget root, prefix for the ids here
+
+    Example context (json):
+    {
+        "uniqid": "elediaai_tutor_abc123"
+    }
+}}
+<div class="elediaai-chat-flow" data-region="flow">
+    <p class="elediaai-chat-flow-status" id="{{uniqid}}_flowstatus" data-region="flow-status" role="status"></p>
+    <progress class="elediaai-chat-flow-progress" data-region="flow-progress" max="5" value="1"
+              aria-labelledby="{{uniqid}}_flowstatus" hidden></progress>
+    <div class="elediaai-chat-flow-setup" data-region="flow-setup" hidden>
+        <fieldset class="elediaai-chat-flow-sizes">
+            <legend class="elediaai-chat-flow-legend">{{#str}}flow_quiz_size, block_elediaai_tutor{{/str}}</legend>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="{{uniqid}}_flowsize" id="{{uniqid}}_flowsize3" value="3">
+                <label class="form-check-label" for="{{uniqid}}_flowsize3">{{#str}}flow_quiz_size_option, block_elediaai_tutor, 3{{/str}}</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="{{uniqid}}_flowsize" id="{{uniqid}}_flowsize5" value="5" checked>
+                <label class="form-check-label" for="{{uniqid}}_flowsize5">{{#str}}flow_quiz_size_option, block_elediaai_tutor, 5{{/str}}</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="{{uniqid}}_flowsize" id="{{uniqid}}_flowsize10" value="10">
+                <label class="form-check-label" for="{{uniqid}}_flowsize10">{{#str}}flow_quiz_size_option, block_elediaai_tutor, 10{{/str}}</label>
+            </div>
+        </fieldset>
+        <div class="elediaai-chat-flow-buttons">
+            <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="flow-quiz-start">{{#str}}flow_quiz_startbutton, block_elediaai_tutor{{/str}}</button>
+            <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="flow-dismiss">{{#str}}flow_notnow, block_elediaai_tutor{{/str}}</button>
+        </div>
+    </div>
+    <div class="elediaai-chat-flow-buttons" data-region="flow-actions" role="group"
+         aria-label="{{#str}}flow_label, block_elediaai_tutor{{/str}}" hidden>
+        <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="flow-hint-next" hidden>{{#str}}flow_hint_next, block_elediaai_tutor{{/str}}</button>
+        <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="flow-solution" hidden>{{#str}}flow_hint_solution, block_elediaai_tutor{{/str}}</button>
+        <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="flow-quiz-end" hidden>{{#str}}flow_quiz_end, block_elediaai_tutor{{/str}}</button>
+        <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="flow-quiz-again" hidden>{{#str}}flow_quiz_again, block_elediaai_tutor{{/str}}</button>
+        <a class="btn btn-sm elediaai-chat-actionbtn" data-region="flow-selfstudy" href="#" hidden>{{#str}}selfstudy_action, block_elediaai_tutor{{/str}}</a>
+        <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="flow-close" hidden>{{#str}}closebuttontitle{{/str}}</button>
+    </div>
+</div>

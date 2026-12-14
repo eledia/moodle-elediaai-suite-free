@@ -33,6 +33,7 @@ use webservice_elediamcp\local\ai\tools\moodle_generate_h5p;
 use webservice_elediamcp\local\ai\tools\moodle_generate_questions;
 use webservice_elediamcp\local\ai\tools\moodle_get_announcements;
 use webservice_elediamcp\local\ai\tools\moodle_get_resource;
+use webservice_elediamcp\local\ai\tools\moodle_plugin_docs;
 use webservice_elediamcp\local\ai\tools\moodle_grade_submission;
 use webservice_elediamcp\local\ai\tools\moodle_grading_queue;
 use webservice_elediamcp\local\ai\tools\moodle_link_competencies;
@@ -49,6 +50,8 @@ use webservice_elediamcp\local\ai\tools\moodle_quiz_check_question;
 use webservice_elediamcp\local\ai\tools\moodle_quiz_finish;
 use webservice_elediamcp\local\ai\tools\moodle_quiz_get_page;
 use webservice_elediamcp\local\ai\tools\moodle_quiz_get_review;
+use webservice_elediamcp\local\ai\tools\moodle_questions_search;
+use webservice_elediamcp\local\ai\tools\moodle_quiz_create;
 use webservice_elediamcp\local\ai\tools\moodle_quiz_info;
 use webservice_elediamcp\local\ai\tools\moodle_quiz_save_answers;
 use webservice_elediamcp\local\ai\tools\moodle_quiz_start_attempt;
@@ -106,6 +109,8 @@ class registry {
             // Identity & context.
             moodle_me::class,
             moodle_verify_user_context::class,
+            // Plugin documentation.
+            moodle_plugin_docs::class,
             // People discovery (messageable users).
             moodle_find_user::class,
             // Course discovery & contents.
@@ -138,6 +143,7 @@ class registry {
             moodle_unanswered_forum_posts::class,
             moodle_course_health::class,
             moodle_read_submission::class,
+            moodle_questions_search::class,
             // Write tools (require confirm).
             moodle_send_message::class,
             moodle_create_user::class,
@@ -145,6 +151,7 @@ class registry {
             moodle_update_course::class,
             moodle_enrol_user::class,
             moodle_create_activity::class,
+            moodle_quiz_create::class,
             moodle_update_activity::class,
             moodle_manage_sections::class,
             moodle_set_learning_objectives::class,
@@ -159,14 +166,24 @@ class registry {
         }
 
         // Optional eledia.ai generation tools: registered only when the wrapped
-        // plugin is installed, so marketplace installs never reference them.
-        if (class_exists('\local_elediaai_h5pauthor\local\authoring_service')) {
+        // plugin is installed, so marketplace installs never reference them,
+        // and only while the suite has that plugin's feature switched on.
+        if (
+            class_exists('\local_elediaai_h5pauthor\local\authoring_service')
+            && self::component_enabled('local_elediaai_h5pauthor')
+        ) {
             $tools[] = moodle_generate_h5p::class;
         }
-        if (class_exists('\local_elediaai_questiongen\local\generator')) {
+        if (
+            class_exists('\local_elediaai_questiongen\local\generator')
+            && self::component_enabled('local_elediaai_questiongen')
+        ) {
             $tools[] = moodle_generate_questions::class;
         }
-        if (class_exists('\local_elediaai_selfstudy\local\quiz_service')) {
+        if (
+            class_exists('\local_elediaai_selfstudy\local\quiz_service')
+            && self::component_enabled('local_elediaai_selfstudy')
+        ) {
             $tools[] = moodle_selfstudy_create_quiz::class;
             $tools[] = moodle_selfstudy_list_quizzes::class;
             $tools[] = moodle_selfstudy_get_quiz::class;
@@ -174,9 +191,14 @@ class registry {
         }
 
         // Tools contributed by other plugins; built-ins win on name collision.
+        // A contributed tool is the contributing plugin's feature: while the
+        // suite has that switched off, the tool is neither offered nor run.
         $names = array_map(static fn(string $class): string => $class::name(), $tools);
         foreach (self::contributed() as $class) {
             if (in_array($class::name(), $names, true)) {
+                continue;
+            }
+            if (!self::component_enabled(self::component_of($class))) {
                 continue;
             }
             $tools[] = $class;
@@ -297,6 +319,36 @@ class registry {
             $valid[] = $entry;
         }
         return $valid;
+    }
+
+    /**
+     * Whether the suite has the features of a component switched on.
+     *
+     * Asked softly: without local_elediaai_core there is no switch, and the
+     * answer is yes.
+     *
+     * @param string $component Frankenstyle component name.
+     * @return bool
+     */
+    private static function component_enabled(string $component): bool {
+        $registry = '\\local_elediaai_core\\feature\\registry';
+        if (!class_exists($registry) || !method_exists($registry, 'is_component_enabled')) {
+            return true;
+        }
+        return $registry::is_component_enabled($component);
+    }
+
+    /**
+     * The component a tool class belongs to: its first namespace segment.
+     *
+     * Moodle's autoloader only finds a plugin class under the plugin's own
+     * frankenstyle namespace, so this is the plugin that contributed it.
+     *
+     * @param string $class Fully qualified class name.
+     * @return string Frankenstyle component name.
+     */
+    private static function component_of(string $class): string {
+        return explode('\\', ltrim($class, '\\'), 2)[0];
     }
 
     /**

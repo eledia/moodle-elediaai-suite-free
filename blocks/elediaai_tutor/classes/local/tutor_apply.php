@@ -50,7 +50,7 @@ class tutor_apply {
     public static function to_site(array $settings, ?stored_file $logo, ?stored_file $avatar): void {
         $settings = tutor_profile::clean_settings($settings);
         foreach (registry::all() as $key => $entry) {
-            if ($entry['type'] === 'file') {
+            if ($entry['type'] === 'file' || !registry::in_profile($key)) {
                 continue;
             }
             $cfgkey = registry::sitekey($key);
@@ -168,7 +168,8 @@ class tutor_apply {
             if (!registry::is_exposed($key)) {
                 continue;
             }
-            if (registry::get($key)['type'] === 'file') {
+            // Images are stored apart; switches of one instance are not part of a tutor (task58).
+            if (registry::get($key)['type'] === 'file' || !registry::in_profile($key)) {
                 continue;
             }
             if (array_key_exists($key, $settings) && $settings[$key] !== '' && $settings[$key] !== null) {
@@ -230,7 +231,7 @@ class tutor_apply {
         $settings = [];
         if (is_object($config)) {
             foreach (registry::all() as $key => $entry) {
-                if ($entry['type'] !== 'file' && isset($config->$key) && $config->$key !== '') {
+                if ($entry['type'] !== 'file' && registry::in_profile($key) && isset($config->$key) && $config->$key !== '') {
                     $settings[$key] = $config->$key;
                 }
             }

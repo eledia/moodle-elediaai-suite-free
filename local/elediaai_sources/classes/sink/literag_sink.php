@@ -37,6 +37,9 @@ class literag_sink implements sink {
     /** @var string The companion plugin's configuration class. */
     private const CONFIG_CLASS = '\local_literag\local\config';
 
+    /** @var string LiteRAG's feature id in the suite registry (local_elediaai_core). */
+    private const FEATURE = 'literag';
+
     /** @var api_client|null Injected transport; built per call when null. */
     private ?api_client $client;
 
@@ -70,7 +73,29 @@ class literag_sink implements sink {
      */
     #[\Override]
     public function is_configured(): bool {
-        return $this->apikey() !== '';
+        return !self::is_paused() && $this->apikey() !== '';
+    }
+
+    /**
+     * Whether LiteRAG is switched off: in the suite's feature list or by its own emergency switch.
+     *
+     * Its route then answers every action with 503. Counting that as "not
+     * configured" keeps the plugin from sending at all, and -- unlike a failed
+     * request -- uses up no attempt of a queued delete: the delete queue only
+     * works through its entries while the destination is configured, so they
+     * stay pending until LiteRAG is switched on again.
+     *
+     * Both switches are read softly: without the suite core or without LiteRAG
+     * the respective switch does not exist.
+     *
+     * @return bool True when LiteRAG is switched off.
+     */
+    public static function is_paused(): bool {
+        $registry = '\\local_elediaai_core\\feature\\registry';
+        if (class_exists($registry) && !$registry::is_enabled(self::FEATURE)) {
+            return true;
+        }
+        return class_exists(self::CONFIG_CLASS) && (bool) call_user_func([self::CONFIG_CLASS, 'is_disabled']);
     }
 
     /**
@@ -86,6 +111,9 @@ class literag_sink implements sink {
     public function healthcheck(): array {
         if (!class_exists(self::CONFIG_CLASS)) {
             return $this->failure(get_string('sink_literag_missing', 'local_elediaai_sources'));
+        }
+        if (self::is_paused()) {
+            return $this->failure(get_string('sink_literag_disabled', 'local_elediaai_sources'));
         }
         if ($this->apikey() === '') {
             return $this->failure(get_string('sink_literag_nokey', 'local_elediaai_sources'));
@@ -127,11 +155,17 @@ class literag_sink implements sink {
 
     #[\Override]
     public function upsert(array $payload): array {
+        if (self::is_paused()) {
+            return $this->failure(get_string('sink_literag_disabled', 'local_elediaai_sources'));
+        }
         return $this->client()->post($this->action_url('upsert'), $payload);
     }
 
     #[\Override]
     public function delete(string $sourceid, string $scope = 'exact'): array {
+        if (self::is_paused()) {
+            return $this->failure(get_string('sink_literag_disabled', 'local_elediaai_sources'));
+        }
         return $this->client()->post($this->action_url('delete'), [
             'source_id' => $sourceid,
             'scope' => $scope,

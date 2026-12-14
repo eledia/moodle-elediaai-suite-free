@@ -637,14 +637,28 @@ class server extends webservice_base_server {
     }
 
     /**
+     * Whether this request is counted per client address.
+     *
+     * Requests without a token always are. With a token the per-address counter applies only when the
+     * site setting rate_limit_ip_with_token is on (default off).
+     *
+     * @return bool
+     */
+    protected function counts_requests_per_address(): bool {
+        return empty($this->token) || security::rate_limit_ip_with_token();
+    }
+
+    /**
      * Enforce the per-token / per-IP rate limit.
      *
      * @return bool True if OK, false otherwise (response already sent).
      */
     protected function ensure_rate_limit_ok(): bool {
-        $ipresult = security::enforce_rate_limit(security::rate_limit_key(null));
-        if (!$ipresult['allowed']) {
-            return $this->emit_rate_limit_exceeded($ipresult);
+        if ($this->counts_requests_per_address()) {
+            $ipresult = security::enforce_rate_limit(security::rate_limit_key(null));
+            if (!$ipresult['allowed']) {
+                return $this->emit_rate_limit_exceeded($ipresult);
+            }
         }
 
         if (empty($this->token)) {
@@ -835,8 +849,9 @@ class server extends webservice_base_server {
      */
     protected function oauth_metadata_url(): string {
         global $CFG;
-        // With the file extension: this address works without a web server rewrite rule.
-        return $CFG->wwwroot . '/webservice/elediamcp/.well-known/oauth-protected-resource.php';
+        // With the file extension and outside a dot directory: some servers answer nothing below `.well-known`, and
+        // this address needs no web server rule (#245).
+        return $CFG->wwwroot . '/webservice/elediamcp/oauth/protected-resource.php';
     }
 
     /**

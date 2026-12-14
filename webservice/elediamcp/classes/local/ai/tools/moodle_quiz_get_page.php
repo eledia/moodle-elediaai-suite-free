@@ -81,7 +81,12 @@ class moodle_quiz_get_page implements ai_tool {
             'additionalProperties' => false,
             'required' => ['attempt_id', 'page'],
             'properties' => [
-                'attempt_id' => ['type' => 'integer', 'minimum' => 1],
+                'attempt_id' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'Id of the attempt, as returned in attempt_id by moodle_quiz_start_attempt or '
+                        . 'moodle_quiz_info. Not the running number of the attempt (attempt: 1, 2, ...).',
+                ],
                 'page' => ['type' => 'integer', 'minimum' => 0, 'description' => '0-based page number.'],
                 'offset' => [
                     'type' => 'integer',
@@ -209,8 +214,9 @@ class moodle_quiz_get_page implements ai_tool {
     public static function annotations(): array {
         return [
             'title' => self::title(),
-            // Opening a page remembers it as the current page and may close an attempt whose time is up.
-            'readOnlyHint' => false,
+            // Reading a page changes nothing in the attempt: it neither remembers the page nor closes an attempt whose
+            // time is up (it reports that instead, #255).
+            'readOnlyHint' => true,
             'destructiveHint' => false,
             'idempotentHint' => true,
             'openWorldHint' => false,
@@ -231,7 +237,7 @@ class moodle_quiz_get_page implements ai_tool {
         }
         $page = (int) $arguments['page'];
 
-        $attemptobj = quiz_attempt_helper::open_attempt($attemptid, $user);
+        $attemptobj = quiz_attempt_helper::open_attempt($attemptid, $user, false, false);
         $pagecount = (int) $attemptobj->get_num_pages();
         if ($page < 0 || $page !== (int) $attemptobj->force_page_number_into_range($page)) {
             throw new tool_exception(
@@ -240,8 +246,7 @@ class moodle_quiz_get_page implements ai_tool {
             );
         }
 
-        // Remember the page like the attempt page does, so the browser resumes here.
-        $attemptobj->set_currentpage($page);
+        // The current page of the attempt is not changed here: reading must not write (#255).
         $attemptobj->fire_attempt_viewed_event();
 
         $questions = [];

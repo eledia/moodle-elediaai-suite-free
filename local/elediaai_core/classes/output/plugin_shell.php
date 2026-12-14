@@ -72,23 +72,21 @@ final class plugin_shell {
     /**
      * Where the shell's Help button leads, or nothing when there is nowhere.
      *
-     * The suite's user-facing help is the guide's handbook. It used to be a
-     * page in this plugin that rendered the team's own developer document to
-     * end users, which is a different audience and a second place for the same
-     * answers.
+     * Nowhere, since the guide was removed on 26.11.2026. Its handbook was the
+     * suite's user-facing help; the plugins' own `docs/02-user-doc.md` is now
+     * the single place that text lives, and a tool for reading it is being
+     * built for the MCP server.
      *
-     * Returns the empty string when the guide is not installed, and both
-     * shells drop the button for an empty URL. A Help button that leads to a
-     * 404 is worse than no Help button: the first costs trust, the second only
-     * costs a click somebody would not have made.
+     * Both shells drop the button for an empty URL, so the Help button is
+     * simply absent. A Help button that leads to a 404 is worse than no Help
+     * button: the first costs trust, the second only costs a click somebody
+     * would not have made. When the replacement lands, this method is where
+     * the new destination goes.
      *
      * @return string
      */
     private static function help_url(): string {
-        if (\core_component::get_component_directory('local_elediaai_guide') === null) {
-            return '';
-        }
-        return (new moodle_url('/local/elediaai_guide/index.php'))->out(false);
+        return '';
     }
 
     /**

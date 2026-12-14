@@ -37,6 +37,15 @@ use local_elediaai_chatengine\local\token_provider;
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class widget {
+    /** @var string Configuration problem: no usable backend. */
+    public const PROBLEM_BACKEND = 'backend_unavailable';
+
+    /** @var string Configuration problem: grounded mode without the MCP connector. */
+    public const PROBLEM_CONNECTOR = 'connector_missing';
+
+    /** @var string Configuration problem: grounded mode without an external service. */
+    public const PROBLEM_SERVICE = 'service_not_configured';
+
     /**
      * Detect a fatal configuration problem, returning an admin-facing message.
      *
@@ -52,11 +61,27 @@ class widget {
      * @return string|null Null when configuration is healthy.
      */
     public static function config_error(int $courseid, array $instance = []): ?string {
+        return match (self::config_problem($courseid, $instance)) {
+            null => null,
+            self::PROBLEM_BACKEND => get_string('error_backend_unavailable', 'local_elediaai_chatengine'),
+            self::PROBLEM_CONNECTOR => get_string('error_connector_missing', 'block_elediaai_tutor'),
+            self::PROBLEM_SERVICE => get_string('error_service_not_configured', 'block_elediaai_tutor'),
+        };
+    }
+
+    /**
+     * The configuration problem behind {@see self::config_error()}, as a code.
+     *
+     * @param int $courseid The course the widget is shown in (0 for global chat).
+     * @param array $instance Per-instance config (its 'ragmode' is honoured).
+     * @return string|null One of the PROBLEM_* constants, null when healthy.
+     */
+    public static function config_problem(int $courseid, array $instance = []): ?string {
         // A usable backend is required in every mode. Which one it is, and
         // whether it is reachable, is the engine's answer now - the block used
         // to keep its own endpoint setting and could disagree with it.
         if (!\local_elediaai_chatengine\backend_resolver::is_available()) {
-            return get_string('error_backend_unavailable', 'local_elediaai_chatengine');
+            return self::PROBLEM_BACKEND;
         }
         // Only grounded mode calls back into Moodle, so only it requires the
         // connector + a selected external service. (Whether the chosen service
@@ -69,13 +94,51 @@ class widget {
         $blockconfig = (object) (['ragmode' => (string) ($instance['ragmode'] ?? chat_mode::MODE_GROUNDED)] + $instance);
         if (chat_mode::resolve($courseid, $blockconfig) === chat_mode::MODE_GROUNDED) {
             if (!token_provider::is_connector_available()) {
-                return get_string('error_connector_missing', 'block_elediaai_tutor');
+                return self::PROBLEM_CONNECTOR;
             }
             if ((int) connection::get('mcpserviceid', 0) <= 0) {
-                return get_string('error_service_not_configured', 'block_elediaai_tutor');
+                return self::PROBLEM_SERVICE;
             }
         }
         return null;
+    }
+
+    /**
+     * Log a configuration error shown to someone who can fix it (task32).
+     *
+     * Called where the notice replaces the widget -- the block and the tutor
+     * page -- because {@see self::render()} is never reached with a broken
+     * configuration. Only for people with `block/elediaai_tutor:manage` in the
+     * context: learners see a neutral notice, and their page views are not a
+     * configuration report. At most once per person, course and day, so a
+     * busy course page does not flood the log.
+     *
+     * @param \context $context The context the notice is shown in.
+     * @param int $courseid The course, 0 for global chat.
+     * @param array $instance Per-instance config (its 'ragmode' is honoured).
+     * @return bool Whether an entry was written.
+     */
+    public static function report_config_error(\context $context, int $courseid, array $instance = []): bool {
+        global $USER;
+
+        $problem = self::config_problem($courseid, $instance);
+        $canfix = isloggedin() && !isguestuser() && has_capability('block/elediaai_tutor:manage', $context);
+        if ($problem === null || !$canfix) {
+            return false;
+        }
+        $cache = \cache::make('block_elediaai_tutor', 'configerrorseen');
+        // Moodle runs PHP in the server timezone, so this is the server's day.
+        $key = (int) $USER->id . '_' . max(0, $courseid) . '_' . date('Ymd');
+        if ($cache->get($key)) {
+            return false;
+        }
+        $cache->set($key, 1);
+        \block_elediaai_tutor\event\configuration_error::create([
+            'context' => $context,
+            'other' => ['problem' => $problem],
+        ])->trigger();
+
+        return true;
     }
 
     /**
@@ -203,6 +266,27 @@ class widget {
     }
 
     /**
+     * The page "KI-Auswertung" for the tutor's menu, or '' (task53).
+     *
+     * Only in a course, only for those who may see the page, and never in
+     * the preview or on the dashboard.
+     *
+     * @param int $courseid The course the tutor runs in, the site course outside one.
+     * @param bool $hidden Dashboard or preview.
+     * @return string
+     */
+    private static function evaluation_url(int $courseid, bool $hidden): string {
+        if ($hidden || $courseid <= 0 || $courseid === SITEID) {
+            return '';
+        }
+        $coursecontext = \core\context\course::instance($courseid, IGNORE_MISSING);
+        if (!$coursecontext || !evaluation::can_view($coursecontext)) {
+            return '';
+        }
+        return evaluation::url($courseid)->out(false);
+    }
+
+    /**
      * Return a component string when installed, otherwise use a stable fallback.
      *
      * @param string $identifier String identifier.
@@ -216,6 +300,47 @@ class widget {
     }
 
     /**
+     * The mark a hint's link carries to the course page: `elediaai-tutor-<blockinstanceid>-prefill` (task59).
+     *
+     * @param int $blockinstanceid The tutor instance.
+     * @return string Without `#`.
+     */
+    public static function prefill_fragment(int $blockinstanceid): string {
+        return resume::FRAGMENT . '-' . max(0, $blockinstanceid) . '-prefill';
+    }
+
+    /**
+     * Keep a prepared question for one tutor instance, once, in the session (task59).
+     *
+     * @param int $blockinstanceid The tutor instance.
+     * @param string $question The question.
+     * @return void
+     */
+    public static function keep_prefill(int $blockinstanceid, string $question): void {
+        global $SESSION;
+        if (!isset($SESSION->block_elediaai_tutor_prefill) || !is_array($SESSION->block_elediaai_tutor_prefill)) {
+            $SESSION->block_elediaai_tutor_prefill = [];
+        }
+        $SESSION->block_elediaai_tutor_prefill[$blockinstanceid] = $question;
+    }
+
+    /**
+     * Take the prepared question of a tutor instance out of the session: handed over once, then gone (task59).
+     *
+     * @param int $blockinstanceid The tutor instance.
+     * @return string '' when there is none.
+     */
+    public static function take_prefill(int $blockinstanceid): string {
+        global $SESSION;
+        if ($blockinstanceid <= 0 || empty($SESSION->block_elediaai_tutor_prefill[$blockinstanceid])) {
+            return '';
+        }
+        $question = (string) $SESSION->block_elediaai_tutor_prefill[$blockinstanceid];
+        unset($SESSION->block_elediaai_tutor_prefill[$blockinstanceid]);
+        return $question;
+    }
+
+    /**
      * Render the tutor widget for a given context.
      *
      * @param \context $context The context the widget is shown in.
@@ -224,7 +349,7 @@ class widget {
      * @return string The widget HTML.
      */
     public static function render(\context $context, int $courseid, array $instance = []): string {
-        global $OUTPUT, $PAGE, $USER;
+        global $CFG, $OUTPUT, $PAGE, $USER;
 
         // Inert mode: a non-interactive render for the settings live preview. The
         // chat module is not booted and the composer is disabled, so the preview is
@@ -273,6 +398,8 @@ class widget {
             && has_capability('block/elediaai_tutor:viewhistory', $context)
             && !$dashboard;
         $welcome = registry::effective_text('welcomemessage', $instance, $context);
+        // The card introduces the tutor with the welcome as set, not with the built-in one (task60).
+        $welcomeset = $welcome;
         if (trim($welcome) === '') {
             // On the dashboard the hero greeting carries the opening, so an
             // unset welcome stays empty instead of the built-in default.
@@ -293,6 +420,9 @@ class widget {
         $allowstylechange = (int) registry::effective('allowstylechange', $instance) === 1 && !$dashboard;
 
         $uniqid = 'elediaai_tutor_' . uniqid();
+        // Die Karte des Kursautors (ai_suite#205, feat21): nur wo es fuer diese
+        // Person Auftraege geben kann; sonst fragt der Browser nie danach.
+        $coursejobs = !$preview && course_jobs::available((int) $USER->id);
         $acknowledgement = consent::is_required();
         $consented = consent::is_satisfied((int) $USER->id);
 
@@ -302,21 +432,25 @@ class widget {
         // upload ?: (avatar) the logo ?: the built-in eLeDia mark.
         $brand = branding::resolve($instance, $context);
         $defaultlogo = $OUTPUT->image_url('logo', 'block_elediaai_tutor')->out(false);
-        $logourl = branding::instance_file_url($context, branding::INSTANCE_LOGO_FILEAREA)
+        // The preview may show images of the form that are not saved yet
+        // (task51): a URL replaces the instance's file, '' removes it.
+        $unsaved = $preview ? (array) ($instance['previewfiles'] ?? []) : [];
+        $logourl = ($unsaved['logo'] ?? branding::instance_file_url($context, branding::INSTANCE_LOGO_FILEAREA))
             ?: branding::site_logo_url() ?: $defaultlogo;
-        $avatarurl = branding::instance_file_url($context, branding::INSTANCE_AVATAR_FILEAREA)
+        $avatarurl = ($unsaved['avatar'] ?? branding::instance_file_url($context, branding::INSTANCE_AVATAR_FILEAREA))
             ?: branding::site_avatar_url() ?: $logourl;
         // The block resolves a full design from its own per-instance settings.
         // Those are handed to the engine as overrides rather than replaced by a
         // chat design, so a block branded before designs existed is untouched
         // by them - and a design still shows through wherever the block sets
         // nothing itself.
-        $brandstyle = \local_elediaai_chatengine\local\design::css_variables(
-            \local_elediaai_chatengine\local\design::resolve(
-                (int) ($instance['chatdesign'] ?? -1),
-                $brand['tokens'] ?? []
-            )
+        $resolvedtokens = \local_elediaai_chatengine\local\design::resolve(
+            (int) ($instance['chatdesign'] ?? -1),
+            $brand['tokens'] ?? []
         );
+        $brandstyle = \local_elediaai_chatengine\local\design::css_variables($resolvedtokens);
+        // Ohne eingestellte Farben folgt der Tutor der Seite, hell wie dunkel (#275).
+        $followsuite = branding::follows_suite($resolvedtokens);
 
         // Institution-specific privacy guidelines (admin setting). When set, the
         // formatted text replaces the built-in informational sections of the
@@ -394,14 +528,51 @@ class widget {
         }
         $starters = self::parse_starters($startersraw);
 
+        // In its block region the tutor is a card instead of a lone start
+        // button (task60, feat19.AC01): only where an inline button would
+        // stand. The floating styles and the embedded display stay as they
+        // are, the dashboard keeps its hero and the preview its look.
+        $card = !empty($instance[block_card::IN_BLOCK]) && !$preview && !$dashboard
+            && $displaymode !== 'embedded' && !branding::is_floating($brand['launcherstyle'])
+            ? block_card::export(
+                format_string($persona),
+                $welcomeset,
+                $avatarurl === $defaultlogo ? '' : $avatarurl,
+                $starters
+            )
+            : null;
+
+        // The mode switch in the composer (task37): each style with the one
+        // sentence that says what the backend does in it.
         $styles = [];
         foreach (['explain', 'hint', 'quiz'] as $style) {
             $styles[] = [
                 'key' => $style,
                 'label' => get_string('answerstyle_' . $style, 'block_elediaai_tutor'),
+                'description' => get_string('answerstyle_' . $style . '_desc', 'block_elediaai_tutor'),
                 'active' => $style === $answerstyle,
             ];
         }
+        $stylelocked = !$allowstylechange && $answerstyle !== 'explain' && !$dashboard;
+
+        // The activity the page shows, only once proven the way the turn
+        // proves it: the line over the composer names what travels, nothing
+        // else (task46, feat20.AC05). Read without empty(): moodle_page has
+        // no __isset(), so empty($PAGE->cm) was always true and the activity
+        // never left the page.
+        $pagecm = $PAGE->cm;
+        $cmid = \block_elediaai_tutor\chatengine\placement::visible_activity(
+            $courseid,
+            (int) $USER->id,
+            $pagecm ? (int) $pagecm->id : 0
+        );
+        $contextline = context_line::subject(
+            $courseid,
+            $cmid,
+            (int) $USER->id,
+            $mode,
+            (string) registry::effective('coursescope', $instance)
+        );
 
         $templatecontext = [
             'uniqid' => $uniqid,
@@ -414,6 +585,20 @@ class widget {
             'avatarurl' => $avatarurl,
             'welcome' => format_text($welcome, FORMAT_MOODLE, ['context' => $context, 'filter' => false]),
             'historyenabled' => $historyenabled,
+            // The head's menu "More actions" (task36, feat13.AC01): history,
+            // privacy, the memory view where the backend offers one, and
+            // "Enlarge" only with the premium feature. None on the dashboard:
+            // there the page is the chat, and privacy sits under the greeting.
+            'hasmenu' => !$dashboard,
+            'memoryview' => !$dashboard && ltm::is_viewable(),
+            // The menu item "Export conversation" (task48); the browser adds the conversation.
+            'exporturl' => $dashboard || $preview ? '' : (new \moodle_url('/blocks/elediaai_tutor/export.php', [
+                'contextid' => $context->id,
+                'sesskey' => sesskey(),
+            ]))->out(false),
+            // The menu item "KI-Auswertung" (task53, feat18.AC01): for those who
+            // may see the course's evaluation; not on the dashboard, not in the preview.
+            'evaluationurl' => self::evaluation_url($courseid, $dashboard || $preview),
             'showexpand' => premium::has_feature(premium::FEATURE_CHAT_EXPAND),
             'expandlabel' => self::string_or_fallback('expandchat', 'Enlarge chat'),
             'collapselabel' => self::string_or_fallback('collapsechat', 'Shrink chat'),
@@ -425,9 +610,13 @@ class widget {
             'launchfabicononly' => $brand['launcherstyle'] === branding::LAUNCHER_FAB,
             'launchfablabel' => $brand['launcherstyle'] === branding::LAUNCHER_FABLABEL,
             'launchcompact' => $brand['launcherstyle'] === 'compact',
+            // The card in place of the start button (task60); false where the button stays.
+            'card' => $card ?? false,
             'stylechoice' => $allowstylechange,
             'styles' => $styles,
-            'stylelocked' => !$allowstylechange && $answerstyle !== 'explain' && !$dashboard,
+            'stylelocked' => $stylelocked,
+            'hasmodeswitch' => $allowstylechange || $stylelocked,
+            'currentlabel' => get_string('answerstyle_' . $answerstyle, 'block_elediaai_tutor'),
             'lockedlabel' => get_string('answerstyle_' . $answerstyle, 'block_elediaai_tutor'),
             'consented' => $consented,
             'acknowledgement' => $acknowledgement,
@@ -460,6 +649,13 @@ class widget {
             'showfooter' => $brand['footertext'] !== '' && !$dashboard,
             'footertext' => $brand['footertext'],
             'customcss' => self::custom_css_once(),
+            'followsuite' => $followsuite,
+            // Fuer die Zeile des Kerns (#275): antwortet dieser Tutor aus einem Kurs?
+            'groundedhere' => $mode === chat_mode::MODE_GROUNDED && $courseid > 0,
+            // The line "Refers to: ..." over the composer (task46, feat14.AC10).
+            'contextline' => get_string('contextline', 'block_elediaai_tutor', $contextline),
+            // The place of the course author's card (ai_suite#205, feat21).
+            'coursejobs' => $coursejobs,
         ];
 
         // Non-secret JS config. This can be large (institution privacy HTML,
@@ -475,8 +671,19 @@ class widget {
             'prefix' => \local_elediaai_chatengine\output\chat_panel::CSS_PREFIX,
             'contextid' => $context->id,
             'courseid' => $courseid,
+            // The block instance for the usage measurement (task33), 0 on a
+            // surface without one; the server checks it against contextid.
+            'blockinstanceid' => (int) ($instance['instanceid'] ?? 0),
+            // The activity the page shows, sent as the hint `activity` with
+            // every turn; proven here for the context line (task46) and again
+            // by the placement before the backend sees it (feat20.AC05,
+            // task35). 0 off an activity page.
+            'cmid' => $cmid,
             'displaymode' => $displaymode,
             'historyenabled' => $historyenabled,
+            // The user's time zone (IANA name), so the history view groups
+            // by the days the person sees, not the browser's (task41).
+            'timezone' => \core_date::get_user_timezone(),
             'streaming' => connection::streaming_enabled(),
             'maxlength' => connection::max_message_length(),
             'persona' => format_string($persona),
@@ -509,6 +716,29 @@ class widget {
             // Brand variables so JS-created modals (portalled to <body>) can be
             // themed too — see TutorChat.applyBrand().
             'brandvars' => $brandstyle,
+            'followsuite' => $followsuite,
+            // The offer "Explain this to me" for text marked on the page
+            // (task47): not beside a running quiz attempt, even where the
+            // tutor stays open.
+            'explain' => !$preview && exam_guard::offers_explain($PAGE, $instance),
+            // The offer "Practise as a self-study quiz" (task57, feat15.AC07, AC08): only
+            // where that plugin is installed, on in the course and usable by
+            // the person; not in the hero and not in the preview.
+            'selfstudy' => !$preview && !$dashboard && selfstudy_handoff::available($courseid, (int) $USER->id),
+            // What the newest answer offers (task76): the answer actions in
+            // their order and the follow-up questions per answer style, both
+            // empty when switched off. chat/answer.js renders nothing of what
+            // is not listed here; the placement drops a hint `followup` of an
+            // action that is off. The self-study offer above is independent.
+            'followupactions' => followups::actions($instance),
+            'followupquestions' => followups::questions($instance, $context),
+            // The question a hint of the pilot prepared (task59, feat16.AC07):
+            // handed over once and forgotten; chat/prefill.js puts it into the
+            // field without sending it.
+            'prefill' => $preview ? '' : self::take_prefill((int) ($instance['instanceid'] ?? 0)),
+            // Whether the block looks after the person's course generation jobs
+            // (ai_suite#205, feat21, chat/course_jobs.js). False: not one request.
+            'coursejobs' => $coursejobs,
         ];
         // JSON_HEX_TAG keeps any HTML in privacyhtml from closing the <script>.
         $templatecontext['configjson'] = json_encode(
@@ -567,65 +797,43 @@ class widget {
             $templatecontext['previewmessages'] = $previewmessages;
         }
 
+        // Moodle 4.5 ships Bootstrap 4, which opens a dropdown on data-toggle
+        // and aligns it with dropdown-menu-right; from 5.0 it is Bootstrap 5
+        // (data-bs-toggle, dropdown-menu-end). The menus pick their spelling
+        // from this flag, so the markup on 5.x stays exactly as it was.
+        $templatecontext['bootstrap4'] = (int)$CFG->branch < 500;
+
         $html = $OUTPUT->render_from_template('block_elediaai_tutor/launcher', $templatecontext);
 
         // Pass only the element id; the JS reads the rest from the data-island. The
-        // settings live preview is inert — it boots no chat module (the design tokens
-        // are re-themed client-side by instance_preview.js instead).
+        // settings preview is inert — it boots no chat module (preview.php renders
+        // it anew with the form's values instead, task51).
         if (!$preview) {
             $PAGE->requires->js_call_amd('block_elediaai_tutor/chat', 'init', [$uniqid]);
+            if ($jsconfig['explain']) {
+                $PAGE->requires->js_call_amd('block_elediaai_tutor/explain', 'init', [$uniqid]);
+            }
         }
 
         return $html;
     }
 
     /**
-     * Parse configured prompt starters into chip descriptors.
+     * Turn configured prompt starters into chip descriptors.
      *
-     * Each non-empty line is one chip. Segments are separated by "|"; before
-     * the label an optional intent keyword and/or FontAwesome icon may appear
-     * (in any order):
-     *  - "action | fa-icon | Label | Prompt" — routing intent, icon, label, prompt;
-     *  - "fa-icon | Label | Prompt" — icon, short label, full prompt;
-     *  - "Label | Prompt" — short label, full prompt;
-     *  - "Prompt" — the prompt doubles as the label (legacy format).
-     * Intents: 'action' = Moodle tools only (no knowledge-base retrieval),
-     * 'knowledge' = retrieval only, 'auto' = server decides (default).
+     * The line format is read by {@see starters::parse()}, the same parser the
+     * setup uses for its fields (task50). A label may carry a second line,
+     * written after "::": "Create course::Add a new course". The separator is
+     * a double colon rather than another "|" because the prompt already owns
+     * every "|" after the label. At most six chips.
      *
-     * @param string $raw The raw multi-line setting value.
-     * @return array<int,array{label: string, prompt: string, hasicon: bool, icon: string, intent: string}>
+     * @param string $raw The raw multi-line setting value, already in the user's language.
+     * @return array<int,array{label: string, prompt: string, hasicon: bool, iconsvg: string, intent: string}>
      */
     private static function parse_starters(string $raw): array {
-        $starters = [];
-        foreach (preg_split('/\R/', $raw) ?: [] as $line) {
-            $line = trim($line);
-            if ($line === '') {
-                continue;
-            }
-            $parts = array_map('trim', explode('|', $line));
-            $icon = '';
-            $intent = '';
-            while (count($parts) > 1) {
-                if ($icon === '' && preg_match('/^fa-[a-z0-9-]+$/', $parts[0])) {
-                    $icon = array_shift($parts);
-                    continue;
-                }
-                if ($intent === '' && in_array($parts[0], ['action', 'knowledge', 'auto'], true)) {
-                    $intent = array_shift($parts);
-                    continue;
-                }
-                break;
-            }
-            $label = $parts[0];
-            $prompt = count($parts) > 1 ? implode(' | ', array_slice($parts, 1)) : $label;
-            if ($label === '' || $prompt === '') {
-                continue;
-            }
-            // A starter may carry a second line, written after "::" in the
-            // label: "Create course::Add a new course". The separator is a
-            // double colon rather than another "|" because the prompt already
-            // owns every "|" after the label, and a fourth positional part
-            // could not be told apart from a prompt that contains one.
+        $chips = [];
+        foreach (starters::parse($raw) as $item) {
+            $label = $item['label'];
             $subtitle = '';
             if (str_contains($label, '::')) {
                 [$label, $subtitle] = array_map('trim', explode('::', $label, 2));
@@ -633,20 +841,20 @@ class widget {
             if ($label === '') {
                 continue;
             }
-            $iconsvg = $icon !== '' ? icon::render($icon) : '';
-            $starters[] = [
+            $iconsvg = $item['icon'] !== '' ? icon::render($item['icon']) : '';
+            $chips[] = [
                 'label' => format_string($label),
                 'subtitle' => $subtitle === '' ? '' : format_string($subtitle),
                 'hassubtitle' => $subtitle !== '',
-                'prompt' => format_string($prompt),
+                'prompt' => format_string($item['prompt']),
                 'hasicon' => $iconsvg !== '',
                 'iconsvg' => $iconsvg,
-                'intent' => $intent === 'auto' ? '' : $intent,
+                'intent' => $item['intent'] === 'auto' ? '' : $item['intent'],
             ];
-            if (count($starters) >= 6) {
+            if (count($chips) >= starters::SLOTS) {
                 break;
             }
         }
-        return $starters;
+        return $chips;
     }
 }

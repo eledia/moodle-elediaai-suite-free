@@ -70,7 +70,7 @@ class refresh_course_status extends external_api {
         $context = \core\context\course::instance((int) $course->id);
         self::validate_context($context);
         require_capability('local/elediaai_sources:selectactivities', $context);
-        \local_elediaai_core\feature\registry::require_enabled('sources');
+        \local_elediaai_sources\local\suite_switch::require_on();
         if (course_gate::marking_locked()) {
             throw new \moodle_exception(
                 'nopermissions',

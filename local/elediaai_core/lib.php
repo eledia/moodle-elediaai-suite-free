@@ -42,8 +42,29 @@
  * @return string[] Klassennamen, die den MCP-Werkzeugvertrag erfuellen.
  */
 function local_elediaai_core_elediamcp_tools(): array {
-    return [
-        \local_elediaai_core\mcp\moodle_ai_course_insights::class,
-        \local_elediaai_core\mcp\moodle_my_ai_data::class,
-    ];
+    $tools = [];
+    // Die Kurs-Einblicke gehoeren zum Audit und gehen mit ihm aus. Die
+    // Selbstauskunft bleibt: sie ist ein Recht der Person, keine Funktion.
+    if (\local_elediaai_core\feature\registry::is_enabled('audit')) {
+        $tools[] = \local_elediaai_core\mcp\moodle_ai_course_insights::class;
+    }
+    $tools[] = \local_elediaai_core\mcp\moodle_my_ai_data::class;
+    return $tools;
+}
+
+/**
+ * Den Ausloeser der Zeile in die Navigationsleiste legen (#275).
+ *
+ * Moodle gibt das Ergebnis in `#usernavigation` aus (`navbar_plugin_output`),
+ * unter Boost wie unter theme_elediaai, das die Pille in die Mitte stellt. Ohne
+ * Skript an seinem Platz: der Roboter der Suite wird erst nach dem Laden in die
+ * Leiste geschoben, die Zeile steht vom ersten Byte an dort.
+ *
+ * @param \core\output\renderer_base $renderer Renderer of the page.
+ * @return string HTML, '' wenn die Zeile auf dieser Seite nicht erscheint.
+ */
+function local_elediaai_core_render_navbar_output(\core\output\renderer_base $renderer): string {
+    global $PAGE;
+
+    return \local_elediaai_core\local\palette::render($renderer, $PAGE);
 }

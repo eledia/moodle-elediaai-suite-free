@@ -43,6 +43,21 @@ $functions = [
         'type' => 'read',
         'ajax' => true,
     ],
+    'local_elediaai_chatengine_set_conversation_title' => [
+        'classname' => 'local_elediaai_chatengine\external\set_conversation_title',
+        'description' => 'Set or clear the title of one of the caller\'s own conversations.',
+        'type' => 'write',
+        'ajax' => true,
+    ],
+    'local_elediaai_chatengine_abort_turn' => [
+        'classname' => 'local_elediaai_chatengine\external\abort_turn',
+        'description' => 'Stop one of the caller\'s own answers while it is still being produced.',
+        'type' => 'write',
+        'ajax' => true,
+        // Writes the application cache, never the session: on a site with read-only
+        // sessions it gets through while the turn it stops still holds the lock.
+        'readonlysession' => true,
+    ],
     'local_elediaai_chatengine_clear_conversation' => [
         'classname' => 'local_elediaai_chatengine\external\clear_conversation',
         'description' => 'Delete the turns of a conversation at its owner\'s request.',

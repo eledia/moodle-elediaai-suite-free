@@ -39,25 +39,4 @@ define('NO_MOODLE_COOKIES', true);
 // phpcs:ignore moodle.Files.RequireLogin.Missing
 require(__DIR__ . '/../../../config.php');
 
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: public, max-age=300');
-
-use webservice_elediamcp\local\oauth\service;
-
-$resource = $CFG->wwwroot . '/webservice/elediamcp/server.php';
-
-$authorizationservers = [];
-if (service::is_enabled()) {
-    $authorizationservers[] = service::issuer();
-}
-
-$metadata = [
-    'resource' => $resource,
-    'authorization_servers' => $authorizationservers,
-    'bearer_methods_supported' => ['header'],
-    'resource_documentation' => $CFG->wwwroot . '/webservice/elediamcp/configuration.php',
-    'scopes_supported' => service::supported_scopes(),
-    'token_introspection_endpoint' => null,
-];
-
-echo json_encode($metadata, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+\webservice_elediamcp\local\oauth\resource_metadata::send();

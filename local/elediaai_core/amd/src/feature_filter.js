@@ -36,7 +36,6 @@ const SELECTORS = {
     form: '[data-region="feature-search-form"]',
     search: '[data-region="feature-search"]',
     submit: '[data-region="feature-search-submit"]',
-    audience: '[data-region="feature-audience"]',
     card: '[data-feature-id]',
     section: '[data-region="feature-section"]',
     empty: '[data-region="feature-empty"]',
@@ -47,22 +46,18 @@ const SELECTORS = {
 const URL_QUIET_MS = 400;
 
 /**
- * Whether one tile passes the current filter.
+ * Whether one tile passes the current search.
  *
  * The same rule as `registry::narrow()`: every word of the query must occur
- * somewhere in the tile's searchable text, and the audience must match when one
- * is chosen. Substring, not word-start — someone typing "übersetz" should find
+ * somewhere in the tile's searchable text, the name of its group included.
+ * Substring, not word-start — someone typing "übersetz" should find
  * "Übersetzung".
  *
  * @param {HTMLElement} card The tile.
  * @param {string[]} words The query, lowercased and split.
- * @param {string} audience The chosen audience, or the empty string.
  * @returns {boolean} Whether it stays.
  */
-const matches = (card, words, audience) => {
-    if (audience !== '' && card.dataset.audience !== audience) {
-        return false;
-    }
+const matches = (card, words) => {
     const haystack = card.dataset.search || '';
     return words.every((word) => haystack.indexOf(word) !== -1);
 };
@@ -82,18 +77,13 @@ const wordsOf = (query) => query.toLowerCase().trim().split(/\s+/).filter((word)
  * through one letter at a time with the browser's back button.
  *
  * @param {string} query The search text.
- * @param {string} audience The chosen audience.
  * @returns {void}
  */
-const syncAddress = (query, audience) => {
+const syncAddress = (query) => {
     const url = new URL(window.location.href);
     url.searchParams.delete('q');
-    url.searchParams.delete('audience');
     if (query.trim() !== '') {
         url.searchParams.set('q', query.trim());
-    }
-    if (audience !== '') {
-        url.searchParams.set('audience', audience);
     }
     window.history.replaceState({}, '', url.toString());
 };
@@ -103,15 +93,14 @@ const syncAddress = (query, audience) => {
  *
  * @param {HTMLElement} root The page.
  * @param {string} query The search text.
- * @param {string} audience The chosen audience.
  * @returns {void}
  */
-const apply = (root, query, audience) => {
+const apply = (root, query) => {
     const words = wordsOf(query);
     let shown = 0;
 
     root.querySelectorAll(SELECTORS.card).forEach((card) => {
-        const keep = matches(card, words, audience);
+        const keep = matches(card, words);
         card.hidden = !keep;
         if (keep) {
             shown++;
@@ -127,16 +116,6 @@ const apply = (root, query, audience) => {
     if (empty) {
         empty.hidden = shown > 0;
     }
-
-    root.querySelectorAll(SELECTORS.audience).forEach((link) => {
-        const current = (link.dataset.audience || '') === audience;
-        link.classList.toggle('lh-ai-suite-legend__item--current', current);
-        if (current) {
-            link.setAttribute('aria-current', 'true');
-        } else {
-            link.removeAttribute('aria-current');
-        }
-    });
 
     const counter = root.querySelector(SELECTORS.count);
     if (counter) {
@@ -163,7 +142,6 @@ export const init = () => {
         return;
     }
     const root = document.body;
-    let audience = new URL(window.location.href).searchParams.get('audience') || '';
     let timer = null;
 
     // From here the page filters itself, so the button has nothing left to do.
@@ -178,23 +156,9 @@ export const init = () => {
     });
 
     search.addEventListener('input', () => {
-        apply(root, search.value, audience);
+        apply(root, search.value);
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => syncAddress(search.value, audience), URL_QUIET_MS);
-    });
-
-    root.querySelectorAll(SELECTORS.audience).forEach((link) => {
-        link.addEventListener('click', (event) => {
-            // Ctrl/cmd-click and middle-click still open the filtered view in a
-            // new tab, which is why the links keep their real addresses.
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) {
-                return;
-            }
-            event.preventDefault();
-            audience = link.dataset.audience || '';
-            apply(root, search.value, audience);
-            syncAddress(search.value, audience);
-        });
+        timer = window.setTimeout(() => syncAddress(search.value), URL_QUIET_MS);
     });
 
     const showall = root.querySelector('[data-region="feature-showall"]');
@@ -202,9 +166,8 @@ export const init = () => {
         showall.addEventListener('click', (event) => {
             event.preventDefault();
             search.value = '';
-            audience = '';
-            apply(root, '', '');
-            syncAddress('', '');
+            apply(root, '');
+            syncAddress('');
             search.focus();
         });
     }

@@ -82,7 +82,12 @@ class moodle_quiz_save_answers implements ai_tool {
             'additionalProperties' => false,
             'required' => ['attempt_id', 'answers'],
             'properties' => [
-                'attempt_id' => ['type' => 'integer', 'minimum' => 1],
+                'attempt_id' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'Id of the attempt, as returned in attempt_id by moodle_quiz_start_attempt or '
+                        . 'moodle_quiz_info. Not the running number of the attempt (attempt: 1, 2, ...).',
+                ],
                 'answers' => [
                     'type' => 'array',
                     'minItems' => 1,

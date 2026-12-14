@@ -211,5 +211,19 @@ function xmldb_local_elediaai_core_upgrade(int $oldversion): bool {
         upgrade_plugin_savepoint(true, 2026092000, 'local', 'elediaai_core');
     }
 
+    if ($oldversion < 2026113011) {
+        // The reservation is no longer the prompt estimate plus a fixed buffer but the estimate plus an upper
+        // bound for the answer, which the provider also sends (#224). The new setting replaces the buffer. An
+        // operator who had raised the buffer above its default of 500 keeps that value as the bound; everything
+        // else starts at the default.
+        $oldbuffer = get_config('local_elediaai_core', 'quota_completion_buffer');
+        if ($oldbuffer !== false && (int) $oldbuffer > 500) {
+            set_config('quota_max_completion_tokens', (int) $oldbuffer, 'local_elediaai_core');
+        }
+        unset_config('quota_completion_buffer', 'local_elediaai_core');
+
+        upgrade_plugin_savepoint(true, 2026113011, 'local', 'elediaai_core');
+    }
+
     return true;
 }

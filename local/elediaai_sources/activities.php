@@ -34,7 +34,7 @@ $courseid = required_param('id', PARAM_INT);
 $course = get_course($courseid);
 
 require_login($course);
-\local_elediaai_core\feature\registry::require_enabled('sources');
+\local_elediaai_sources\local\suite_switch::require_on();
 $context = \core\context\course::instance($course->id);
 require_capability('local/elediaai_sources:selectactivities', $context);
 
@@ -59,7 +59,7 @@ echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('activities_title', 'local_elediaai_sources'));
 // Die Hilfe ist fuer Lehrkraefte lesbar, wenn sie aus dem Kurs geoeffnet wird (G-05).
 echo html_writer::div(html_writer::link(
-    new moodle_url('/local/elediaai_sources/help.php', ['id' => $course->id]),
+    \local_elediaai_core\local\feature_docs::help_url('local_elediaai_sources', (int) $course->id),
     get_string('shell_help_label', 'local_elediaai_sources')
 ), 'les-activities-help mb-3');
 

@@ -106,6 +106,14 @@ if ($hassiteconfig) {
             $actionhtml,
             ['class' => 'rg-action-panel ' . $panelclass . ' rg-settings-indexing-panel']
         );
+        if (\local_elediaai_sources\local\suite_switch::is_off()) {
+            // Abgeschaltet fuehrt kein Knopf zum Indexieren; die Einstellungen bleiben.
+            $reindexhtml = $OUTPUT->notification(
+                get_string('feature_disabled', 'local_elediaai_core'),
+                \core\output\notification::NOTIFY_INFO,
+                false
+            );
+        }
 
         if (shell::is_available()) {
             $PAGE->add_body_class('path-local-elediaai_sources');
@@ -386,9 +394,13 @@ if ($hassiteconfig) {
     $ADMIN->add('localplugins', $settings);
 
     // Reindex external page.
+    // Abgeschaltet bleibt die Seite im Baum verborgen: sie wuerde nur die
+    // Meldung "abgeschaltet" zeigen.
     $ADMIN->add('localplugins', new admin_externalpage(
         'local_elediaai_sources_reindex',
-        get_string('reindex', 'local_elediaai_sources'),
-        new moodle_url('/local/elediaai_sources/reindex.php')
+        get_string('reindex_admin', 'local_elediaai_sources'),
+        new moodle_url('/local/elediaai_sources/reindex.php'),
+        'moodle/site:config',
+        \local_elediaai_sources\local\suite_switch::is_off()
     ));
 }

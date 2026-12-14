@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * German language strings for the KI Quellen plugin.
+ * German language strings for the KI-Quellen plugin.
  *
  * @package    local_elediaai_sources
  * @copyright  2026 Christopher Reimann, eLeDia GmbH <christopher.reimann@eledia.de>
@@ -23,19 +23,6 @@
  */
 
 $string['feature_usagehint'] = 'Im Kurs „KI-Quellen" in der Kursnavigation öffnen.';
-$string['guide_body'] = 'Der Tutor antwortet besser, wenn er den Kurs kennt — aber nur, wenn ihm jemand sagt, was er lesen darf. Das ist diese Seite.
-
-Im Kurs steht „KI-Quellen" in der Navigation. Dort haken Sie Aktivitäten und Materialien an, und der Index wird aufgebaut. Sie sehen, wie weit der Lauf ist, und können sich vorher ansehen, welcher Text aus einer Datei gewonnen wurde.
-
-Drei Dinge, die sich lohnen:
-
-- **Wenig und gut schlägt viel.** Ein sauber geschriebenes Skript ist mehr wert als zwanzig Folien mit Stichpunkten.
-- **Nachsehen, was ankam.** Aus einem gescannten PDF wird oft nichts Brauchbares — die Vorschau zeigt das sofort.
-- **Neu indexieren, wenn sich Material ändert.** Der Index ist eine Momentaufnahme.
-
-Worauf zu achten ist: was Sie hier auswählen, kann der Tutor Lernenden gegenüber zitieren. Material, das nicht für alle gedacht ist, gehört nicht in die Auswahl.\n\nWohin das Material geht, ist eine Einstellung: entweder an eine externe Aufnahme-Schnittstelle (Voreinstellung) oder an LiteRAG auf dieser Installation. Immer genau eines, und ein Wechsel verlangt, alle Kurse neu aufzunehmen.';
-$string['guide_summary'] = 'Sie wählen je Kurs aus, welches Material die KI lesen darf. Was nicht gewählt ist, wird nicht indexiert.';
-$string['guide_title'] = 'Woraus der Tutor antwortet';
 $string['health_configure'] = 'Einstellungen';
 $string['health_configure_literag'] = 'LiteRAG-Einstellungen';
 $string['health_destination'] = 'Aufnahmeziel';
@@ -45,7 +32,7 @@ $string['health_destination_incomplete_generic'] = 'Eine erforderliche Einstellu
 $string['health_pending'] = 'Kurse warten auf Indexierung';
 $string['health_pending_action'] = 'Jetzt indexieren';
 $string['health_pending_detail'] = '{$a} Kurs(e) sind zur Indexierung vorgemerkt, haben aber noch keinen Index. Bis dahin antwortet der Tutor dort allein aus dem Modell.';
-$string['pluginname'] = 'eLeDia.ai | KI Quellen';
+$string['pluginname'] = 'eLeDia.ai | KI-Quellen';
 $string['cachedef_servicecapabilities'] = 'Vom Ingestion-Dienst gemeldete Dokumentformate';
 
 // Settings.
@@ -58,6 +45,7 @@ $string['sink_ingestionapi_baseurl_desc'] = 'Basis-URL des Ingestion-Dienstes, o
 $string['sink_ingestionapi_apikey'] = 'API-Schlüssel';
 $string['sink_ingestionapi_apikey_desc'] = 'Der API-Schlüssel zur Authentifizierung beim Ingestion-Dienst. Wird als X-API-Key-Header gesendet. Schlüssel werden pro Mandant ausgegeben. Der Schlüssel wird mit dem Website-Schlüssel verschlüsselt gespeichert; nach einem Klon der Website ohne dessen Schlüsseldatei tragen Sie ihn bitte neu ein.';
 $string['sink_ingestionapi_notconfigured'] = 'Basis-URL oder API-Schlüssel fehlt.';
+$string['sink_literag_disabled'] = 'LiteRAG ist abgeschaltet (in der Funktionsliste von eLeDia.ai oder über seine Notabschaltung). Es wird nichts gesendet; eingereihte Löschungen warten, bis es wieder eingeschaltet ist.';
 $string['sink_literag_missing'] = 'Das Plugin LiteRAG ist auf dieser Website nicht installiert.';
 $string['sink_literag_nokey'] = 'LiteRAG ist installiert, aber sein API-Schlüssel für die Aufnahme ist nicht gesetzt.';
 $string['head_sink'] = 'Ziel';
@@ -66,8 +54,8 @@ $string['head_sink_ingestionapi'] = 'Ziel: eLeDia.ai Ingestion-API';
 $string['head_sink_ingestionapi_desc'] = 'Gilt, wenn die Ingestion-API als Ziel ausgewählt ist.';
 $string['head_sink_literag'] = 'Ziel: LiteRAG';
 $string['head_sink_literag_desc'] = 'Gilt, wenn LiteRAG als Ziel ausgewählt ist. Hier sind keine Einstellungen nötig: Die Route ergibt sich aus der Adresse dieser Website, und der API-Schlüssel ist der in LiteRAG selbst konfigurierte.';
-$string['allow_private_target'] = 'Privates KI Quellen-Ziel erlauben';
-$string['allow_private_target_desc'] = 'Erlaubt dem konfigurierten KI Quellen-Endpunkt private Hosts, interne Dienstnamen oder nicht standardmäßige Ports. Nur aktivieren, wenn der Dienst in einem vertrauenswürdigen internen Netzwerk läuft, zum Beispiel Docker oder Kubernetes.';
+$string['allow_private_target'] = 'Privates KI-Quellen-Ziel erlauben';
+$string['allow_private_target_desc'] = 'Erlaubt dem konfigurierten KI-Quellen-Endpunkt private Hosts, interne Dienstnamen oder nicht standardmäßige Ports. Nur aktivieren, wenn der Dienst in einem vertrauenswürdigen internen Netzwerk läuft, zum Beispiel Docker oder Kubernetes.';
 $string['max_document_size_mb'] = 'Maximale Dokumentgröße (MB)';
 $string['max_document_size_mb_desc'] = 'Maximal erlaubte Dokumentgröße in Megabyte. Größere Dokumente werden übersprungen.';
 $string['request_timeout_seconds'] = 'Anfrage-Timeout (Sekunden)';
@@ -84,19 +72,20 @@ $string['scorm_harvest_slidetext'] = 'Bildschirmtexte aus SCORM-Paketen lesen';
 $string['scorm_harvest_slidetext_desc'] = 'Zusätzlich zum Sprechertext die Bildschirmtexte erstellter Pakete lesen (derzeit Articulate Storyline). Navigationsbeschriftungen wie „Weiter" werden herausgefiltert, der Rest bleibt aber weniger zusammenhängend als der Sprechertext. Abschalten, wenn die Suche unruhig wird; der Sprechertext ist nie betroffen.';
 $string['head_limits'] = 'Limits';
 $string['head_limits_desc'] = 'Grenzwerte für Payload-Größe und Laufzeit von Ingestion-Tasks.';
-$string['settings_hub_desc'] = 'Wählen Sie einen KI Quellen-Einstellungsbereich.';
+$string['settings_hub_desc'] = 'Wählen Sie einen KI-Quellen-Einstellungsbereich.';
 $string['settings_section_connection_desc'] = 'Aufnahmeziel und dessen Endpunkt-Einstellungen.';
 $string['settings_section_courses_desc'] = 'Pilotkurse, Kategorie-Freigabeliste und Testphasen-Sperre.';
 $string['settings_section_limits_desc'] = 'Dokumentgröße und Request-Timeout.';
-$string['shell_tagline'] = 'KI Quellen';
+$string['shell_tagline'] = 'KI-Quellen';
 $string['shell_subtitle'] = 'Kursinhalte für externe Retrieval-Augmented-Generation-Dienste indexieren.';
-$string['shell_help_label'] = 'Hilfe zu KI Quellen';
-$string['nav_label'] = 'KI Quellen-Bereiche';
+$string['shell_help_label'] = 'Hilfe zu KI-Quellen';
+$string['nav_label'] = 'KI-Quellen-Bereiche';
 $string['nav_settings'] = 'Einstellungen';
 $string['nav_reindex'] = 'Reindex';
 
 // Reindex page.
 $string['reindex'] = 'Kursinhalte neu indexieren';
+$string['reindex_admin'] = 'eLeDia.ai | KI-Quellen: Neu indexieren';
 $string['reindexcourse'] = 'Kurs neu indexieren';
 $string['reindex_btn'] = 'Kursinhalte neu indexieren';
 $string['reindex_force_btn'] = 'Kursinhalte neu indexieren (erzwingen)';
@@ -174,17 +163,17 @@ $string['health_formats'] = 'Dokumentformate';
 $string['health_formats_detail'] = 'Wird derzeit exportiert: {$a}';
 $string['deletionsuccess'] = 'Aus Index gelöscht: source_id={$a}';
 $string['deletionfailed'] = 'Löschen fehlgeschlagen: source_id={$a->source_id}, HTTP {$a->http_code}';
-$string['taskingestion'] = 'KI Quellen Content-Indexierung';
-$string['taskdeletion'] = 'KI Quellen Content-Löschung';
+$string['taskingestion'] = 'KI-Quellen Content-Indexierung';
+$string['taskdeletion'] = 'KI-Quellen Content-Löschung';
 
 // Course marking (opt-in ingestion).
 $string['allcategories'] = 'Alle Kursbereiche einbeziehen';
 $string['allcategories_desc'] = 'Kurse aus jedem Kursbereich aufnehmen, auch aus solchen, die spaeter angelegt werden. Die Einstellung am Kurs gilt weiterhin: Ein ausdruecklich ausgeschlossener Kurs bleibt draussen. Ausgeschaltet lassen, um stattdessen die Liste unten zu verwenden.';
 $string['enabledcategories'] = 'Indexierte Kursbereiche';
-$string['enabledcategories_desc'] = 'Nur Kurse in den ausgewählten Kursbereichen (oder deren Unterbereichen) werden an den RAG-Dienst gesendet. Die Indexierung ist Opt-in: Ist nichts ausgewählt, wird kein Kurs indexiert, außer er ist über die Kurseinstellung „KI Quellen“ einzeln auf „Aufnehmen“ gesetzt.';
+$string['enabledcategories_desc'] = 'Nur Kurse in den ausgewählten Kursbereichen (oder deren Unterbereichen) werden an den RAG-Dienst gesendet. Die Indexierung ist Opt-in: Ist nichts ausgewählt, wird kein Kurs indexiert, außer er ist über die Kurseinstellung „KI-Quellen“ einzeln auf „Aufnehmen“ gesetzt.';
 $string['searchcategories'] = 'Kursbereiche suchen';
 $string['cfcategory'] = 'KI-Tutor';
-$string['cffieldname'] = 'KI Quellen';
+$string['cffieldname'] = 'KI-Quellen';
 $string['cffielddesc'] = 'Legt fest, ob die Inhalte dieses Kurses an die Wissensbasis des KI-Tutors gesendet werden. „Standard der Website“ folgt den zentralen Einstellungen (Kursbereiche und Pilotkurse); „Aufnehmen“ sendet immer; „Ausschließen“ sendet nie.';
 $string['cfoption_default'] = 'Standard der Website';
 $string['cfoption_exclude'] = 'Ausschließen';
@@ -194,10 +183,10 @@ $string['activitynotselected'] = 'Die Aktivität ist nicht für die Aufnahme aus
 $string['activityhidden'] = 'Die Aktivität ist für Lernende verborgen; nicht Teil des Index.';
 $string['contentunchanged'] = 'Unverändert seit der letzten Aufnahme — übersprungen.';
 $string['activityexcluded'] = 'Die Aktivität ist von der Aufnahme ausgeschlossen; aus dem Index entfernt.';
-$string['task_reconcile_all'] = 'Kursfreigaben für KI Quellen abgleichen';
-$string['task_cleanup'] = 'Verwaiste und verborgene KI Quellen-Inhalte aufräumen';
-$string['task_status_sync'] = 'Verarbeitungsstatus der KI Quellen-Dokumente bestätigen';
-$string['task_delete_queue'] = 'Ausstehende Löschungen der KI Quellen wiederholen';
+$string['task_reconcile_all'] = 'Kursfreigaben für KI-Quellen abgleichen';
+$string['task_cleanup'] = 'Verwaiste und verborgene KI-Quellen-Inhalte aufräumen';
+$string['task_status_sync'] = 'Verarbeitungsstatus der KI-Quellen-Dokumente bestätigen';
+$string['task_delete_queue'] = 'Ausstehende Löschungen der KI-Quellen wiederholen';
 $string['deletequeue'] = 'Ausstehende Löschungen';
 $string['deletequeue_desc'] = 'Löschungen, die das Ziel noch nicht ausgeführt hat, etwa weil zum selben Dokument noch ein Job lief (HTTP 409) oder das Ziel nicht erreichbar war. Bis sie durch sind, findet der Tutor diese Dokumente noch. Eine geplante Aufgabe wiederholt sie alle fünf Minuten mit wachsenden Pausen, höchstens {$a}-mal. „Aufgegeben“ heißt: Die Antwort ändert sich nicht von selbst (etwa HTTP 403 oder 422), oder die Versuche sind verbraucht. Die Dokumente müssen dann auf Seiten des Ziels entfernt werden.';
 $string['deletequeue_sourceid'] = 'Source-ID';
@@ -220,7 +209,7 @@ $string['pilotcourses'] = 'Pilotkurse';
 $string['pilotcourses_desc'] = 'Bestimmte Kurse, die unabhängig von der Kategorie-Freigabeliste indexiert werden. Nutzen Sie das Suchfeld, um einen oder mehrere Kurse für eine kontrollierte Test-/Pilotphase auszuwählen.';
 $string['searchcourses'] = 'Kurse suchen';
 $string['lockcoursemarking'] = 'Kursmarkierung sperren (Testphase)';
-$string['lockcoursemarking_desc'] = 'Wenn aktiviert, hat die Kurseinstellung „KI Quellen“ keine Wirkung. Nur die Pilotkursliste und die Kategorie-Freigabeliste entscheiden, was indexiert wird; das Kursfeld ist gegen Bearbeitung durch Trainer/innen gesperrt und nur lesbar sichtbar. Nutzen Sie dies während einer Testphase, damit die indexierten Kurse ausschließlich auf dieser Admin-Seite gesteuert werden. Bestehende Kurswerte bleiben erhalten und werden wieder wirksam, wenn die Sperre deaktiviert wird.';
+$string['lockcoursemarking_desc'] = 'Wenn aktiviert, hat die Kurseinstellung „KI-Quellen“ keine Wirkung. Nur die Pilotkursliste und die Kategorie-Freigabeliste entscheiden, was indexiert wird; das Kursfeld ist gegen Bearbeitung durch Trainer/innen gesperrt und nur lesbar sichtbar. Nutzen Sie dies während einer Testphase, damit die indexierten Kurse ausschließlich auf dieser Admin-Seite gesteuert werden. Bestehende Kurswerte bleiben erhalten und werden wieder wirksam, wenn die Sperre deaktiviert wird.';
 
 // Extractor content labels.
 $string['alsoknownas'] = 'Auch bekannt als:';
@@ -231,8 +220,8 @@ $string['contenttruncatedlog'] = 'Inhalt wurde vor dem Senden auf das Limit von 
 // Activity selection (module form + course page).
 $string['activityinclude'] = 'In die Wissensbasis des KI-Tutors aufnehmen';
 $string['activityinclude_help'] = 'Legt fest, ob die Inhalte dieser Aktivität an die Wissensbasis gesendet werden, aus der der KI-Tutor antwortet. Beim Abwählen werden bereits indexierte Inhalte dieser Aktivität entfernt. Wirkt nur in Kursen, die für die Aufnahme freigegeben sind.';
-$string['activities_title'] = 'KI Quellen — Aktivitätsauswahl';
-$string['activities_nav'] = 'KI Quellen';
+$string['activities_title'] = 'KI-Quellen — Aktivitätsauswahl';
+$string['activities_nav'] = 'KI-Quellen';
 $string['activities_intro'] = 'Wählen Sie, welche Aktivitäten dieses Kurses an die Wissensbasis des KI-Tutors gesendet werden. Änderungen wirken mit dem nächsten Hintergrundlauf.';
 $string['activities_mode_optout'] = 'Neue Aktivitäten werden automatisch aufgenommen, bis sie hier ausgeschlossen werden.';
 $string['activities_mode_optin'] = 'Neue Aktivitäten werden erst aufgenommen, wenn sie hier ausgewählt werden.';
@@ -297,16 +286,16 @@ $string['a11y_dangling'] = 'Das Paket verweist auf Untertiteldateien, die es nic
 $string['a11y_files_transcript'] = 'Ohne Untertitel — bitte prüfen, ob das Transkript sie abdeckt:';
 
 // Capabilities.
-$string['elediaai_sources:reindex'] = 'Kursinhalte für KI Quellen neu indexieren';
+$string['elediaai_sources:reindex'] = 'Kursinhalte für KI-Quellen neu indexieren';
 $string['elediaai_sources:selectactivities'] = 'Auswählen, welche Aktivitäten eines Kurses aufgenommen werden';
 
 // Privacy.
-$string['privacy:metadata'] = 'Das Plugin KI Quellen speichert, wer die Aufnahme-Auswahl einer Aktivität zuletzt geändert hat; Kursinhalte werden an den konfigurierten externen Dienst gesendet.';
+$string['privacy:metadata'] = 'Das Plugin KI-Quellen speichert, wer die Aufnahme-Auswahl einer Aktivität zuletzt geändert hat; Kursinhalte werden an den konfigurierten externen Dienst gesendet.';
 $string['privacy:metadata:cm'] = 'Ausdrückliche Aufnahme-Entscheidungen je Aktivität.';
 $string['privacy:metadata:cm:usermodified'] = 'Die Person, die die Entscheidung zuletzt geändert hat.';
 $string['privacy:metadata:cm:included'] = 'Ob die Aktivität in die Aufnahme einbezogen oder davon ausgeschlossen ist.';
 $string['privacy:metadata:cm:timemodified'] = 'Wann die Entscheidung zuletzt geändert wurde.';
-$string['privacy:metadata:rag_service'] = 'Kursinhalte und Modulmetadaten werden an den konfigurierten KI Quellen-Dienst übertragen.';
+$string['privacy:metadata:rag_service'] = 'Kursinhalte und Modulmetadaten werden an den konfigurierten KI-Quellen-Dienst übertragen.';
 $string['privacy:metadata:rag_service:site_url'] = 'Die Moodle-Site-URL wird übertragen, damit der RAG-Dienst den Tenant prüfen kann.';
 $string['privacy:metadata:rag_service:tenant_id'] = 'Die Tenant-ID, abgeleitet aus der Moodle-Site-URL, wird übertragen, damit der RAG-Dienst Dokumente, Löschungen und Statusabfragen dieser Website zuordnen kann. Sie bezeichnet die Website, keine Person.';
 $string['privacy:metadata:rag_service:course_id'] = 'Die Moodle-Kurs-ID wird übertragen, um Inhalte dem Kurs zuzuordnen.';

@@ -6,9 +6,9 @@ Dieses Dokument beschreibt, wie das Plugin tatsaechlich implementiert ist.
 
 Quelle der Wahrheit fuer den technischen Ist-Zustand. Begruendete Architektur-Entscheidungen stehen in `00-master.md` (adr01..adr05), das *Was/Warum* in `01-features.md`.
 
-**Dieses Dokument wird zur Laufzeit gelesen.** Der Guide-Reiter „Entwicklung" (`classes/elediaai_guide/guide_provider.php`) zeigt die Abschnitte „Die Vertraege der Suite", deren sieben nummerierte Unterabschnitte und „Feature-Discovery (Registry-Contract)"; die Entwicklerseite (`classes/output/developer_page.php`) zeigt „Design-System". Diese Ueberschriften nicht umbenennen, die Datei nicht verschieben (`00-master.md` §3).
+**Dieses Dokument wird zur Laufzeit gelesen.** Die Entwicklerseite (`classes/output/developer_page.php`) zeigt den Abschnitt „Design-System". Diese Ueberschrift nicht umbenennen, die Datei nicht verschieben (`00-master.md` §3). Bis zum 26.11.2026 las auch der Guide-Reiter „Entwicklung" aus dieser Datei; der Wegweiser ist entfallen.
 
-Weitere Dokumente: Datenschutz `privacy.md`, Sicherheit `security.md`, Konzepte und Audits in der Dokumentlandkarte von `00-master.md` §3 (u. a. `audit-neukonzeption-plan.md`, `audit-bestandsaufnahme.md`). Vertraege mit dem RAG-System und der Ingestionpipeline liegen nicht in diesem Plugin, sondern bei `local_elediaai_chatengine` (`docs/rag_server_spec.md`, `docs/contract.md`).
+Weitere Dokumente: Datenschutz `privacy.md`, Sicherheit `security.md`, suiteweite Dokumente in `docs/` im Wurzelverzeichnis des Monorepos (`00-master.md` §3). Der umgesetzte Audit-Plan und die Bestandsaufnahme von September 2026 stehen in der Git-Historie; der Ist-Stand ist in diesem Dokument beschrieben, offene Punkte daraus in `04-tasks.md`. Vertraege mit dem RAG-System und der Ingestionpipeline liegen nicht in diesem Plugin, sondern bei `local_elediaai_chatengine` (`docs/rag_server_spec.md`, `docs/contract.md`).
 
 ---
 
@@ -89,12 +89,14 @@ Der Workflow reicht nur noch Event, Input und die geaenderten Dateien durch;
 | `classes/context/context_item.php` | Readonly-DTO fuer ein einzelnes Kontextstueck mit Typ, Course-/Context-ID, Titel, Text, Metadaten, Sensitivitaet und Truncation-Flag. |
 | `classes/context/context_bundle.php` | Readonly-DTO fuer eine geordnete Item-Sammlung mit kombiniertem Text, Summary, Target-Context und stabilem Fingerprint. |
 | `classes/content/content_extractor.php` | Lesbarer Text einer **Kursaktivitaet** (Seite, Buch, Datei, Verzeichnis, Lektion). Geteilt von questiongen, h5pauthor, teachertools und coursegen. |
-| `classes/content/upload_text_extractor.php` | Lesbarer Text einer **hochgeladenen Datei** (docx, doc, pdf, html, md, txt). PDFs in dieser Reihenfolge (#196): konfiguriertes `pdftotext` (Einstellung `pdftotext_path` oder `$CFG->pathtopdftotext`), mitgeliefertes `vendor/smalot/pdfparser` (liest auch PDFs aus Word und LibreOffice mit eingebetteten Schriften), einfacher Leser für Klartext-Operatoren; jeder Weg, der scheitert oder keinen Text findet, übergibt an den nächsten, es wird nie eine Ausnahme geworfen. Gescannte Seiten bleiben leer (kein OCR). Am 07.09.2026 aus `local_elediaai_questiongen` hierher gezogen, weil der Kursautor denselben Text braucht; dort steht ein BC-Shim. |
+| `classes/content/upload_text_extractor.php` | Lesbarer Text einer **hochgeladenen Datei** (docx, doc, pdf, html, md, txt). PDFs in dieser Reihenfolge (#196): konfiguriertes `pdftotext` (Einstellung `pdftotext_path` oder `$CFG->pathtopdftotext`), mitgeliefertes `vendor/smalot/pdfparser` (liest auch PDFs aus Word und LibreOffice mit eingebetteten Schriften), einfacher Leser für Klartext-Operatoren; jeder Weg, der scheitert oder keinen Text findet, übergibt an den nächsten, es wird nie eine Ausnahme geworfen. Ein Ergebnis zählt nur als Text, wenn es lesbar ist (überwiegend wortartig, kaum Steuerzeichen; #156): Das Bild einer gescannten Seite, das der einfache Leser sonst als Zeichensalat liefert, gilt als leer. Gescannte Seiten bleiben leer (kein OCR). Am 07.09.2026 aus `local_elediaai_questiongen` hierher gezogen, weil der Kursautor denselben Text braucht; dort steht ein BC-Shim. |
 | `classes/feature/policy.php` | Premium-Freigaben: `is_allowed(descriptor)`, `allows_feature(id)`, `require_allowed(id)`. |
-| `classes/hook_callbacks.php` | Launcher-Injektion ueber `before_standard_top_of_body_html_generation`. |
-| `classes/output/feature_grid.php` | Geteilter Renderer fuer Suite-Karten, Zielgruppenlegende und die aufgabenorientierten Teacher-Einstiege. |
+| `classes/hook_callbacks.php` | Launcher-Injektion (Roboter) ueber `before_standard_top_of_body_html_generation`. Seit 1.5.0 kein `primary_extend`-Callback mehr. |
+| `classes/local/feature_switch.php` | Die eine Regel hinter dem Kachel-Schalter (seit 1.5.0): `can_switch()`, `has_switch(descriptor)`, `set(id, bool)` mit Capability-, Existenz- und Schaltbarkeitspruefung und Eintrag ins Config-Log. |
+| `classes/external/set_feature_enabled.php` | External Function `local_elediaai_core_set_feature_enabled` (seit 1.5.0), `db/services.php`. |
+| `classes/output/feature_grid.php` | Geteilter Renderer fuer Suite-Karten, die Abschnitte nach Zweck und das Suchfeld. |
 | `classes/output/section_nav.php` | Suite- und Feature-Section-Navigation (Tab-Renderer). |
-| `classes/output/help_document.php` | Bereitet ein `docs/`-Dokument für eine Hilfeseite auf (`read()`, `section()`): Meta-Block und Verweise auf Nachbardokumente fallen, Überschriften rutschen eine Ebene tiefer, und seit 1.4.3 löst `resolve_images()` relative Bildpfade gegen den Ordner des Dokuments in Adressen unter wwwroot auf. Ein Bild, das fehlt, nicht unter dem Webroot liegt, keine Bilddatei ist oder mit `..` den Ordner verlässt, fällt heraus. Genutzt von den `help.php` von Tutor, KI Quellen, LiteRAG, MCP und Übersetzung. |
+| `classes/output/help_document.php` | Bereitet ein `docs/`-Dokument für eine Hilfeseite auf (`read()`, `section()`): Meta-Block und Verweise auf Nachbardokumente fallen, Überschriften rutschen eine Ebene tiefer, und seit 1.4.3 löst `resolve_images()` relative Bildpfade gegen den Ordner des Dokuments in Adressen unter wwwroot auf. Ein Bild, das fehlt, nicht unter dem Webroot liegt, keine Bilddatei ist oder mit `..` den Ordner verlässt, fällt heraus. Genutzt von `doc.php`, der einen Hilfeseite der Suite (seit 1.14.7; vorher die `help.php` von Tutor, KI-Quellen, LiteRAG, MCP und Übersetzung); welche Sprachfassung, entscheidet `local\feature_docs::file_in()`. |
 | `classes/local/audit_config.php` | Liest alle audit-bezogenen Plugin-Settings an einer Stelle. |
 | `classes/local/audit_page.php` | Geteilte Rendering-Helper fuer die Audit-Seiten (CSS, Metriken, Panels, Aggregate). |
 | `classes/local/stale_marker.php` | Gemeinsamer Stale/Regenerate-Fingerprint-Helper (Hash + Vergleich). |
@@ -105,10 +107,10 @@ Der Workflow reicht nur noch Event, Input und die geaenderten Dateien durch;
 | `classes/form/audit_settings.php` | Moodle Form fuer die in-Shell-Audit-Einstellungen. |
 | `classes/privacy/provider.php` | Metadata-, Plugin- und Userlist-Provider fuer die Quota-Zaehler; die Audit-Basisdaten bleiben `core_ai`-Hoheit. |
 | `lib.php` | `local_elediaai_core_lernhive_session_compose()` als Hook-Provider. |
-| `index.php` | KI-Suite-Uebersicht (Karten-Grid mit Icon-Actions). |
+| `index.php` | KI-Suite-Uebersicht (Karten-Grid mit Icon-Actions); nimmt seit 1.5.0 den POST des Kachel-Schalters entgegen. |
 | `styles.css` | Core-eigene Shell, Karten, Tags, Buttons und Action-Icons. |
 | `feature.php` | Feature-Erklaerseite pro Descriptor mit wesentlichen Funktionen. |
-| `help.php` | Rendert das mitgelieferte KI-Suite-Handbuch direkt als lokales Markdown. |
+| `doc.php` | Die eine Hilfeseite der Suite: Nutzerdoku eines Plugins in der Sprache der Person (`?component=`, optional `&id=<kurs>`), siehe „Kachel-Vertrag: Doku-Symbol und Doku-Seite“. Ein `help.php` hat der Kern nicht mehr. |
 | `audit.php` | Audit-Uebersicht mit zwei Pfaden (technisch/didaktisch). |
 | `audit_technical.php` | Technisches Audit (System-Report + Schnellfilter). |
 | `audit_didactic.php` | Didaktisches Audit (aggregierte Support-Kontexte). |
@@ -116,6 +118,9 @@ Der Workflow reicht nur noch Event, Input und die geaenderten Dateien durch;
 | `templates/launcher.mustache` | Icon-Link auf die Suite-Uebersicht. |
 | `templates/feature_info.mustache` | Feature-Erklaerkarte. |
 | `amd/src/audit_preview.js` | Augen-Icon → Modal-Vorschau fuer Prompt/Antwort/Fehler. |
+| `amd/src/feature_filter.js` | Live-Suche des Dashboards (blendet Kacheln und leere Abschnitte aus). |
+| `amd/src/feature_switch.js` | Kachel-Schalter ohne Neuladen (seit 1.5.0). |
+| `db/services.php` | Registriert `local_elediaai_core_set_feature_enabled` (seit 1.5.0). |
 | `db/hooks.php` | Registriert den Launcher-Hook-Callback. |
 | `db/access.php` | Leer. Das Plugin fuehrt keine eigene Capability mehr; Audit nutzt die Core-Capability. |
 | `db/install.xml` | Einzige eigene Tabelle `local_elediaai_core_usage` (Quota-Zaehler). |
@@ -138,7 +143,7 @@ Alle drei sind personenbezogen und zusammen der Grund, warum `classes/privacy/pr
   - `audit_anonymize_users` — `0/1`.
   - `audit_show_prompt`, `audit_show_response`, `audit_show_error`, `audit_show_tokens` — je `0/1`, Default `1`.
   - `quota_<bucket>_<window>` — sechs Limits (`student|teacher` × `hour|day|month`), Default `0` = unbegrenzt.
-  - `quota_completion_buffer` — Default `500`.
+  - `quota_max_completion_tokens` — Obergrenze für die Länge einer Textantwort, Default `4096`, Formular-Minimum `256` (ersetzt `quota_completion_buffer`, #224).
   - `quota_image_cost_256|512|1024` — Defaults `1000` / `2000` / `4000`.
 - **Moodle Core `core_ai`-Tabellen** als Source-of-Truth fuer das Audit (siehe unten).
 
@@ -171,6 +176,7 @@ Fremde Plugins lesen `local_elediaai_core_turn` nur ueber `insights` (TD-007). D
 - **Eine Frage ist ein beantworteter Chat-Zug:** `actionname = insights::ACTION_CHAT` (`chat_turn`) **und** `success = 1` (#206). Abgelehnte Zuege schreibt die Chat-Engine bewusst mit leerem Prompt und `success = 0` (`chat_service::record_rejection()`); sie bleiben fuer die Diagnose im Protokoll, zaehlen aber in keiner Kennzahl und gehen nie in den Recluster-Stapel. `fetch_for_recluster()` verlangt zusaetzlich einen nicht leeren Prompt (`sql_isnotempty`, die Spalte ist TEXT).
 - **Entscheidungszuege sind keine Fragen:** Die Antwort auf eine Bestaetigungskarte (`pendingdecision` gesetzt) protokolliert die Chat-Engine als `insights::ACTION_DECISION` (`chat_decision`, #210). Sie zaehlt fuers Kontingent und erscheint im technischen Audit (Schnellfilter „Chat" nimmt beide Aktionen), aber in keiner Auswertung von `insights`.
 - **`insights::TOPIC_NONE` (`__none__`) ist kein Thema (#210).** Der Recluster-Agent vergibt es fuer Begruessungen, Dank, Bestaetigungen, Meta-Fragen und Testeingaben. Es ist ein echtes Label und nicht `NULL`, weil `NULL` „noch nicht eingeordnet" heisst und jede Nacht erneut gesendet wuerde. `gaps()`, `unclear()`, die Nachfass-Zaehlung, `distinct_topics()` und `labels_with_examples()` lassen es weg; `summary()` meldet es als Nebenzahl `notopic`, die Kurs-Einblicke zeigen sie als Zusatz bei „Fragen", das MCP-Werkzeug `moodle_ai_course_insights` als `no_topic_questions`. **Wo ein Label einer Person gezeigt wird, geht es durch `insights::topic_label()`** — das macht aus `__none__` den Sprachstring `insights_topic_none` („Ohne Thema" / „No topic"); so die Themenspalte des technischen Audits. Bestehende `__none__`-Zeilen brauchen deshalb keine Datenmigration.
+- **Kurs-Einblicke fuehren zur „KI-Auswertung“ des Tutors (block_elediaai_tutor task53, 1.14.2; zuerst als 1.11.1 im Tutor-Branch, beim Merge von `origin/52` auf 1.14.0 als 1.14.1 und beim dritten Merge auf 1.14.1 als 1.14.2 neu angewendet).** `insights_page::tutor_evaluation_url(int $courseid)` liefert `/blocks/elediaai_tutor/report.php?courseid=…`, wenn der Block installiert ist, die Funktion `tutor` in der Registry an ist und der Kurs irgendwo (Kursseite oder Aktivitaet) einen Tutor-Block hat; sonst `null`. `course_insights.php` setzt dann in der Wegzeile den Link „KI-Auswertung des Tutors“ (`insights_tutorevaluation`, `data-region="tutor-evaluation"`). Additiv: der Kern haengt weiter von keinem Plugin ab, die Pruefung geht ueber `core_component` und `block_instances`. Die Rechte sind dieselben wie die der Kurs-Einblicke (`viewcourseinsights` oder `viewreports`), die Tutor-Seite prueft sie selbst noch einmal.
 
 Fuer den naechtlichen Recluster (`block_elediaai_tutor`, `recluster_service`):
 
@@ -262,7 +268,7 @@ dreistufig, und eine Reservierung zählt sofort gegen das Limit:
 
 1. `reserve($userid, $estimatedtokens, $component): quota_reservation` —
    reserviert
-   `max(0, $estimatedtokens) + quota_completion_buffer` atomar in **jedem**
+   `max(0, $estimatedtokens) + quota_max_completion_tokens` atomar in **jedem**
    limitierten Fenster und gibt einen Handle mit Betrag, Rollen-Bucket und den
    exakten Startzeitpunkten aller drei Fenster zurück. Schlägt ein Fenster fehl,
    werden die bereits erfolgreichen Fenster wieder freigegeben, bevor die
@@ -286,22 +292,21 @@ laufen im Zweifel **nicht** ungezählt durch.
 Konsumenten müssen denselben `quota_reservation`-Handle vom Preflight bis zum
 Erfolgs- oder Fehlerpfad weiterreichen. Dadurch bleibt die Zuordnung auch dann
 korrekt, wenn ein Request eine Stunden-, Tages- oder Monatsgrenze überschreitet
-oder sich der Rollen-Bucket zwischenzeitlich ändert. Die optionale
-Workspace-Quota aus `local_elediaai_subscription` läuft daneben.
+oder sich der Rollen-Bucket zwischenzeitlich ändert.
 
 ### Public API
 
 | Methode | Zweck |
 | --- | --- |
-| `reserve(int $userid, int $estimatedtokens, string $component): quota_reservation` | Prompt-Schätzung + Completion-Puffer atomar reservieren und ursprüngliche Fenster festhalten. |
+| `reserve(int $userid, int $estimatedtokens, string $component): quota_reservation` | Prompt-Schätzung + Obergrenze der Antwortlänge (`quota_max_completion_tokens`) atomar reservieren und ursprüngliche Fenster festhalten. |
 | `reserve_for_action(int $userid, string $actiontype, array $params, string $component, int $estimatedtokens = 0): quota_reservation` | Wie `reserve()`, aber mit aktionsspezifischem Preis (Bilder). |
-| `commit(int $userid, quota_reservation\|int $reservation, int $prompttokens, int $completiontokens, string $component): void` | Gemessene Nutzung in den ursprünglichen Fenstern verbuchen und Reservierung auflösen. |
+| `commit(int $userid, quota_reservation\|int $reservation, int $prompttokens, int $completiontokens, string $component, bool $countrequest = true): void` | Gemessene Nutzung in den ursprünglichen Fenstern verbuchen und Reservierung auflösen. Mit `$countrequest = false` (seit 1.14.6, ai_suite#225) ohne `requestcount` zu erhöhen. |
 | `commit_action(int $userid, quota_reservation\|int $reservation, string $actiontype, array $actualparams, int $prompttokens, int $completiontokens, string $component): void` | Verbuchen mit vom Provider bestätigten Aktionsparametern. |
 | `release(int $userid, quota_reservation\|int $reservation): void` | Reservierung in den ursprünglichen Fenstern ohne Verbuchung freigeben. |
 | `assert_can_request(int $userid, int $estimatedtokens = 0): void` | Nicht-mutierender Preflight; wirft `error_quota_token_exceeded`. |
 | `assert_can_request_for_action(int $userid, string $actiontype, array $params = [], int $estimatedtokens = 0): void` | Preflight mit Aktionspreis. |
 | `action_cost(string $actiontype, array $params = [], int $estimatedtokens = 0): int` | Token-äquivalenter Preis einer Aktion. |
-| `record_usage(int $userid, ?int $prompttokens, ?int $completiontokens, string $component): void` | Rückwärtskompatible Verbuchung ohne Reservierung (= `commit()` mit `$reservedtokens = 0`). |
+| `record_usage(int $userid, ?int $prompttokens, ?int $completiontokens, string $component, bool $countrequest = true): void` | Rückwärtskompatible Verbuchung ohne Reservierung (= `commit()` mit `$reservedtokens = 0`). `countrequest: false` bucht Tokens, die keine Anfrage der Person sind (Hintergrundverbrauch des Agenten). |
 | `used_tokens(int $userid, string $bucket, string $window): int` | Verbuchte `totaltokens` im aktuellen Fenster (**ohne** offene Reservierungen). |
 | `estimate_tokens(string $text): int` | Grobe Schätzung `ceil(strlen / 4)` für Systeme ohne Usage-Werte. |
 | `role_bucket(int $userid): string` | `student` oder `teacher` (Admins und Archetypen aus `TEACHER_ARCHETYPES`). |
@@ -324,7 +329,7 @@ den Unique-Index `userwindow_uix`; `windowstart_ix` bedient `prune()`.
 | `userid`, `rolebucket`, `windowtype`, `windowstart` | Fenster-Schlüssel. |
 | `prompttokens`, `completiontokens`, `totaltokens` | Verbuchte Nutzung. `totaltokens` ist die Größe, gegen die das Limit prüft. |
 | `reservedtokens` | Offene, noch nicht verbuchte Reservierungen. Limitprüfung rechnet `totaltokens + reservedtokens`. |
-| `requestcount` | Anzahl `commit()`-Aufrufe im Fenster. |
+| `requestcount` | Anzahl `commit()`-Aufrufe im Fenster, die als Anfrage zählen (`countrequest`, Standard ja). Wird nicht begrenzt, nur exportiert. |
 | `component` | Zuletzt schreibende Komponente (Diagnose, keine Abrechnungsdimension). |
 
 Es werden **keine** Prompts oder Antworten gespeichert, nur Zähler.
@@ -379,7 +384,6 @@ etwas, das ein Plugin benutzt, statt etwas, das es bereitstellt.
 | Vertrag | Wo | Wofuer | Provider im Repo |
 | --- | --- | --- | --- |
 | **Anmelden** | `\<component>\elediaai_core\feature_provider` | Die Kachel auf dem Dashboard | 23 |
-| **Erklaeren** | `\<component>\elediaai_guide\guide_provider` | Die Kapitel im Handbuch | 22 |
 | **Zustand melden** | `\<component>\elediaai_core\health_provider` | Die Zeile im Zustandsbericht | 6 |
 | **Chat anbieten** | `\<component>\chatengine\placement` | Eine Oberflaeche, auf der ein Chat laeuft | 3 |
 | **Premium freischalten** | `\<component>\elediaai_core_policy\policy_provider` | Zugang zu Premium-Features | 1 |
@@ -390,14 +394,13 @@ Die Zahlen sind Dateien im Repo, Stand 08.09.2026, und altern:
 
 ```bash
 find public -path '*/classes/elediaai_core/feature_provider.php' | wc -l
-find public -path '*/classes/elediaai_guide/guide_provider.php' | wc -l
 find public -path '*/classes/elediaai_core/health_provider.php' | wc -l
 ```
 
 Sie sind hoeher als die Zahl der Kacheln: `mod_aichat` etwa liefert bewusst
 einen Provider, der nichts zurueckgibt — seine Kachel kommt vom Block.
 
-**Alle fuenf Provider liegen im selben Namensraum je Komponente**, deshalb
+**Alle Provider liegen im selben Namensraum je Komponente**, deshalb
 filtert jede Registry nach dem Klassennamen und nicht nur nach dem
 implementierten Interface. Ohne das meldet die Feature-Registry den
 `health_provider` desselben Plugins als kaputten Feature-Provider — eine
@@ -407,95 +410,37 @@ und der Filter sitzt seitdem in `registry::collect()`, **nicht** in
 Name auf nichts endet, und ein Filter haette die Pruefung der
 Ausfallsicherheit stillgelegt.
 
-Vier davon sind optional in dem Sinn, dass ein Plugin ohne sie laeuft — es ist
-dann nur nicht im Index, nicht im Handbuch oder sieht anders aus. Der dritte
-ist es nicht: wer ihn umgeht, verbraucht Guthaben ohne es zu buchen.
+Die meisten sind optional in dem Sinn, dass ein Plugin ohne sie laeuft — es ist
+dann nur nicht im Index oder sieht anders aus. Der Aufruf der KI ist es nicht:
+wer ihn umgeht, verbraucht Guthaben ohne es zu buchen.
 
 ### Optional heisst nicht unauffaellig
 
-Die vier optionalen Vertraege haben eine gemeinsame Eigenschaft, die sie
+Die optionalen Vertraege haben eine gemeinsame Eigenschaft, die sie
 gefaehrlicher macht als eine harte Abhaengigkeit: **sie scheitern lautlos.**
-Wer `guide_provider` vergisst, bekommt keinen Fehler — das Handbuch hat eben
-ein Kapitel weniger. Wer im `descriptor` `imagename` weglaesst, bekommt keinen
+Wer im `descriptor` `imagename` weglaesst, bekommt keinen
 Fehler — die Kachel faellt auf `render_image_fallback()` zurueck und zeigt den
 blossen Symbolkreis. Beides sieht aus wie Absicht.
 
-`format_elediaai` ist damit angetreten und hat es zweimal auf einmal
-vorgefuehrt: Feature-Provider ja, `imagename` nein, `guide_provider` gar nicht.
-Auf dem Dashboard war es die einzige Kachel ohne Zeichnung, im Handbuch war es
-gar nicht vorhanden — und gemeldet hat das nicht die CI, sondern ein Mensch,
-der hingesehen hat.
+`format_elediaai` ist damit angetreten: Feature-Provider ja, `imagename` nein.
+Auf dem Dashboard war es die einzige Kachel ohne Zeichnung — und gemeldet hat
+das nicht die CI, sondern ein Mensch, der hingesehen hat.
 
 Deshalb prueft ein neues Plugin seine eigenen Vertraege in seinen eigenen
 Tests, nicht der Kern die aller anderen: eine Pruefung in `local_elediaai_core`
 sieht in der CI nur die Plugins, die in diesem Job gemountet sind. Das Muster
-steht in `format_elediaai/tests/feature_provider_test.php` und
-`guide_provider_test.php` — drei Zusicherungen, die genau die stillen Faelle
-abdecken:
+steht in `format_elediaai/tests/feature_provider_test.php` — zwei
+Zusicherungen, die genau die stillen Faelle abdecken:
 
 - `imagename` ist nicht `null`, und die Datei ist unter
   `<component>/pix/<name>.svg` lesbar.
 - `lucide_icon::render($icon)` gibt nicht die leere Zeichenkette zurueck (ein
   unbekannter Name malt nichts und sagt nichts).
-- Der Wegweiser-Test ueberspringt sich, wenn `local_elediaai_guide` fehlt —
-  die weiche Abhaengigkeit bleibt weich.
 
 ### 1. Anmelden — `feature_provider`
 
 Siehe „Feature-Discovery" unten fuer die Mechanik. Was ein Plugin liefert, ist
 ein `descriptor` je Feature.
-
-### 2. Erklaeren — `guide_provider`
-
-```php
-namespace local_meinplugin\elediaai_guide;
-
-use local_elediaai_guide\content\audience;
-use local_elediaai_guide\content\guide_provider as guide_provider_contract;
-use local_elediaai_guide\content\topic;
-
-final class guide_provider implements guide_provider_contract {
-    public static function get_topics(): array {
-        if (!interface_exists(guide_provider_contract::class)) {
-            return [];   // Wegweiser nicht installiert.
-        }
-        return [
-            new topic(
-                id: 'meinplugin_was',
-                component: 'local_meinplugin',
-                title: get_string('guide_title', 'local_meinplugin'),
-                summary: get_string('guide_summary', 'local_meinplugin'),
-                body: get_string('guide_body', 'local_meinplugin'),   // Markdown
-                audiences: [audience::TEACHER],   // leer = alle
-                icon: 'circle-question',          // Name aus dem Sprite
-                order: 100,
-                section: topic::SECTION_USING,    // START | USING | TRUST | ADMIN
-            ),
-        ];
-    }
-
-    public static function get_announcements(): array {
-        return [];
-    }
-}
-```
-
-Drei Dinge, die man wissen muss, bevor man das schreibt:
-
-- **Ein Provider ersetzt den gebuendelten Text seiner Komponente.** Der
-  Wegweiser bringt fuer einige Komponenten eigene Texte mit; sobald ein Plugin
-  einen Provider hat, gelten nur noch dessen Kapitel. Wer einen Provider
-  hinzufuegt und die alten Texte nicht mitnimmt, loescht sie.
-- **Der Icon-Name muss im Sprite stehen** (`local/elediaai_core/pix/lucide.svg`).
-  `lucide_icon::render()` liefert bei einem unbekannten Namen den leeren String —
-  das Kapitel verliert still seine Verzierung, ohne dass etwas bricht.
-- **`get_topics()` laeuft bei jedem Seitenaufruf.** Strings und Value-Objects,
-  keine Datenbankabfragen, kein Backend.
-
-Ein Kapitel gehoert dem Plugin, das es beschreibt. Die einzige Ausnahme ist das
-Herkunfts-Kapitel in `local_elediaai_core`: es fasst zusammen, was **alle**
-Features ueber ihre Urheber angeben, und diese Frage kann kein einzelnes Plugin
-beantworten.
 
 ### 3. Zustand melden — `health_provider`
 
@@ -580,7 +525,7 @@ Sonderfall, sondern die Vorgabe.
 Der Wert ist ein **Wunsch, keine Berechtigung**. Die Engine schneidet damit
 ein und weitet nie: gesucht wird in der Auswahl **geschnitten mit** den
 Einschreibungen der fragenden Person **und** mit dem, was indexiert ist. Eine
-Flaeche ohne Kurs — die Tutor-Startseite — ignoriert die Auswahl und sucht in
+Flaeche ohne Kurs — etwa das Dashboard — ignoriert die Auswahl und sucht in
 allen Kursen der Person; sie gehoert der Person, nicht einem Kurs
 (Betreiberentscheidung 20.09.2026). Die aufgeloeste Menge geht als
 kommagetrennte Liste im Argument `course_id` an das Backend; der Kontrakt
@@ -781,9 +726,11 @@ plugin_page::close();
 echo $OUTPUT->footer();
 ```
 
-`action_slots()` setzt den Hilfe-Knopf selbst — auf das Handbuch des
-Wegweisers, oder auf nichts, wenn der nicht installiert ist. Ein Plugin muss
-`helpurl` nicht mehr angeben.
+`action_slots()` setzt den Hilfe-Knopf selbst. Seit dem Rueckbau des
+Wegweisers (26.11.2026) gibt es keine Hilfeseite der Suite mehr, `help_url()`
+liefert die leere Zeichenkette und beide Huellen lassen den Knopf weg. Ein
+Plugin muss `helpurl` nicht angeben; der Ersatz entsteht als MCP-Werkzeug
+ueber die `docs/02-user-doc.md` der Plugins.
 
 Das CSS der Huelle liegt in `local/elediaai_core/styles.css` und ist **nicht**
 an einen Pfad gebunden. Das war es einmal, und genau deshalb entstanden zwei
@@ -847,6 +794,21 @@ Eigenschaften:
 1. Per-Feature-Toggle `feature_<id>_enabled` (`is_enabled()`, Default `1`).
 2. Descriptor-`capability` (falls gesetzt) gegen den System-Kontext.
 
+Drei Leser, ein Filter (`registry::filter()`):
+
+| Methode | Gesperrte Premium-Kacheln | Abgeschaltete Funktionen | Leser |
+| --- | --- | --- | --- |
+| `visible()` | nein | nein | Tutor-Kurzbefehle, Insights, alle, die eine Funktion *nutzen* |
+| `launcher()` | ja | nein | (bis 1.4.6 `index.php`) |
+| `dashboard()` | ja | nur mit `moodle/site:config`, nie Platzhalter | `index.php` und der Launcher-Hook seit 1.5.0 |
+
+`dashboard()` aendert weder `visible()` noch `launcher()`: Behat-Steps und
+alle anderen Aufrufer sehen eine abgeschaltete Funktion weiterhin nicht. Der
+Launcher-Hook (`inject_launcher()`) liest seit 1.5.0 `dashboard()`, damit der
+Roboter fuer die Administration auch dann stehen bleibt, wenn alle Funktionen
+abgeschaltet sind -- er ist der Weg zu den Schaltern. Fuer alle ohne
+`moodle/site:config` ist `dashboard()` gleich `launcher()`.
+
 Der `descriptor` (alle Felder readonly):
 
 ```php
@@ -855,7 +817,7 @@ new descriptor(
     component:         'qtype_aitext',   // Frankenstyle des besitzenden Plugins
     name:              'Free text',       // lokalisierter Anzeigename
     description:       '…',               // kurze Karten-Beschreibung
-    launchurl:         null | moodle_url, // Tile-Deeplink; null = kein Einstiegspunkt
+    launchurl:         null | moodle_url, // Werkzeugseite; null = keine. == configurl zaehlt nicht (s. u.)
     icon:              'pen-fancy',        // Icon-Name (via lucide_icon aufgelöst, historischer FA-Name ohne 'fa-')
     capability:        null | 'mod/...:view',
     configurl:         null | moodle_url, // Einstellungsseite
@@ -865,13 +827,120 @@ new descriptor(
     comingsoon:        bool,
     detaildescription: null | '…',        // laengerer Nutzentext
     keyfeatures:       ['…', '…'],         // kurze Funktionsliste
-    audience:          registry::AUDIENCE_TEACHER,   // admin|teacher|designer|student
+    purpose:           registry::PURPOSE_ASSESS,     // create|support|assess|material|operate
     imagename:         'feature_meins',     // SVG in pix/, ohne Endung
     kind:              descriptor::KIND_PAGE,        // PAGE | IN_COURSE
     usagehint:         null | '…',          // wo man eine Kurs-Faehigkeit findet
     origin:            null | ['title' => …, 'authors' => …, 'url' => …, 'note' => …],
+    distribution:      null | descriptor::DISTRIBUTION_INTERNAL, // nur eigene Instanzen, nie ausgeliefert
 );
 ```
+
+#### Descriptor-Vertrag: Zweck und Abschnitte
+
+Seit 1.6.0 (`00-master.md` adr07) gliedert sich das Dashboard nach **Zweck**.
+Jeder Provider sagt mit `purpose` selbst, in welche Gruppe seine Kachel
+gehoert; die Gruppen sind zugleich die Abschnitte der Seite, in dieser
+Reihenfolge (`registry::purposes()`):
+
+| Konstante | Wert | Ueberschrift de / en |
+| --- | --- | --- |
+| `registry::PURPOSE_CREATE` | `create` | Inhalte erstellen / Create content |
+| `registry::PURPOSE_SUPPORT` | `support` | Lernende begleiten / Support learners |
+| `registry::PURPOSE_ASSESS` | `assess` | Prüfen und Rückmelden / Assess and give feedback |
+| `registry::PURPOSE_MATERIAL` | `material` | Material und Quellen / Material and sources |
+| `registry::PURPOSE_OPERATE` | `operate` | Betrieb und Nachweis / Operate and account |
+
+Beispiel (Ausschnitt eines Providers):
+
+```php
+use local_elediaai_core\feature\descriptor;
+use local_elediaai_core\feature\registry;
+
+return [
+    new descriptor(
+        id: 'meinwerkzeug',
+        component: 'local_meinwerkzeug',
+        name: get_string('suite_feature_name', 'local_meinwerkzeug'),
+        description: get_string('suite_feature_desc', 'local_meinwerkzeug'),
+        launchurl: new \moodle_url('/local/meinwerkzeug/index.php'),
+        icon: 'magic',
+        purpose: registry::PURPOSE_CREATE,
+        kind: descriptor::KIND_PAGE,
+    ),
+];
+```
+
+Regeln:
+
+- `registry::purpose($id)` liefert den deklarierten Wert. Fehlt er oder ist er
+  unbekannt, gilt `PURPOSE_CREATE`, und fuer ein registriertes Feature meldet
+  sich `debugging(..., DEBUG_DEVELOPER)`. `registry_test::
+  test_every_feature_declares_its_purpose` haelt fest, dass kein installiertes
+  Feature im Rueckfall landet.
+- Platzhalter im Kern (`coursegen`, `translate`, `tutor`, dazu `audit`) und
+  der Live-Descriptor desselben Features tragen denselben Zweck; sonst
+  wechselte die Kachel beim Installieren den Abschnitt.
+- `registry::purpose_label($id)` liefert die Gruppenbezeichnung
+  (`feature_purpose_<wert>`), die Ueberschrift des Abschnitts steht in
+  `dashboard_purpose_<wert>`, der Satz darunter in `dashboard_purpose_<wert>_intro`.
+- `kind` bleibt Teil des Vertrags (Capability-Pruefung in Kursen in
+  `registry::may_use()`; die Shortcut-Leiste `home_shortcuts` des Tutors ist
+  mit dessen Startseite in Tutor 1.1.0 entfallen), steuert aber keine
+  Abschnitte mehr. Was keine eigene Seite hat, sagt es weiter mit `usagehint`
+  auf der Kachel.
+- Entfernt in 1.6.0: `descriptor->audience`, `registry::AUDIENCE_*`,
+  `audience()`, `audiences()`, `audience_label()`, der dritte Parameter von
+  `registry::narrow()` und `feature_grid::render_controls()`, die Option
+  `showaudiencebadge`, das Badge `.lh-ai-suite-card__audience`, die Pillen
+  `.lh-ai-suite-legend*` und `data-audience`.
+
+**Abschnitte.** `feature_grid::render()` (Option `groupbypurpose`, Vorgabe
+`true`) schreibt je Zweck mit mindestens einer Kachel:
+
+```html
+<section class="lh-ai-suite-section" data-region="feature-section"
+         data-purpose="material" aria-labelledby="lh-ai-suite-section-material">
+  <h2 class="lh-ai-suite-section__title" id="lh-ai-suite-section-material">Material und Quellen</h2>
+  <p class="lh-ai-suite-section__intro">…</p>
+  <div class="lh-plugin-grid lh-plugin-grid--cols-3 lh-ai-suite-grid" role="list">
+    <article class="lh-plugin-card lh-ai-suite-card" role="listitem"
+             data-feature-id="sources" data-search="…">…</article>
+  </div>
+</section>
+```
+
+Eine Gruppe ohne Kachel entfaellt samt Ueberschrift. Eine Gruppe, deren
+Kacheln die Suche alle ausschliesst (Option `matching`), wird mit `hidden`
+ausgeliefert; `feature_filter.js` blendet sie beim Tippen genauso aus und ein.
+`groupbypurpose => false` zeichnet ein einziges Raster ohne Ueberschriften.
+
+**Suche.** `feature_grid::render_controls($baseurl, $query)` zeichnet nur
+noch das Suchformular (GET-Parameter `q`). `registry::narrow($features,
+$query)` und `data-search` lesen beide `registry::search_haystack()`: Name,
+Kurzbeschreibung, Detailtext, Nutzungshinweis, Merkmale und die
+Gruppenbezeichnung -- „Quellen“ oder „Nachweis“ findet so die ganze Gruppe.
+`index.php` liest `audience` nicht mehr; ein alter Link mit `?audience=`
+zeigt alles, und der Redirect nach dem Kachel-Schalter traegt nur `q`.
+
+#### Nur intern betriebene Werkzeuge
+
+Seit 1.4.4 (26.11.2026) kann ein Plugin sagen, dass es nie ausgeliefert wird:
+`distribution: descriptor::DISTRIBUTION_INTERNAL`. Die Kachel trägt dann die
+Marke „Nur intern“ (`feature_grid::render_distribution()`), als Text und mit
+Titeltext. Wer das Werkzeug auf einer Vorschauinstanz sieht, soll nicht
+erwarten, es auf der eigenen Website zu bekommen. `null` heißt: wird wie der
+Rest der Suite ausgeliefert.
+
+Der Kern führt dafür keine Liste von Plugins. Die Auskunft kommt aus dem
+Deskriptor, wie Reifegrad, Bild und Zweck.
+
+Die Marke allein hält kein Plugin aus einem Paket heraus. Das regelt der
+Paketbau: Er führt seine eigene Sperrliste, vergleicht sie mit dieser Angabe
+und bricht ab, wenn beide einander widersprechen.
+
+Reifegrad und „Nur intern“ sind zwei verschiedene Fragen und teilen sich die
+Ecke der Kachel in einer Reihe (`render_marks()`).
 
 ### Wie Schwester-Plugins ihr Feature anmelden
 
@@ -888,13 +957,10 @@ Die Provider dieser Installation — 21 Features aus 21 Komponenten (Stand
 | `local_activityfilter` | `activityfilter` |
 | `local_elediaai_core` | `audit` |
 | `local_elediaai_coursegen` | `coursegen` |
-| `local_elediaai_guide` | `guide` |
 | `local_elediaai_h5pauthor` | `h5pauthor` |
 | `local_elediaai_questiongen` | `questiongenerator` |
 | `local_elediaai_selfstudy` | `selfstudy` |
 | `local_elediaai_sources` | `sources` |
-| `local_elediaai_strategy` | `strategyhelper` |
-| `local_elediaai_subscription` | `subscription` |
 | `local_elediaai_tactics` | `tactics` |
 | `local_elediaai_teachertools` | `teacher_tools` |
 | `local_elediaai_tutor_premium` | `tutorpremium` |
@@ -920,14 +986,237 @@ den registrierten Descriptor.
 
 `hook_callbacks::inject_launcher()` lauscht auf `before_standard_top_of_body_html_generation` (Hook in `db/hooks.php`, Prioritaet `500`, also nach dem Haupt-Launcher mit `600`, damit die KI-Pille rechts davon sitzt). Die gerenderte Pille ist ein direkter Link auf `/local/elediaai_core/index.php`; einzelne Funktionen werden im Launcher bewusst nicht gerendert (`00-master.md` adr03). JS verschiebt das Host-Element neben die LernHive-Launcher-Pille, mit Fallback auf `.usermenu` bzw. den Navbar-Container.
 
+Seit 1.5.0 (`00-master.md` adr06) traegt die Pille das Lucide-Symbol `robot` aus dem Sprite
+(`lucide_icon::render('robot')`, Template-Kontext `icon`) und ist das einzige
+Suite-Symbol der Leiste:
+
+- Der Admin-Launcher des Tutor-Blocks (`fa-robot`, Ziel `health.php`) ist
+  entfernt (`block_elediaai_tutor` 1.0.28). `health.php` erreicht man ueber den
+  Reiter „Zustand“ der Suite-Leiste (`section_nav::health_item()`, nur
+  `moodle/site:config`).
+- `hook_callbacks::extend_primary_navigation()` und seine `primary_extend`-
+  Registrierung sind entfernt: kein Navigationsknoten `aisuite` mehr.
+  `theme_elediaai` baute daraus bisher die Suite-Kachel seines Starters und
+  blendete die Pille aus; seit 0.1.3 zeigt es die Pille als vierte Scheibe der
+  Leiste. Sichtbarkeit: `launcher_access::can_use()` und
+  `registry::dashboard()` nicht leer (bis 1.4.6 `visible()`; der Unterschied
+  betrifft nur die Administration bei komplett abgeschalteter Suite).
+- Behat oeffnet die Suite ueber die URL (`I open the AI Suite`), nicht ueber
+  die Navigation; daran aendert sich nichts.
+
+## Kachel-Schalter, Version und abgeschaltete Kacheln (seit 1.5.0)
+
+Nur fuer `moodle/site:config` (`feature_switch::can_switch()`); fuer alle
+anderen rendert `feature_grid::render()` die Karte wie bisher. Option
+`showadmincontrols => false` schaltet die Admin-Elemente auch fuer Admins ab.
+
+**Version.** `feature_grid::render_version()` liest
+`core_plugin_manager::instance()->get_plugin_info($descriptor->component)`
+(`release`, `versiondb`, einmal je Komponente und Request) und schreibt eine
+Zeile `.lh-ai-suite-card__version` (`data-region="feature-version"`) in den
+Meta-Bereich: sichtbar „release · version“ (`aria-hidden`), dazu `title` und
+sr-only-Text aus `feature_version`. Kein Eintrag, wenn die Komponente nicht
+installiert ist (Platzhalter).
+
+**Schalter.** `feature_grid::render_switch()` rendert je schaltbarer Karte
+(`feature_switch::has_switch()`: `registry::is_switchable()` und kein
+Platzhalter) ein Formular `data-region="feature-switch-form"`, `method="post"`,
+Ziel ist die Seiten-URL mit `q` (Option `switchurl`). Felder:
+`sesskey`, `feature` (Id), `enabled` (der Zielzustand,
+`data-region="feature-switch-target"`). Der Knopf ist
+`<button type="submit" role="switch" aria-checked="…">` mit sr-only-Namen
+`feature_switch_label`; „An“/„Aus“ neben der Spur sind `aria-hidden`.
+
+**POST-Pfad ohne JavaScript (`index.php`).**
+`optional_param('feature', '', PARAM_ALPHANUMEXT)`; nur wenn gesetzt und
+`data_submitted()`: `require_sesskey()`, `require_capability('moodle/site:config')`,
+`feature_switch::set($id, required_param('enabled', PARAM_BOOL))`, dann
+`redirect($url)` auf dieselbe URL mit denselben Filterparametern und der
+Meldung `feature_switched_on`/`_off`.
+
+**External Function** `local_elediaai_core_set_feature_enabled`
+(`classes/external/set_feature_enabled.php`, `db/services.php`, `type=write`,
+`ajax=true`, `capabilities=moodle/site:config`). Parameter `featureid`
+(`PARAM_ALPHANUMEXT`), `enabled` (`PARAM_BOOL`); Rueckgabe `featureid`,
+`enabled` (der gespeicherte Zustand). `validate_context(system)`,
+`require_capability`, dann `feature_switch::set()`. Sesskey prueft
+`core/ajax` bzw. `lib/ajax/service.php`.
+
+**`feature_switch::set()`** ist fuer beide Wege dieselbe Pruefung: Capability,
+Id muss in `registry::all()` stehen (`feature_notfound`), Funktion muss einen
+Schalter haben (`feature_notswitchable`). Dann `registry::set_enabled()` und
+`add_to_config_log()` — der Kachel-Schalter ist im Konfigurationsprotokoll so
+sichtbar wie die Checkbox in `settings.php` (die bleibt).
+
+**AMD `local_elediaai_core/feature_switch`.** Ein delegierter
+`submit`-Listener auf `document` (nur fuer `[data-region=feature-switch-form]`,
+der Suchformular-Submit von `feature_filter` bleibt unberuehrt). Zeichnet den
+Zielzustand sofort, ruft die External Function, zeichnet das Ergebnis
+(`lh-ai-suite-card--off`, `aria-checked`, Zielwert im Formular, Hinweis
+`[data-region=feature-off]`; bei einer Karte mit Ziel `href` des Titel-`<a>`
+aus `data-href-on` setzen bzw. entfernen und `lh-ai-suite-card--opens`
+umschalten -- siehe „Kachel-Vertrag: Wann oeffnet eine Kachel ein Werkzeug?“)
+und zeigt eine `core/toast`-Meldung. `data-href-off` gibt es seit 1.7.0 nicht
+mehr. Bei
+Fehler: alter Zustand und `core/notification.exception()`. Geladen nur fuer
+Admins, nach `feature_filter`.
+
+**Abgeschaltete Kachel.** `registry::dashboard()` liefert sie nur Admins.
+`feature_grid` setzt `feature_grid::CARD_OFF` (`lh-ai-suite-card--off`:
+Flaeche `--eai-bg`, gestrichelter Rand, Bild graustufig, Titel und Text in
+`--eai-muted`), zeigt den Hinweis „Abgeschaltet“ und gibt dem Titel keinen
+Link, weil die Seiten der Funktion bei abgeschalteter Funktion
+`require_enabled()` werfen. Bis 1.6.0 zeigte der Titel stattdessen auf das
+Dashboard (`handbook_url()`, entfernt).
+
+### Kachel-Vertrag: Wann oeffnet eine Kachel ein Werkzeug? (seit 1.7.0)
+
+Eine Regel: **Die Ueberschrift ist nur dann ein Link, wenn die Kachel ein
+Werkzeug oeffnet.** Sie steht in zwei Methoden von `feature_grid`:
+
+- `feature_grid::tool_url(descriptor): ?moodle_url` -- das Ziel, unabhaengig
+  vom Schalter. `null` bei gesperrter Funktion (`registry::is_locked()`); bei
+  `installrequired` die `installurl`; sonst `launchurl`, aber **nicht**, wenn
+  sie `configurl` gleicht (`moodle_url::compare(..., URL_MATCH_EXACT)`, also
+  Pfad und Parameter). Eine Startseite, die die Einstellungsseite ist, ist
+  kein eigenes Ziel -- das Zahnrad fuehrt schon dorthin
+  (`webservice_elediamcp`). Gleicher Pfad mit anderen Parametern zaehlt als
+  eigenes Ziel.
+- `feature_grid::opens_tool(descriptor): bool` -- `tool_url() !== null` und
+  `registry::is_enabled()`.
+
+Markup (`feature_grid::render_title()`):
+
+| Fall | Karte | Titel |
+| --- | --- | --- |
+| oeffnet ein Werkzeug | `lh-ai-suite-card--opens` (`feature_grid::CARD_OPENS`) | `<a class="lh-ai-suite-card__link" href="…">Name<svg class="lucide lucide-arrow-right lh-ai-suite-card__arrow" aria-hidden="true"></a>`, mit Schalter zusaetzlich `data-href-on` |
+| Ziel, aber abgeschaltet, mit Schalter | ohne `--opens` | dasselbe `<a>` **ohne** `href` (kein Link, nicht fokussierbar), `data-href-on` bleibt |
+| kein Ziel, oder abgeschaltet ohne Schalter | ohne `--opens` | reiner Text |
+
+Alle Hover-Regeln der Karte (Akzentrand, Titelfarbe, Bildflaeche, Pfeil 3 px
+nach rechts) und das `::after` ueber der ganzen Karte haengen an
+`--opens`; eine Karte ohne Ziel antwortet nicht auf den Zeiger. Das
+AMD-Modul `feature_switch` setzt nach dem Umschalten nur `href` und `--opens`
+und ergibt damit dasselbe Markup wie ein Neuladen.
+
+Wer eine Kachel ohne eigenes Werkzeug anmeldet, setzt `launchurl: null` und
+sagt im `usagehint`, wo man die Funktion findet. Eine Hilfeseite ist kein
+Werkzeug (LiteRAG bis 1.1.7).
+
+**Fusszeile.** `.lh-plugin-card__actions` ist eine Flex-Zeile: links der
+Schalter (falls da), rechts `div.lh-ai-suite-card__tools` mit
+`margin-left: auto` -- die Symbole stehen auch ohne Schalter rechts. Jede
+Symbolaktion darin ist ein `<a>` mit `lh-ai-suite-card__action` (runde
+Trefferflaeche 40×40 px, `z-index: 1` ueber dem `::after` der Karte, Hover:
+`--eai-accent-wash`); das Zahnrad traegt zusaetzlich
+`lh-ai-suite-card__settings` (dreht sich bei Hover/Fokus um 60°). Unter
+`prefers-reduced-motion: reduce` bewegt sich nichts, nur die Farben wechseln.
+
+### Kachel-Vertrag: Doku-Symbol und Doku-Seite (seit 1.7.0)
+
+Jede Kachel traegt in `lh-ai-suite-card__tools` **vor** dem Zahnrad ein Buch
+(Lucide `book` aus `pix/lucide.svg`), `<a class="lh-ai-suite-card__action
+lh-ai-suite-card__doc">` mit `aria-label` und `title` = `feature_docs`
+(„Dokumentation: {$a}“). Es ist unabhaengig von Rolle, Schalter und Lizenz:
+wer die Kachel sieht, sieht das Buch. Bewegung: Symbol 2 px nach oben bei
+Hover/Fokus, still unter `prefers-reduced-motion`.
+
+Alles Weitere entscheidet `\local_elediaai_core\local\feature_docs`, fuer das
+Symbol wie fuer die Seite -- ein Buch fuehrt nie auf einen Fehler:
+
+- **Datei.** `feature_docs::file(component)`:
+  `core_component::get_component_directory()` + `docs/02-user-doc.<lang>.md`
+  fuer jede Sprache aus `feature_docs::languages(lang)`, dann
+  `docs/02-user-doc.md` (Datei ohne Kuerzel, DevFlow-Bestand, Sprache in
+  `docsBase`). `languages()` liefert seit 1.14.7: voller Sprachcode
+  (`de_kids`), die Elternsprachen laut Sprachpaket (`get_parent_language()`,
+  `de_du`, `de`; hoechstens fuenf Stufen), den Teil vor dem ersten
+  Unterstrich (`de`, fuer ein nicht installiertes Paket), zuletzt `en`. Ein
+  Code, der nicht wie ein Sprachcode aussieht, faellt weg; `en` bleibt.
+  Sprache aus `current_language()`. Der Pfad entsteht nie aus Nutzereingabe.
+  Bis 1.14.6 fehlte der Schritt `en`: eine `02-user-doc.en.md` wurde fuer
+  `fr` nie gefunden.
+- **Eine Hilfeseite fuer alle Plugins (seit 1.14.7).** `doc.php` ersetzt die
+  plugin-eigenen `help.php` von Tutor-Block, KI-Quellen, LiteRAG, MCP und
+  Uebersetzung; diese Dateien sind entfernt, Weiterleitungen gibt es nicht.
+  Adresse immer ueber `feature_docs::help_url(component, ?courseid)`:
+  `/local/elediaai_core/doc.php?component=<frankenstyle>[&id=<kurs>]`.
+  Relative Bilder bleiben relativ zum Ordner der Datei (`docs/`), gleich
+  welche Sprachfassung gewaehlt ist (`help_document::resolve_images()`, nur
+  Bilddateien, kein `..`, nur unter dem Webroot).
+- **Leserecht des Plugins.** Ein Plugin kann
+  `<component>\elediaai_core\doc_access_provider` liefern (Vertrag
+  `local\doc_access_provider`, eine statische Methode
+  `context(?stdClass $course): ?\core\context`, wirft nicht). Es traegt die
+  Regel seiner frueheren `help.php` (Tutor: im Kurs
+  `block/elediaai_tutor:manage`, sonst `moodle/site:config`; KI-Quellen: im
+  Kurs `local/elediaai_sources:selectactivities`, sonst `moodle/site:config`;
+  LiteRAG: `local/literag:manage`; MCP: kein Gast und `moodle/site:config` oder
+  `webservice/elediamcp:managetokens`; Uebersetzung: Schalter an und eine der
+  vier Rechte der frueheren Seite). `feature_docs::context()` erlaubt, wenn
+  die Regel des Plugins einen Kontext nennt -- im Kurs nur so -- oder ohne
+  Kurs, wenn die Person eine Kachel des Plugins sieht. Das ist die
+  Vereinigung der beiden bisherigen Seiten: niemand liest mehr als vorher.
+  Ein Kurs-Leser bekommt Seitentyp `incourse` ohne Huelle der Suite; die
+  Startseite (`SITEID`) zaehlt nicht als Kurs. Rueckweg und Reiter der Suite
+  erscheinen nur fuer `launcher_access::can_use()`.
+- **Sprache am Text.** `feature_docs::language_of(file)` liest die Sprache
+  aus dem Dateinamen; `doc.php` setzt sie als `lang` am `<article>` (nur der
+  Teil vor `_`). Die Datei ohne Kuerzel bekommt kein `lang`.
+- **Behat.** Schritt `the minimal "<lang>" language pack is installed` legt
+  eine `langconfig.php` in `dataroot/lang/<lang>` an; danach waehlt
+  `doc.php?...&lang=de` die deutsche Fassung. Schritt
+  `I visit the documentation of "<component>" in the course "<kurz>"`.
+- **Symbol.** `feature_grid::doc_url(descriptor)` (= `feature_docs::url()`):
+  `null` fuer Platzhalter (`registry::is_placeholder()` -- ihr Component ist
+  der Kern, der fuer ein fehlendes Plugin einspringt) und wenn
+  `file()` nichts findet. Dann **kein Symbol**.
+- **Seite.** `doc.php?component=<frankenstyle>[&id=<kurs>]`
+  (`PARAM_COMPONENT`, `PARAM_INT`), `require_login($course)`, dann
+  `feature_docs::context()`/`resolve()`: erlaubt nur fuer ein installiertes
+  Plugin mit Datei und entweder nach der Regel des Plugins (siehe oben) oder,
+  ohne Kurs, wenn `launcher_access::can_use()` und mindestens eine Kachel
+  des Components in `registry::dashboard()` (dieselbe Quelle wie
+  `index.php`, ohne Platzhalter) sichtbar ist. Jede Ablehnung ist dieselbe `moodle_exception`
+  `feature_docs_unavailable`. Gerendert ueber `help_document::read()` (Meta-
+  Block und Repo-Verweise raus, Ueberschriften eine Ebene tiefer, Bilder
+  aufgeloest) und `format_text(FORMAT_MARKDOWN)`; Huelle `plugin_page`
+  `MODIFIER_READING`, Seitentyp `report`, kein Reiter aktiv, Rueckweg ueber den
+  Namen der Suite im Kopf und einen Knopf unter dem Text. Styles:
+  `.lh-ai-suite-doc` in `styles.css`.
+- **Name.** `feature_docs::title()`: „Dokumentation: <Name>“ -- Seitentitel,
+  Tagline der Huelle (die eine `h1`) und Name des Symbols. `<Name>` ist der
+  Kachelname, wenn das Plugin im Katalog (`registry::all()`) genau eine Kachel
+  anmeldet, sonst `pluginname` des Plugins. Der Kern heisst immer nach sich
+  selbst, weil sein Dokument die Suite beschreibt und nicht die eine Kachel
+  (Audit), die von seinen Anmeldungen uebrig bleiben kann.
+
+**Pakete.** Deploy- und Tutor-Paket liefern `02-user-doc*.md` immer mit
+(`release/devflow_docs.py`, `PUBLIC`). Das **freie Paket** nimmt `docs/` nur
+ueber `release/free-docs-include.txt`; fehlt die Datei dort, fehlt sie im
+Paket, und die Kachel hat dort kein Buch. Die Liste nimmt seit 1.14.7 auch
+Muster (fnmatch): `<plugin>/docs/02-user-doc*.md` bringt alle Sprachfassungen
+mit. Wer einem freien Plugin das Buch geben will, traegt dieses Muster samt
+eingebundener Bilder in die Positivliste ein -- erst nach Pruefung auf interne
+Namen und Adressen. Der Kern verweist bewusst nicht mit einem Literal `'/docs/<datei>'`
+auf die Datei: der Build verlangte sonst die Nutzerdoku des Kerns selbst in
+der Liste, obwohl das fehlende Buch der vorgesehene Fall ist.
+
+**Komponentenliste.** `component_overview::render()` steht nicht mehr auf
+`index.php`, sondern als Abschnitt auf `developer.php`
+(`developer_page::components()`); die Zeile „Plugins“ in
+`developer_page::environment()` ist entfallen.
+
 ### Was die Uebersicht zeigt, wenn eine Funktion nicht nutzbar ist (#29, #31, 25.09.2026)
 
-`index.php` fragt `registry::launcher()`, alle anderen Leser weiter
-`registry::visible()`. Der Unterschied ist genau eine Klasse von Kacheln:
+`index.php` fragte bis 1.4.6 `registry::launcher()`, seit 1.5.0
+`registry::dashboard()` (dieselbe Menge plus, fuer Admins, abgeschaltete
+Funktionen); alle anderen Leser weiter `registry::visible()`. Der Unterschied
+zwischen `launcher()` und `visible()` ist genau eine Klasse von Kacheln:
 
 | Fall | `visible()` | `launcher()` | Darstellung |
 | --- | --- | --- | --- |
-| Premium, installiert, **nicht lizenziert** (`registry::is_locked()`) | fehlt | da | gesperrt, „Nicht lizenziert", Link ins Handbuch statt in die Funktion |
+| Premium, installiert, **nicht lizenziert** (`registry::is_locked()`) | fehlt | da | gesperrt, „Nicht lizenziert", Titel ohne Link (seit 1.7.0; vorher aufs Dashboard) |
 | Platzhalter fuer **nicht installierte** Funktion (`registry::is_placeholder()`: `comingsoon` oder `installrequired`) | nur mit `showplaceholders` | nur mit `showplaceholders` | „In Vorbereitung" / „Installierbar" |
 
 `local_elediaai_core/showplaceholders` steht per Vorgabe auf **aus**: ein
@@ -935,6 +1224,110 @@ Kundensystem kuendigt keine Werkzeuge an, die es nicht hat. Demo- und
 Vertriebsinstanzen schalten es ein. Wer eine nicht nutzbare Funktion *nutzen*
 will (Tutor-Kurzbefehle, Strategie-Matrix, Insights), fragt weiter
 `visible()` -- dort bleibt eine gesperrte Funktion unsichtbar.
+
+## Vertrag: Abschalter (seit 1.10.0)
+
+Jede installierte Funktion hat einen Schalter
+`local_elediaai_core/feature_<id>_enabled` (Vorgabe 1; Kachel, `settings.php`,
+External Function, siehe oben). Der Schalter ist nur dann mehr als eine
+ausgeblendete Kachel, wenn **das Plugin ihn an jedem Einstieg abfragt**. Das
+ist Pflicht fuer jedes Suite-Plugin; der Kern kann es nicht fuer andere tun.
+
+### Abfragen
+
+| Aufruf | Wofuer |
+| --- | --- |
+| `registry::is_enabled('<id>')` | bool, reiner Config-Read, billig genug fuer heisse Pfade (Filter, Hooks) |
+| `registry::require_enabled('<id>')` | wirft `moodle_exception('feature_disabled', 'local_elediaai_core')` |
+| `registry::is_component_enabled('<frankenstyle>')` | fuer Stellen, die eine **fremde** Funktion nur ueber ihre Komponente kennen (Placement-Registry der Chat-Engine, MCP-Werkzeugkatalog, Uebergaben, Links). Falsch nur, wenn **jede** schaltbare Funktion der Komponente aus ist; eine Komponente ohne schaltbare Funktion (kein Provider, nur Platzhalter, nur `aitransparency`/`theme`) gilt als an. Liest `registry::all()` -- nicht im heissen Pfad je Textstueck aufrufen. |
+| `registry::require_component_enabled('<frankenstyle>')` | wirft dieselbe Ausnahme |
+
+`is_enabled()` prueft die Id **nicht** gegen den Katalog: eine unbekannte Id
+gilt als an. Ein Tippfehler sperrt also nichts -- deshalb steht die Id in genau
+einer Konstante (naechster Abschnitt) und ein Test vergleicht sie mit dem
+eigenen `feature_provider`. Eine Pruefung in `is_enabled()` waere zu teuer:
+sie muesste `registry::all()` aufbauen.
+
+### Der Helfer `suite_switch`
+
+Kein Plugin darf hart vom Kern abhaengen, nur um den Schalter zu lesen. Jedes
+Plugin traegt deshalb denselben kleinen Helfer
+`<component>\local\suite_switch` mit `FEATURE = '<id>'`, `is_off()` (weich
+ueber `class_exists`, ohne Kern nie aus) und `require_on()` (wirft
+`feature_disabled` aus `local_elediaai_core`). Plugins mit zwei Verzeichnissen
+haben ihn im local-Plugin, wenn das andere davon abhaengt, sonst je einen.
+Wer ohnehin hart vom Kern abhaengt, darf `registry` direkt rufen.
+
+### Was „aus" bedeutet
+
+Weg ist:
+
+- jede Seite der Funktion -- ausser Einstellungs- und Konfigurationsseiten
+  fuer die Administration;
+- jeder Einstieg: Navigation, Kursmenue, Hooks, Knoepfe, Blockinhalt,
+  App-Menues, Aktivitaets- und Fragetyp-Auswahl;
+- jede Web-Service-/AJAX-Funktion und jedes MCP-Werkzeug;
+- jeder KI-Aufruf und jede Hintergrundarbeit, die Neues erzeugt oder nach
+  aussen sendet.
+
+Es bleibt:
+
+- Einstellungen, gespeicherte Daten und bereits erzeugte Ergebnisse (lesbar:
+  freigegebenes Feedback, Berichte, Export, Bewertungen, Downloads,
+  `pluginfile`);
+- Backup/Restore, Datenschutz-API, Selbstauskunft und Selbstloeschung;
+- Loesch- und Aufraeumpfade (`cleanup*`, `prune*`, Loesch-Queues, Observer
+  fuer geloeschte Kurse und Module);
+- Pflichtprotokolle: die Audit-Aufzeichnung (`turn_recorder`,
+  `action_recorder`) laeuft weiter, gesperrt wird nur ihre Ansicht.
+
+### Regeln je Einstiegsart
+
+| Einstieg | Regel |
+| --- | --- |
+| Seite | `suite_switch::require_on()` direkt nach `require_login(...)` |
+| External Function, MCP-Werkzeug | nach Kontext- und Rechtepruefung; MCP-Werkzeuge zusaetzlich aus dem Katalog nehmen |
+| Hook, Navigations-Callback, Navbar-Ausgabe | frueh zurueckkehren |
+| Block | leerer Inhalt; `user_can_addto()` false, wo vorhanden |
+| Aktivitaet | bestehende Instanzen bleiben im Kurs; `view.php` zeigt die Hinweisseite mit `feature_disabled` (`NOTIFY_INFO`); `*_add_instance` ruft `require_on()`; die Aktivitaetsauswahl bekommt eine leere Liste |
+| Fragetyp | `menu_name()` leer; bestehende Fragen bleiben spielbar, nur die KI-Bewertung entfaellt |
+| Aufgabe (scheduled, adhoc) | **still** zurueckkehren (`mtrace` mit kurzem Hinweis), nie werfen. Einen Auftrag sauber schliessen oder offen lassen, sodass er nach dem Wiedereinschalten weiterlaeuft -- nie Daten als fehlgeschlagen beschaedigen. Zugesagte Zustellungen zurueckstellen, nicht verwerfen |
+| Engpass | Wo viele Wege durch eine Stelle laufen (Placement-Registry, Filter, Werkzeugkatalog), dort pruefen **und** die Seiten zusaetzlich direkt sperren |
+| fremde Funktion | Wer auf eine andere Funktion verlinkt oder sie anbietet, fragt `registry::is_component_enabled('<fremde komponente>')` (weich) |
+
+Getestet wird je Plugin: `FEATURE` stimmt mit dem eigenen `feature_provider`
+ueberein und `is_off()` folgt der Konfiguration; je gesperrtem Dienst ein Test
+„aus → Ausnahme bzw. leeres Ergebnis"; je Aufgabe „aus → kein KI-Aufruf, kein
+Fehlerzustand"; „an" verhaelt sich wie bisher. Geschaltet wird im Test mit
+`set_config('feature_<id>_enabled', 0, 'local_elediaai_core')`.
+
+### Was der Kern selbst sperrt
+
+- `audit`: `audit_config::can_view()` sagt bei „aus" nein -- damit sind die
+  Seiten, der Reiter in `section_nav`, die Systemberichte `audit` und `turns`
+  samt ihren AJAX- und Download-Wegen zu; `aiactions::can_view()` ebenso.
+  `course_insights.php` ruft `require_enabled('audit')`, das MCP-Werkzeug
+  `moodle_ai_course_insights` verlaesst den Katalog und verweigert. Die
+  Registry fragt fuer die gedaempfte Admin-Kachel `audit_config::has_access()`
+  (die Zugangsregel ohne Schalter). Es bleiben: Aufzeichnung, die
+  Aufbewahrungs-Tasks, `audit_settings.php`, `health.php` und
+  `moodle_my_ai_data`.
+- `palette`: `palette::is_enabled()`.
+- `cli/sync_knowledge_course.php --reindex` bricht bei abgeschaltetem
+  `sources` mit `cli_error` ab, bevor es etwas anlegt oder einreiht.
+
+### Randfall: der Provider wirft
+
+Gibt es fuer eine Id einen Platzhalter des Kerns (`coursegen`, `translate`,
+`tutor`) und wirft der echte Provider beim Laden (oder ist seine Datei
+unlesbar), gewinnt in `keep_best()` der Platzhalter. Dann ist
+`is_placeholder()` wahr, `has_switch()` falsch und `settings.php` legt keinen
+Schalter an -- ein **gespeichertes** `feature_<id>_enabled = 0` wirkt aber in
+`is_enabled()` weiter, ohne dass die Administration es zuruecknehmen kann.
+Abhilfe: den Provider reparieren; bis dahin den Wert mit
+`set_config('feature_<id>_enabled', 1, 'local_elediaai_core')` (oder
+`admin/cli/cfg.php --component=local_elediaai_core --name=feature_<id>_enabled --set=1`)
+zuruecksetzen. Bewusst nicht umgebaut.
 
 ## Feature-Textebenen
 
@@ -1100,7 +1493,23 @@ sowie Schrift, Skala, Abstände, Radien und Schatten. Die Tutor-Farben folgen
 ihren eigenen, je Instanz einstellbaren Designs.
 
 Grenze: Ob Weiß auf dem Akzent eines fremden Themes noch 4,5:1 trägt,
-entscheidet dieses Theme; CSS kann den Kontrast nicht prüfen.
+entscheidet dieses Theme; CSS kann den Kontrast nicht prüfen. Schrift auf einer
+Akzentfläche läuft deshalb **immer** über `--eai-accent-ink` — nie `#fff`,
+nie `--eai-fg`. Seit 1.6.1 gilt das auch für den aktiven Schnellfilter im
+Audit, der bis dahin `--eai-fg` trug und im Dunkeln hell auf Orange gestanden
+hätte. Das eLeDia-Paar `#f98012` mit `#1d1203` setzt das Theme, nicht der
+Kern (adr09).
+
+**Dunkel (seit 1.6.1, adr09).** Unter `:root[data-bs-theme="dark"]` steht ein
+zweiter Satz für alles, was hell fest ist: `--eai-surface` `#15181e`,
+`--eai-raised` `#1c2028`, `--eai-ai` `#aab3ff` / `--eai-ai-wash` `#1b1e33`,
+Erfolg `#5fd08a` / `#12261a`, Warnung `#f2b85b` / `#2b2111`, Gefahr
+`#ff8cc6` / `#2e1424`, dazu die drei Schatten und die Ableitungen, deren
+Richtung sich umkehrt (Hover zum Licht, `--eai-field`). Alles andere folgt dem
+Theme, das Bootstrap unter demselben Attribut selbst umschaltet. Gemessen
+(27.11.2026): jede Zustandsfarbe trägt mindestens 7,6:1 auf Fläche, erhöhter
+Fläche und ihrer Waschung. Nur auf `:root`, nicht auf einzelnen Kästen — die
+abgeleiteten Token werden am `:root` berechnet.
 
 Das Theme ist die **Haut**, nicht die Quelle. `theme_elediaai` überschreibt in
 `scss/elediaai/_tokens.scss` die Token aus seinen eigenen Einstellungen
@@ -1128,6 +1537,27 @@ Ableitungen ersetzt wird. Gemessen und belegt: `ci/README.md`, Abschnitt
 Für Bedienoberflächen beginnt die Skala bei `body`. `caption` ist die
 Untergrenze — darunter fängt Text an, unlesbar zu werden.
 
+**Schriftrollen — ein Satz je Rolle, auf der Skala gebaut (seit 1.6.1).**
+Je Rolle vier Token: `--eai-type-<rolle>-size`, `-weight`, `-leading`,
+`-tracking`; das Etikett dazu `--eai-type-label-case: uppercase`.
+
+| Rolle | Größe | Gewicht / Zeile / Laufweite | Herleitung |
+|---|---|---|---|
+| `display` | 40 → 68px | 300 / 1.04 / −0.035em | `clamp(--font-size-display, …, 4.25rem)` |
+| `title` | 28 → 38px | 500 / 1.12 / −0.025em | `clamp(chapter-size, 3vw, 2.375rem)` |
+| `chapter` | 24 → 28px | 500 / 1.2 / −0.02em | `clamp(--font-size-h2, …, 1.75rem)` |
+| `reading` | 19px | 400 / 1.7 / 0 | `--font-size-h4 × --eai-type-ratio` |
+| `ui` | 17px | 400 / 1.5 / 0 | `--font-size-body × ratio` |
+| `small` | 15px | 400 / 1.45 / 0 | `--font-size-small × ratio` |
+| `label` | 13px | 600 / 1.3 / 0.08em, Versalien | `--font-size-caption × ratio` |
+
+Die Rollen sind keine zweite Skala: Die Bedienrollen sind je eine Stufe der
+Skala mal `--eai-type-ratio` (17/16 — das Mockup ist auf 17px Oberfläche
+gesetzt, die Skala auf 16px), die Überschriftsrollen wachsen fließend von einer
+Stufe der Skala bis zum Wert des Mockups. Wer nur eine Größe braucht, nimmt die
+Skala; wer eine Rolle setzt, nimmt den Satz. Die Schrift selbst (Manrope,
+variabel 200–800) liefert das Theme.
+
 **Abstand — ein Achter-Rhythmus**, `--eai-space-1` bis `-8`, benannt nach dem
 Zweck: eng Zusammengehöriges, verwandte Bedienelemente, Überschrift zu ihrem
 Inhalt, innerhalb eines Abschnitts, zwischen Abschnitten. Wo ein Abstand nicht
@@ -1137,8 +1567,11 @@ weitere Zahl.
 **Form** — `--eai-radius`, `--eai-radius-lg`, `--eai-radius-pill`. `0` und
 `50%` sind Formen und keine Werte; die dürfen roh dastehen.
 
-**Farbe** — Flächen (`--eai-bg`, `--eai-surface`, `--eai-line`), Schrift
-darauf (`--eai-fg`, `--eai-muted`, `--eai-faint`), Akzent und Marke. Rollen,
+**Farbe** — Flächen (`--eai-bg`, `--eai-surface`, `--eai-line`, seit 1.6.1
+`--eai-sunk` für die abgesenkte Fläche), Schrift darauf (`--eai-fg`,
+`--eai-muted`, `--eai-faint`), Akzent und Marke. Für die Punkte des Wegs
+`--eai-dot` (offener Punkt) und `--eai-field` (Punktraster); alle drei neuen
+Rollen sind aus Grund, Linie und Schrift gerechnet und gehen mit dem Theme. Rollen,
 keine Farbnamen: wer `--eai-muted` liest, bekommt „gedämpfter Text" und nicht
 „grau".
 
@@ -1160,7 +1593,7 @@ aussieht wie der Akzent, ist keine. Die Nachfolger tragen 5,07:1 (Erfolg),
 
 ### Symbole: zwei Sätze, und sie sind nicht austauschbar
 
-**Im Inhalt: Lucide.** Kachelsymbole, Kapitel im Wegweiser, Einträge im
+**Im Inhalt: Lucide.** Kachelsymbole, Einträge im
 Launcher, die Zeichnungen auf den Kacheln — aus
 `local_elediaai_core/pix/lucide.svg` über `lucide_icon::render()`.
 
@@ -1258,6 +1691,270 @@ bekommt so ein Element einen roten Rahmen und den eingeblendeten Text
 
 ---
 
+## Der Weg durch den Kurs: `course_path` und die Bausteine (seit 1.6.1)
+
+adr08. Ein Datenbauer und drei Bausteine, die Format, Theme und Dashboard
+gemeinsam nutzen. **Die Namen unten sind ein Vertrag** für die Pakete C
+(`format_elediaai`), D (`theme_elediaai`) und E (die Zeile).
+
+### Datenbauer
+
+```php
+use local_elediaai_core\local\course_path;
+
+$path = course_path::for_course($course, $userid);   // 0 = angemeldete Person
+$path->is_tracked();         // false: kein "hier", kein Fortschritt
+$path->has_progress();       // verfolgt und mindestens ein verfolgter Schritt
+$path->is_complete();        // alle verfolgten Schritte erledigt
+$path->get_chapters();       // chapter[] ohne Einstieg; get_chapters(true) mit
+$path->get_intro();          // Abschnitt 0 oder null
+$path->get_chapter(2);       // nach Abschnittsnummer
+$path->get_steps();          // flache Liste, ohne Einstieg; (true) mit
+$path->find_step($cmid);
+$path->next_step();          // der Schritt mit Zustand "here" oder null
+$path->current_chapter();    // dessen Kapitel oder null
+$path->count_chapters(); $path->count_chapters_done();
+$path->count_steps(); $path->count_tracked(); $path->count_done();
+course_path::reset_caches(); // nach einer Abschlussänderung in derselben Anfrage
+course_path::from_chapters($chapters, $tracked);  // aus Daten (Tests, Muster)
+```
+
+`course_path\chapter`: `number` (Abschnittsnummer), `position` (1-basiert
+unter den Kapiteln, die die Person sieht; 0 für den Einstieg), `sectionid`,
+`name`, `url`, `steps`, `done`, `tracked`, `total`, `state`, `hidden`,
+`restricted`, `reachable`; `is_intro()`, `is_complete()`, `counts()`
+(`[erledigt, verfolgt]` wie `section_presentation::completion_counts()`).
+
+`course_path\step`: `cmid`, `name`, `url` (`''` ohne Ziel), `modname`,
+`state`, `tracked`, `reachable`, `chapter` (Abschnittsnummer des Kapitels),
+`sectionid` (Abschnitt, in dem die Aktivität steht), `insubsection`;
+`is_done()`, `is_here()`. Zustände: `course_path::OPEN|HERE|DONE`.
+
+**Namen ausgeben (seit 1.8.1, ai_suite#298).** `chapter->name` und
+`step->name` sind **formatiertes HTML**, wie Moodle sie liefert
+(`get_section_name()`, `cm_info::get_formatted_name()`, beide über
+`format_string()`): Entities maskiert (`A &amp; B`), Filter angewandt,
+Mehrsprach-Markierung aufgelöst, Tags je nach `formatstringstriptags`
+entfernt. Dasselbe gilt für alles andere aus `format_string()` (Kursname,
+Kursbereich über `get_formatted_name()`). Die Regel für Abnehmer:
+
+| Wo | Wert | Mustache |
+|---|---|---|
+| allein im Elementinhalt (`<a>Name</a>`, `<p>Name</p>`) | `$chapter->name` | `{{{name}}}` |
+| zusammengesetzte Beschriftung („Kurs · Kapitel 2 · Name“) | `$chapter->plain_name()`, `course_path::plain_text($coursename)` | `{{meta}}` |
+| `aria-label`, `title`, `alt`, `data-*` | `plain_name()` | `{{label}}` |
+| Platzhalter in `get_string()` | `plain_name()` | Ergebnis mit `{{…}}` |
+| Daten für JavaScript (`textContent`) | `plain_name()` | – |
+
+Unmaskiert (`{{{…}}}`) nur, wo der Wert sicher aus `format_string()`,
+`get_section_name()` oder `get_formatted_name()` stammt, nie nach
+`plain_text()`: der aufgelöste Text kann `<` enthalten. `plain_text()` entfernt
+erst die Tags und löst dann die Entities auf, damit ein maskiertes
+`&lt;b&gt;` Text bleibt. Wer `{{name}}` auf einen formatierten Namen setzt,
+maskiert doppelt (`A &amp;amp; B`) – das war #298.
+
+**Die Zählregel** (wie der Kurs-Canvas, Gleichstand per Test):
+Kapitel sind die obersten Abschnitte, die das Format der Person zeigt
+(`is_section_visible()`); Schritte sind Aktivitäten mit
+`is_visible_on_course_page() && is_of_type_that_can_display()`; ein
+Unterabschnitt ist kein Schritt, sein Inhalt steht an seiner Stelle im Kapitel,
+wenn die Person ihn öffnen darf; erledigt heißt `COMPLETE`, `COMPLETE_PASS`
+oder `COMPLETE_FAIL`. Abschnitt 0 zählt in keine Summe.
+
+**„Hier“** ist der erste verfolgte, nicht erledigte Schritt in Kursreihenfolge,
+der sichtbar und erreichbar ist (`uservisible`), in einem Kapitel, das weder
+verborgen noch eingeschränkt ist, und nicht im Einstieg. Höchstens einer.
+
+**Kosten:** je Kurs und Person einmal pro Anfrage gebaut, aus
+`get_fast_modinfo()` und `completion_info`. Für die angemeldete Person lädt
+`get_data(..., true)` den Abschlussstand des Kurses mit einer Abfrage in den
+Moodle-Cache; für andere Personen fragt `completion_info` je Aktivität (wie
+überall im Kern).
+
+**Rechte:** `course_path` prüft keine. Für die angemeldete Person ist das
+richtig (sie sieht ihren eigenen Stand); wer den Weg einer anderen Person
+zeigt, prüft vorher, ob er deren Abschluss sehen darf (etwa
+`report/progress:view` im Kurskontext).
+
+### Bausteine
+
+Alle drei sind `named_templatable`; `$OUTPUT->render($baustein)` genügt.
+
+| Klasse | Vorlage | Bau |
+|---|---|---|
+| `output\progress_arc` | `local_elediaai_core/progress_arc` | `progress_arc::from_path($path, progress_arc::SIZE_SMALL\|MEDIUM\|LARGE)` oder `new progress_arc(string[] $states, bool $tracked, string $size, ?bool $complete, bool $started)` |
+| `output\progress_lines` (seit 1.11.0) | — (Kontext für die Vorlage des Aufrufers) | `progress_lines::from_path($path)`: `line1`, `line2`, `line1hidden`, `spoken`, `drawn`; `->export()` für Mustache (`haslines`, `line1`, `line2`, `hasline2`, `line1hidden`, `spoken`, `isdrawn`) |
+| `output\course_line` | `local_elediaai_core/course_line` | `new course_line($path, bool $showlabels = true, int $viewingcmid = 0, bool $includeintro = false, string $label = '', int $viewingsectionid = 0)` — `$viewingsectionid` (seit 1.6.2): Abschnitts-ID des offenen Kapitels, `.eai-line__chapter--viewing`, Name mit `aria-current="page"` |
+| `output\dots` | `local_elediaai_core/dots` | `dots::from_chapter($chapter, $path->is_tracked(), dots::SIZE_SMALL\|MEDIUM)` oder `new dots(string[] $states, bool $tracked, string $size, string $label)` |
+
+`progress_arc::geometry(int $count)` gibt die Punktlage zurück: Mitte 40/40,
+Radius 30. Bis acht Kapitel stehen die Punkte `progress_arc::STEP` = 20°
+auseinander, Punktradius 4, die Gruppe mittig um 180° (zwei Kapitel bei 190°
+und 170°, drei bei 200°/180°/160°). Ab neun Kapiteln füllt die Gruppe das C von
+250° bis 110°, der Abstand schrumpft, Punktradius 3,6, höchstens so groß, dass
+zwischen Nachbarn eine Einheit Luft bleibt (greift bei 11 und 12). Über zwölf
+Kapiteln (`progress_arc::MAX_DOTS`) Modus `line`: eine Linie auf demselben C,
+anteilig gefüllt, mit Ring auf dem aktuellen Kapitel. Unter zwei Kapiteln
+Modus `none`: `progress_arc::is_drawn($count)` ist falsch, die Vorlage rendert
+nichts; der Aufrufer zeigt nur seine Textzeile (seit 1.8.7, #270).
+
+**Die Zeilen neben dem Bogen** (`output\progress_lines`, seit 1.11.0, #270):
+eine Regel für Kurskopf, Kurskarten und „Heute“. Zeile 1 setzt die Zahl fort
+und wiederholt sie nicht („von 3 Kapiteln“; ohne Fortschritt oder ohne
+markiertes Kapitel „Kapitel“; fertig „Alle 3 Kapitel erledigt“), Zeile 2 nennt
+die Schritte („0 von 12 Schritten“, ohne Fortschritt „8 Schritte“). Ist der
+Bogen gezeichnet, ist Zeile 1 vor Screenreadern zu verbergen (`line1hidden`);
+`spoken` ist der Satz für Screenreader: Name des Bogens, Komma, Zeile 2. Ohne
+Bogen (ein Kapitel) steht Zeile 1 für sich („1 Kapitel“, „1 Kapitel
+erledigt“) und `spoken` ist „Zeile 1, Zeile 2“. Aufrufer, die eine
+gemeinsame Beschriftung brauchen (Kartenlink), nehmen `spoken`; wer Bogen und
+Zeilen getrennt zeigt, setzt die sichtbare Reihe `aria-hidden` und gibt
+`spoken` versteckt aus (so der Kurskopf des Formats).
+
+Die Zahl neben dem Bogen: das Kapitel, in dem man steht; ist keins markiert
+oder ist der Nutzer nicht verfolgt (Lehrende, Gäste), die Zahl der Kapitel
+(`iscount`, Klasse `.eai-arc__number--count`, Farbe `--eai-muted`); bei
+abgeschlossenem Kurs statt der Zahl der Haken.
+
+**Kontextfelder** — `progress_arc`: `isdrawn`, `size`, `label`, `viewbox`, `istracked`,
+`isline`, `dots[] {cx, cy, r, angle, state, ishere, ringr, stroke}`,
+`line {track, progress, hasmarker, mx, my, mr, mstroke}`, `hasnumber`,
+`number`, `iscount`, `iscomplete`. `course_line`: `label`, `showlabels`, `istracked`,
+`haschapters`, `chapters[] {number, position, positionlabel, name, url,
+haslink, state, iscurrent, isintro, hidden, restricted, hassteps, steps[]
+{cmid, name, label, url, haslink, state, isviewing}}`. `dots`: `size`,
+`label`, `hasdots`, `dots[] {state}`.
+
+**CSS-Klassen** — `.eai-arc` mit `--small|--medium|--large`, `--untracked`,
+`--complete`; `__mark`, `__dot--open|done`, `__ring`, `__ring--line`,
+`__track`, `__progress`, `__number`, `__number--count`, `__check`. `.eai-line` mit
+`--labelled`, `--untracked`; `__chapters`, `__chapter--open|here|done`,
+`--intro`, `--hidden`, `--restricted`, `__group`, `__steps`, `__item`,
+`__step--open|here|done`, `__step--viewing`, `__dot`, `__name`,
+`__position`. `.eai-dots` mit `--small|--medium`; `__dot--open|here|done`.
+Stellschrauben: `--eai-arc-h` (Höhe der Zeichnung), `--eai-arc-ground`
+(Fläche hinter dem Ring auf der Linie, Vorgabe `--eai-surface`),
+`--eai-line-ground` (Fläche hinter dem Hof, Vorgabe `--eai-bg`).
+
+**Zugänglich:** Bogen und Punkte sind je ein `role="img"` mit Namen aus
+Sprachstrings („Kapitel 2 von 3“, „Noch nicht begonnen, 8 Kapitel“, „Kurs
+abgeschlossen, 3 Kapitel“, „2 von 6 Schritten erledigt“). Die Linie ist ein
+`<nav>`; jeder Punkt ist ein Link „Name, erledigt | hier geht es weiter |
+offen“, der Hof setzt `aria-current="page"`, das aktuelle Kapitel
+`aria-current="step"`. Trefferflächen 24 × 44px je Punkt (WCAG 2.5.8; 44 in
+der Breite hätte die Linie vervierfacht), Kapitelnamen 44px hoch.
+
+**Bewegung:** nur das Wachsen des Punkts unter dem Zeiger, hinter
+`prefers-reduced-motion: no-preference`.
+
+## Die Zeile (seit 1.6.2, #275)
+
+Plan E-07, Stufe 1. Bestandteile:
+
+| Teil | Ort |
+|---|---|
+| Regeln, Daten, Ausgabe | `classes/local/palette.php` |
+| Externe Funktion | `local_elediaai_core_palette_index` → `classes/external/palette_index.php` (`type: read`, `ajax: true`) |
+| Auslöser in der Leiste | `local_elediaai_core_render_navbar_output()` in `lib.php` → Vorlage `local_elediaai_core/palette_trigger` |
+| Dialog | Vorlage `local_elediaai_core/palette` (natives `<dialog>`) |
+| Verhalten | AMD `local_elediaai_core/palette` (`init({courseid, colourmode})`) |
+| Schalter | Funktionsschalter `feature_palette_enabled` (Kachel `palette`, `palette::is_enabled()`) |
+
+### Vertrag mit dem Theme
+
+```html
+<button type="button" class="eai-palette-trigger" data-action="eai-palette-open"
+        aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
+    <svg class="eai-palette-trigger__icon" …></svg>
+    <span class="eai-palette-trigger__label">Fragen, finden, öffnen</span>
+    <kbd class="eai-palette-trigger__kbd" aria-hidden="true">Strg K</kbd>
+</button>
+```
+
+- Steht ohne Wrapper in `#usernavigation` (Moodles `navbar_plugin_output`).
+  Der Kern gibt ihn serverseitig aus; anders als der Roboter wird er nicht
+  per Skript in die Leiste geschoben.
+- Das CSS des Kerns nutzt `.eai-palette-trigger` (eine Klasse), das Theme
+  `.navbar .eai-palette-trigger` und gewinnt damit ohne Nachdruck.
+- Auf einem Mac schreibt das Modul `⌘K` in den `kbd`
+  (`data-region="eai-palette-shortcut"`).
+- Jedes Element mit `data-action="eai-palette-open"` öffnet die Zeile; ein
+  Theme kann so einen zweiten Auslöser (etwa im Dashboard) setzen, ohne Code.
+
+### Farbmodus
+
+Die Aktion „Dunkel/Hell einschalten“ gehört dem Theme. Der Kern lädt
+`theme_elediaai/colourmode` nur, wenn `palette::colourmode_available()` ja
+sagt (Theme der Seite ist theme_elediaai oder erbt davon, Build vorhanden),
+und bietet die Aktion nur an, wenn das Modul `toggle()` exportiert. Die
+Beschriftung richtet sich nach `current()` (`'dark' | 'light'`), sonst nach
+`data-bs-theme` an `<html>`.
+
+### Übergabe an den Tutor
+
+Der Kern hängt nicht vom Tutor ab. Er fragt das Dokument:
+
+```js
+document.querySelector('.elediaai-chat-root[data-region="elediaai_tutor"][data-tutor-ready]');
+```
+
+und schickt die Frage als abbrechbares Ereignis:
+
+```js
+const event = new CustomEvent('block_elediaai_tutor:ask', {detail: {question}, cancelable: true});
+document.dispatchEvent(event);
+// event.defaultPrevented === true: ein Tutor hat sie angenommen.
+```
+
+Name, Logo und ob der Tutor aus einem Kurs antwortet, liest die Zeile aus
+`data-tutor-name`, `data-tutor-logo`, `data-tutor-grounded` an derselben
+Wurzel. Die Gegenseite beschreibt `block_elediaai_tutor/docs/03-dev-doc.md`.
+
+### Daten und Rechte
+
+`palette::index(int $courseid)` rechnet immer für `$USER`; es gibt keinen
+Nutzerparameter. Kurse: `enrol_get_my_courses()` (aktive Einschreibung,
+höchstens 500). Schritte nur, wenn die Person eingeschrieben ist oder den Kurs
+ohne Einschreibung betrachten darf (`is_viewing`); Gastzugang zählt nicht.
+Aus `course_path` fallen Kapitel ohne Zugang (`chapter->reachable`) und
+Schritte ohne Zugang oder ohne URL. Bewertungen bei `moodle/grade:viewall`
+oder `moodle/grade:view`, Teilnehmer/innen bei
+`moodle/course:viewparticipants`. Alle Texte gehen als Klartext hinaus
+(`strip_tags` + `html_entity_decode`); das Modul schreibt sie mit
+`textContent`.
+
+### Barrierefreiheit
+
+Natives `<dialog>` mit `showModal()`: die Seite dahinter ist inert, Esc
+schließt. Das Feld ist `role="combobox"` mit `aria-controls` auf die Listbox
+und `aria-activedescendant` auf die gewählte Zeile; Gruppen sind
+`role="group"` mit `aria-labelledby`. Die Trefferzahl geht nach 450 ms Pause
+in eine `role="status"`-Zeile. Tab verlässt das Feld nicht (der Dialog hat
+nur dieses eine Bedienelement); mit Tutor-Zeile fragt Tab den Tutor. Der
+Fokus kehrt beim Schließen dorthin zurück, wo er vorher stand.
+
+Das globale Tastenkürzel greift nicht, wenn das Ereignis aus `input`,
+`textarea`, `select` oder `contenteditable` kommt; Ereignisse aus dem
+Editor-iframe (TinyMCE) erreichen das Dokument ohnehin nicht.
+
+### `--eai-mark`
+
+Bogen, Linie und Punkte zeichnen „erledigt“ und „hier“ mit
+`var(--eai-mark, var(--eai-accent))`. Der Kern definiert `--eai-mark` nicht;
+ein Theme setzt es, wenn sein Akzent als Grafik auf Weiß keine 3:1 hält
+(WCAG 1.4.11; das Markenorange `#f98012` hat 2,58:1). So bleibt der Akzent der
+Bedienelemente unberührt.
+
+### Registry und Themes
+
+Beide Registries (`feature\registry`, `health\registry`) entdecken Provider
+mit `core_component::get_component_classes_in_namespace(null, 'elediaai_core')`.
+Die Klassenkarte dahinter enthält alle Plugin-Typen, Themes eingeschlossen;
+`theme_elediaai\elediaai_core\feature_provider` wird ohne Änderung gefunden
+(`tests/registry_theme_discovery_test.php`). Seit 1.6.2 steht die Kachel
+`theme` in `registry::ALWAYS_ON`: ein Theme wählt man in der Darstellung,
+ein Schalter auf seiner Kachel hätte nur einen ungelesenen Wert gespeichert.
+
 ## Erweiterungspunkt: neues Feature anbinden
 
 1. Im neuen/bestehenden Sub-Plugin eine Klasse `<frankenstyle>\elediaai_core\feature_provider` in `classes/elediaai_core/feature_provider.php` anlegen, die `local_elediaai_core\feature\feature_provider` implementiert.
@@ -1275,7 +1972,7 @@ bekommt so ein Element einen roten Rahmen und den eingeblendeten Text
 - `core_ai` — `manager::process_action()` (von Sub-Plugins und vom Session-Composer genutzt), `ai_action_register` + Detailtabellen (Audit-Quelle), Capability `moodle/ai:viewaiusagereport`.
 - `core_reportbuilder` — `system_report_factory` als Host des Audit-Reports.
 - `\core\lock` — Lock-Factory `local_elediaai_core_quota` fuer die atomare Quota-Reservierung.
-- `aiprovider_eledia`, `block_elediaai_tutor` — Konsumenten von `quota_manager`; `local_elediaai_subscription\ai_quota` laeuft optional als zweite, workspace-weite Quota daneben.
+- `aiprovider_eledia`, `block_elediaai_tutor` — Konsumenten von `quota_manager`.
 - Hook `before_standard_top_of_body_html_generation` — Launcher-Injektion.
 
 ## Capabilities
@@ -1307,3 +2004,96 @@ fünf Prüf-Images verfügbaren Node.js; PHP ist dafür keine implizite
 Laufzeitabhängigkeit. `scripts/ci-fixer-status.test.mjs` prüft den Boundaries-
 Fehlerpfad gegen einen lokalen HTTP-Endpunkt und erwartet genau einen
 erfolgreichen Status-POST.
+
+## Linie in schmalen Behältern (1.8.2, ai_suite#302)
+
+`.eai-line` ist ein Container (`container: eai-line / inline-size`) und nimmt
+mit `inline-size: 100%` die volle Breite seines Platzes ein: ein Container
+mit Größeneindämmung hat keine Breite aus seinem Inhalt und fiele in einem
+Flex-Elternteil sonst auf null. Wer die Linie einbaut, gibt ihr deshalb einen
+Platz mit eigener Breite (Block oder Flex-Eintrag mit Grundbreite).
+`.eai-line__chapter` trägt `max-inline-size: 100%`; das begrenzt die
+Ausgangsgröße eines Flex-Eintrags und wirkt auch gegen `flex: none` aus einem
+Theme. Unter `@container eai-line (max-width: 30rem)` sind die Schritte
+ausgeblendet und `.eai-line__name::before` ist der Kapitelpunkt; Position,
+`.eai-line__text` und `.eai-line__state` (Export `statelabel`, Strings
+`path_chapter_*`) bleiben als zugänglicher Name, nur unsichtbar.
+
+## Linie in einer Reihe (1.8.4, ai_suite#307)
+
+Die Linie mit Namen (`.eai-line--labelled`) bricht nicht mehr um. Drei
+Zustände (voll, Fokus, knapp) wählt CSS: `course_line::mode_classes()`
+schätzt die Breite des vollen und des Fokuszustands in px
+(`mode_widths()`: Schritt 24 px, offener Schritt 32, Name 7,6 px je Zeichen
+plus 14, Verbinder 36 bzw. 12, Kapitelpunkt 44, Fokusname höchstens 160,
+Zugabe 16) und rundet auf Stufen zu 4rem zwischen 16 und 128rem
+(`bucket_rem()`); daraus die Klassen `eai-line--focus-NN` und
+`eai-line--full-NN`. In `styles.css` steht für jede Stufe eine
+`@container eai-line (min-width: NNrem)`-Regel, die an `.eai-line__chapters`
+nur Variablen setzt (`--eai-o-*` für andere Kapitel, `--eai-f-*` für das
+Fokuskapitel, `--eai-conn-*` für Verbinder); ohne passende Stufe gilt
+„knapp“. `test_every_step_has_its_container_rule` hält Server und CSS
+zusammen: Wer `BUCKET_*` ändert, ändert die Regeln mit. `.eai-line--labelled`
+hat `overflow: clip` als Sicherheitsnetz; die Selektoren tragen
+`.eai-line.eai-line--labelled` und schlagen damit Regeln eines Themes für Band
+und Streifen mit einer Klasse weniger. Der Namenslink trägt `aria-label` und
+`title` (`chapterlabel`); der sichtbare Name steht in `.eai-line__label`.
+
+### Feinschliff 1.8.5
+
+Jede Punktreihe ist 44 px hoch (`.eai-line__steps { height: 44px }`,
+Namenslink `min-block-size` 44 px, Punkt per Flex zentriert); Verbinder
+`margin-top: 21px` plus halbe Linie. Kein `min-height` neben
+`min-block-size` setzen: beide sind dieselbe Eigenschaft, die spätere gewinnt.
+Gleiche Verbinder: Kapitel ab dem zweiten `flex: 1 1 auto`, Verbinder
+`flex: 1 1 0`, Gruppe `flex: 0 1 auto`. Der Name des Fokuskapitels ist
+knapp das absolut positionierte `.eai-line__label` unter dem Punkt, im
+Fokuszustand der absolut positionierte Namenslink unter den Schritten
+(`--eai-f-linkpos`, `--eai-f-labelpos`); Ausrichtung über die Klassen
+`eai-line__chapter--align-start|center|end` und `--eai-line-at` am Kapitel,
+Breite `--eai-align-room` aus `100cqi`. Variablen, die auf solche
+Kapitelwerte zurückgreifen, werden am Element des Namens aufgelöst; an der
+Liste setzt eine Stufe deshalb nur Schalter (`--eai-f-namemax: initial`
+lässt den Rückfall greifen).
+
+## Bewegung: Token, Bogen und Linie (1.12.0, ai_suite#270)
+
+Token in `:root` (`styles.css`): `--eai-motion-short|medium|long`
+(120/220/420 ms), `--eai-motion-stagger` (40 ms), `--eai-ease-out`
+(Auslauf), `--eai-ease-spring` (Feder, leichtes Überschwingen),
+`--eai-ease-move` (Ortswechsel), `--eai-lift` (−3 px). Unter
+`prefers-reduced-motion: reduce` sind Dauern, Staffel und Hub null; das Theme
+setzt sie in Behat ebenso. Wer Bewegung baut, nimmt diese Werte und animiert
+nur `transform`/`translate`/`opacity`.
+
+Bogen: erledigte Punkte als Paar (`eai-arc__under` grau, 0,85, darüber
+`eai-arc__fill`), `eai-dot-in` mit `--i` × Staffel, Füllung `backwards`
+(sonst hielte die Animation `transform` fest). `with_link($url, $label,
+$hints)` macht Bogen und Zahl zu einem `<a>`; Hinweise nur im Punktmodus und
+nur mit genau einem je Kapitel. Linie: dieselbe Füllung über `::before` (grau)
+und den Punkt selbst; `hook_callbacks::line_memory()` merkt sich beim
+Verlassen einer Seite, ob sie eine Linie hatte, und setzt auf der nächsten
+`data-eai-line-stays` vor dem ersten Zeichnen. `amd/src/line.js` hört auf
+`core_course:manualcompletiontoggled` und ändert Zustand, Namen und Ring als
+Vorschau der Regel von `course_path`.
+
+
+Seit 1.13.1 zählt die Zahl mit (`.eai-count` in `styles.css`): die Ziffern
+stehen im Dokument (Breite, Text für alle Leser), eine registrierte ganze Zahl
+`--eai-n` läuft per `steps(N, jump-start)` im Abstand der Punkte, ein
+`::after` mit `counter()` zeigt sie, `--eai-counting` blendet zwischen Ziffern
+und Zähler. Takt beim Zählen 240 ms (`--eai-arc-unit`; 1.13.1: 120 ms), Weg ≤ 960 ms. Seit 1.13.3 füllt sich der Bogen bei
+jedem Erscheinen („Heute“ und Kurshauptseite); `data-eai-line-stays` gilt nur
+noch für die Linie. Variante
+„auch die Schrittzahl in der Zeile zählt“ wurde gefilmt und verworfen (zwei
+Zähler im selben Fenster flimmern, Nachweis `shots/h/325/`).
+## Zeile: Herkunft des Fokus und Touch (1.8.2)
+
+`palette.js` merkt sich als Rückgabeziel das Element, das den Fokus hatte,
+wenn ein nicht echter Klick (`event.isTrusted === false`) den Auslöser trifft
+(`originOf()`); sonst den Auslöser. Bausteine, die die Zeile über
+`trigger.click()` öffnen, sollten vorher selbst den Fokus haben (Safari und
+Firefox auf dem Mac fokussieren Knöpfe beim Klick nicht). Unter
+`(pointer: coarse)` zeigt der Dialog `.eai-palette__close`
+(`data-action="eai-palette-close"`) statt der Tastenhinweise. Im Layout
+`secure` gibt es weder Zeile noch Starter.

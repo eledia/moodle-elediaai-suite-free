@@ -44,7 +44,7 @@ final class feature_provider implements feature_provider_contract {
                 description: get_string('suite_feature_desc', 'block_elediaai_tutor'),
                 launchurl: new moodle_url('/blocks/elediaai_tutor/view.php'),
                 icon: 'graduation-cap',
-                audience: registry::AUDIENCE_STUDENT,
+                purpose: registry::PURPOSE_SUPPORT,
                 imagename: 'feature_tutor',
                 capability: 'block/elediaai_tutor:use',
                 configurl: new moodle_url('/local/elediaai_core/health.php'),

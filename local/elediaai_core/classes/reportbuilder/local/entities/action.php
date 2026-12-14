@@ -45,6 +45,8 @@ use stdClass;
  * say on whose behalf it did it.
  */
 final class action extends base {
+    use initialise_entity;
+
     #[\Override]
     protected function get_default_tables(): array {
         return [action_recorder::TABLE];
@@ -55,7 +57,14 @@ final class action extends base {
         return new lang_string('action_entity_title', 'local_elediaai_core');
     }
 
-    #[\Override]
+    /**
+     * Columns of the entity.
+     *
+     * No #[\Override]: Moodle 4.5 does not declare this method in base, and
+     * the attribute would be a fatal error there.
+     *
+     * @return column[]
+     */
     protected function get_available_columns(): array {
         $alias = $this->get_table_alias(action_recorder::TABLE);
         $columns = [];
@@ -141,7 +150,14 @@ final class action extends base {
         return $columns;
     }
 
-    #[\Override]
+    /**
+     * Filters of the entity.
+     *
+     * No #[\Override]: Moodle 4.5 does not declare this method in base, and
+     * the attribute would be a fatal error there.
+     *
+     * @return filter[]
+     */
     protected function get_available_filters(): array {
         $alias = $this->get_table_alias(action_recorder::TABLE);
         $filters = [];

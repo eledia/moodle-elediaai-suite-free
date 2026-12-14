@@ -302,14 +302,6 @@ class section_nav {
             }
         }
 
-        if ($featureid === 'strategyhelper' && $cansiteconfig) {
-            $items[self::FEATURE_PLUGINS] = [
-                'url' => new moodle_url('/local/elediaai_strategy/plugins.php'),
-                'icon' => 'sliders',
-                'label' => get_string('nav_ai_plugins', 'local_elediaai_strategy'),
-            ];
-        }
-
         // Settings tab only when the descriptor ships an in-shell page
         // and the user has the capability to see it. We refuse admin
         // tree URLs because the tab must keep the user inside the

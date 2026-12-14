@@ -10,6 +10,129 @@ Einträge bis einschließlich 0.15.0 sind unter dem früheren Namen
 
 ## [Unreleased]
 
+## [1.6.12] – 2026-12-09
+
+Version 2026120900.
+
+### Geändert
+
+- Hilfe auf der Hilfeseite des Kerns: `help.php` und `classes/help_access.php`
+  sind entfernt, ohne Weiterleitung. Die Hilfe liegt auf
+  `/local/elediaai_core/doc.php?component=local_elediaai_sources[&id=<Kurs>]`
+  (vorher `/local/elediaai_sources/help.php[?id=<Kurs>]`); `activities.php`
+  verlinkt dorthin.
+- Leserecht unverändert, jetzt in `classes/elediaai_core/doc_access_provider.php`:
+  im Kurs `local/elediaai_sources:selectactivities`, ohne Kurs
+  `moodle/site:config`; dazu wie bisher auf `doc.php`, wer die Kachel sieht.
+- Sprache: `02-user-doc.<Sprache>.md`, Elternsprache, `02-user-doc.en.md`,
+  dann `02-user-doc.md`. Vorher fest `02-user-doc.md`.
+- Benötigt `local_elediaai_core` 1.14.7 (2026120901).
+- Tests: `help_access_test` → `doc_access_provider_test`; neues Behat
+  `help.feature` (Kurs, de/en).
+
+## [1.6.11] – 2026-12-01
+
+### Geändert
+
+- **Handbuch nach DevFlow-Vertrag** (ai_suite#296). Der Inhalt von
+  `docs/user_manual.md` ist in `docs/02-user-doc.md` aufgegangen; die Hilfeseite
+  (`help.php`) liest jetzt diese Datei. Damit zeigen Hilfeseite, das Handbuch an der
+  Kachel (`doc.php` des Kerns) und das MCP-Werkzeug zur Plugin-Dokumentation
+  (#266) dasselbe Dokument. Die Vorlagenabschnitte aus DevFlow
+  („Verwendung“, „Feature-Vorlage“, „Regeln“), die `doc.php` bisher mit
+  anzeigte, sind entfallen.
+- Tabelle „Indexstatus einer Aktivität“: „Nichts zu indizieren“, „Unbekannt“
+  und „Verborgen“ sind erklärt statt „wie bisher“.
+- `docs/submission-draft.md` (Stand 0.12.1) entfallen; die noch gültigen Punkte
+  stehen als `task01` in `docs/04-tasks.md`; die beantworteten Klärungen q05
+  und q07 sind dort entfernt. In `docs/` stehen nur noch
+  DevFlow-Dokumente und die drei Vertragsdokumente.
+- `release/free-docs-include.txt` führt `02-user-doc.md` statt
+  `user_manual.md`.
+
+## [1.6.10] – 2026-11-28
+
+### Geändert
+
+- Abschalter der Suite vollständig wirksam: Neuer Helfer `local\suite_switch`
+  (Feature `sources`), die vier bestehenden Abfragen laufen darüber. Zusätzlich
+  gesperrt: die Dienste `set_activity_selection` und
+  `set_activity_selection_bulk`, das Feld im Aktivitätsformular und sein
+  Speichern, die Kursmarkierung im Kursformular, `reindex.php` (im Admin-Baum
+  verborgen), die Indexierungstafel auf der Einstellungsseite, das Einreihen
+  durch `course_state::queue_divergent_reconciles()`/
+  `queue_pending_ingestions()` (Einstellungs-Callbacks, Reindex-Seite),
+  `reconcile_all_task` und `status_sync_task`.
+  Begründung: Der Hilfetext verspricht, dass die Funktion abgeschaltet auf der
+  ganzen Website weg ist; bisher liefen Auswahl über die API und die ganze
+  Indexierung weiter.
+- Die Observer reihen auch bei abgeschalteter Funktion weiter ein;
+  `ingest_module_task`, `reconcile_course_task` und `converge_undecided_task`
+  stellen sich dann über `local\deferral` um sechs Stunden zurück, statt zu
+  senden oder verworfen zu werden. So geht keine Inhaltsänderung und kein
+  gelöschter Unterinhalt verloren. Je Modul bzw. Kurs wartet höchstens ein
+  Auftrag (Dublettenprüfung beim Einreihen und beim Zurückstellen).
+- Alle Löschpfade bleiben an (Modul/Kurs gelöscht, Lösch-Queue, Aufräumen,
+  altes Ziel leeren): sonst blieben gelöschte Inhalte im Index.
+
+### Behoben
+
+- LiteRAG in der Suite oder über seine Notabschaltung abgeschaltet
+  (`local_literag\local\config::is_disabled()`): `literag_sink` sendete
+  weiter und bekam 503. Jetzt gilt das Ziel als nicht eingerichtet und sendet nichts
+  (`is_paused()`, neuer String `sink_literag_disabled`); eingereihte
+  Löschungen bleiben ohne verbrauchten Versuch offen. `cleanup_task` vergisst
+  den Stand verwaister Module in dieser Lage nicht mehr, und Aufnahme-/
+  Abgleichsaufträge stellen sich zurück, statt eine Entfernung als erledigt zu
+  verbuchen.
+
+## [1.6.9] – 2026-11-28
+
+### Behoben
+
+- Aktivitätenliste (ai_suite#305, lehren 29 und Nachträge): nicht unterstützte
+  Aktivitäten traten über `opacity: 0.55` zurück – der Typ stand hell bei
+  3,82:1 (#7a7d82), dunkel bei 3,05:1 (#5c616a). Jetzt über die Farbe:
+  Name und Typ in `--eai-muted`, keine Deckkraft; die Bootstrap-Klasse
+  `text-muted` (mit `!important`) ist aus der Vorlage genommen. Gemessen hell
+  5,50:1, dunkel 7,49:1.
+- Lange Abschnittsnamen ohne Leerzeichen brechen um
+  (`.les-activities-section-name`: `min-width: 0; overflow-wrap: anywhere`);
+  bei 360 px keine waagerechte Verschiebung mehr.
+- Aktivitätszeilen auf dem Telefon: Vorschau, Abzeichen und Schalter standen
+  in der Zeile des Namens, der Name schrumpfte auf zwei Zeichen, „Probelauf“
+  lag auf ihm (Nebenfund bei 360 px). `.les-activity` bricht um, der Name hat
+  eine Grundbreite von 10rem.
+- Trennlinie und Hover-Fläche aus Token (`--eai-line`, `--eai-sunk`) statt
+  fester Schwarzwerte.
+
+## [1.6.8] – 2026-11-28
+
+### Geändert
+
+- Der Admin-Link auf die Neuindexierung heißt nach dem Suite-Schema `eLeDia.ai | <Kachelname>` „eLeDia.ai | KI-Quellen: Neu indexieren“ statt „Kursinhalte neu indexieren“ (neuer String `reindex_admin`, verwendet in `settings.php`). `reindex` bleibt Seitentitel von reindex.php; `pluginname` und technische Namen unverändert.
+
+## [1.6.7] – 2026-11-27
+
+### Geändert
+
+- Suite-Kachel in der Gruppe „Material und Quellen“ (`purpose` statt `audience`, local_elediaai_core 1.6.0).
+
+## [1.6.6] – 2026-11-27
+
+### Geändert
+
+- Schreibweise der Namen vereinheitlicht: „KI-“ mit Bindestrich (z. B. „KI-Quellen“ statt „KI Quellen“), wie bei den übrigen Plugins der Suite. Nur die deutschen Sprachstrings und die Doku; technische Namen unverändert.
+
+## [1.6.5] – 2026-11-26
+
+### Entfernt
+
+- Anbindung an den Wegweiser entfernt: `classes/elediaai_guide/guide_provider.php`
+  und die `guide_*`-Sprachstrings sind entfallen. Der Wegweiser
+  (`local_elediaai_guide`) wurde aus der Suite genommen; die
+  Nutzerdokumentation steht in `docs/02-user-doc.md`.
+
 ## [1.6.4] – 2026-11-26
 
 ### Behoben

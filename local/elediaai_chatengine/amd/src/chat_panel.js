@@ -27,6 +27,12 @@
  * hooks {@see ChatPanel#bindPlacement} and {@see ChatPanel#handlePlacementAction},
  * rather than by keeping a second copy of the parts above.
  *
+ * How an answer is shown is a documented extension point as well (feat10,
+ * task06; docs/contract.md): {@see ChatPanel#messageTemplate},
+ * {@see ChatPanel#assistantContext}, {@see ChatPanel#assistantRendered} and
+ * {@see ChatPanel#latestAssistantChanged}. A placement overrides those, not
+ * appendAssistant() or appendMessage().
+ *
  * Every CSS hook carries a placement-supplied prefix, so a surface keeps its
  * own styling and its own Behat selectors while sharing the behaviour.
  *
@@ -82,8 +88,28 @@ const OUTLINE_OPEN_MAX = 6;
  */
 const NEW_THREAD = 'new';
 
+/**
+ * How long a stopped stream is still read for its closing frame, in ms.
+ *
+ * The server notices the stop at the next fragment and closes the turn with a
+ * `final` frame naming the conversation it was stored in (feat10). A backend
+ * that sends nothing for longer is cut off after this time.
+ */
+const STOP_GRACE_MS = 5000;
+
 /** @var {object} Cached localised strings. */
 const strings = {};
+
+/**
+ * The answer each bubble context stands for (feat10, task06).
+ *
+ * Kept beside the context rather than as a second argument only, so that a
+ * placement overriding appendMessage(context) and forwarding the context
+ * alone still gets the answer hooks called.
+ *
+ * @type {WeakMap<object, object>}
+ */
+const TURNS = new WeakMap();
 
 /** @var {Array} Strings to preload: [property, key]. */
 const STRING_DEFS = [
@@ -101,6 +127,9 @@ const STRING_DEFS = [
     ['clearconfirm', 'clearconfirm'],
     ['cleared', 'cleared'],
     ['clearfailed', 'error_clearfailed'],
+    ['stop', 'stop'],
+    ['stopped', 'stopped'],
+    ['jumplatest', 'jumplatest'],
 ];
 
 /** @var {string} Focusable selector for the focus trap. */
@@ -116,6 +145,28 @@ const EXPAND_ICONS = {
     compress: '<path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/>',
 };
 /* eslint-enable max-len */
+
+/** @var {string} The stop button's icon (lucide square), for markup that does not bring one. */
+const STOP_ICON = '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none"'
+    + ' stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
+    + ' focusable="false" class="lucide"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>';
+
+/**
+ * A fresh key for one turn, so the person can stop it (feat10).
+ *
+ * Letters and digits only, well inside the 40 characters the engine accepts.
+ * It only has to tell this person's turns apart: the server files a wish to
+ * stop under the person as well as under the key.
+ *
+ * @return {string}
+ */
+const newTurnKey = () => {
+    let key = Date.now().toString(36);
+    while (key.length < 24) {
+        key += Math.random().toString(36).slice(2);
+    }
+    return key.slice(0, 32);
+};
 
 /**
  * One chat panel.
@@ -149,6 +200,23 @@ export class ChatPanel {
         this.expanded = false;
         this.expandHome = null;
         this.expandPlaceholder = null;
+        // The turn in flight, for stopping it (feat10): the key it was sent
+        // with and what stopping it has to undo on this side.
+        this.turnKey = '';
+        this.stopHandler = null;
+        // Resolves once a stopped stream has delivered its closing frame, or
+        // was cut off; the next turn waits for it (feat10).
+        this.stopSettling = null;
+        // Whether the reader scrolled away from the newest text (feat10):
+        // then arriving text no longer moves the view.
+        this.holding = false;
+        this.lastScrollTop = 0;
+        // Which scroller lastScrollTop was read from: the page or the
+        // transcript itself. Only positions of the same one compare.
+        this.lastScrollPage = null;
+        this.restoring = false;
+        // The newest answer's bubble, for latestAssistantChanged() (feat10).
+        this.latestAssistant = null;
 
         this.panel = root.querySelector('[data-region="panel"]');
         this.window = root.querySelector('.' + this.prefix + '-window') || this.panel;
@@ -161,9 +229,30 @@ export class ChatPanel {
         this.expandButton = root.querySelector('[data-action="expand"]');
 
         this.showNoticeOnce();
+        this.prefetchBubbleTemplates();
         this.bind();
         this.bindPlacement();
         this.restoreThread();
+    }
+
+    /**
+     * Load the bubble templates before the first turn needs them (1.8.1).
+     *
+     * The question and the bubble an answer streams into are rendered from
+     * templates the page does not carry. Fetched on first use, that request
+     * leaves after the stream of the same turn and waits behind it on a server
+     * that answers one request at a time, or has no worker left: the first
+     * answer then only appears once it is complete, and the question with it.
+     * Fetched here, they are in the browser before anything is sent.
+     *
+     * @return {void}
+     */
+    prefetchBubbleTemplates() {
+        const names = [
+            this.messageTemplate({isuser: true}),
+            this.messageTemplate({isassistant: true, islive: true})
+        ].filter((name, index, all) => !!name && all.indexOf(name) === index);
+        Templates.prefetchTemplates(names);
     }
 
     /**
@@ -211,6 +300,14 @@ export class ChatPanel {
                 e.preventDefault();
                 this.send();
             });
+            // The markup ships "Send" disabled, so a click before this module
+            // took over cannot submit the form natively (task10). Armed here,
+            // once the submit handler is in place; a field the placement
+            // rendered disabled (no consent yet, preview) keeps it disabled.
+            const send = this.composer.querySelector('[data-action="send"]');
+            if (send) {
+                send.disabled = this.input ? this.input.disabled : false;
+            }
         }
 
         if (this.input) {
@@ -239,6 +336,15 @@ export class ChatPanel {
             }
         };
         document.addEventListener('keydown', this.onModalKeydown);
+
+        // Where the reader is, so arriving text can leave them there (feat10).
+        if (this.log) {
+            this.log.addEventListener('scroll', () => this.noteScroll(), {passive: true});
+        }
+        // A transcript that grows with the page instead of scrolling itself
+        // (the chat activity and the scenario in the page) is read by
+        // scrolling the page.
+        window.addEventListener('scroll', () => this.noteScroll(), {passive: true});
     }
 
     /**
@@ -263,6 +369,8 @@ export class ChatPanel {
             case 'send': this.send(); break;
             case 'expand': this.toggleExpanded(); break;
             case 'clear': this.clearConversation(el); break;
+            case 'stop': this.stopTurn(); break;
+            case 'jump-latest': this.jumpToLatest(); break;
             case 'copy': this.copyAnswer(el); break;
             case 'retry': this.retry(el); break;
             case 'confirm-resume': this.resolveConfirmation(el, 'confirm'); break;
@@ -524,14 +632,31 @@ export class ChatPanel {
     /**
      * Resize the textarea to fit its content, bounded by CSS max-height.
      *
+     * scrollHeight is content plus padding, without the border. Under
+     * border-box (Moodle's default) the height set here includes the border,
+     * so a field with a border -- the tutor gives it 1 px outside the hero --
+     * came out that much too low inside and showed a scrollbar while empty.
+     * The border (offsetHeight - clientHeight, measured at height auto) is
+     * added; under content-box the padding is taken off instead. 160 px stays
+     * the outer limit, as max-height in the stylesheet; beyond it the field
+     * scrolls as intended.
+     *
      * @return {void}
      */
     autoGrow() {
         if (!this.input) {
             return;
         }
-        this.input.style.height = 'auto';
-        this.input.style.height = Math.min(this.input.scrollHeight, 160) + 'px';
+        const input = this.input;
+        input.style.height = 'auto';
+        const style = window.getComputedStyle(input);
+        let height = input.scrollHeight;
+        if (style.boxSizing === 'border-box') {
+            height += input.offsetHeight - input.clientHeight;
+        } else {
+            height -= (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+        }
+        input.style.height = Math.min(height, 160) + 'px';
     }
 
     /**
@@ -546,6 +671,7 @@ export class ChatPanel {
      */
     setBusy(busy) {
         this.busy = busy;
+        this.toggleStop(busy);
         const send = this.panel.querySelector('[data-action="send"]');
         if (!send) {
             return;
@@ -555,6 +681,134 @@ export class ChatPanel {
         } else {
             send.removeAttribute('aria-disabled');
         }
+    }
+
+    /**
+     * Whether this placement switched one of the engine's features off.
+     *
+     * From `disabledfeatures` in the configuration (`output\chat_panel`):
+     * `stop` (no stop button) and `scrollhold` (the transcript always follows
+     * the newest text, as before feat10).
+     *
+     * @param {string} name The feature.
+     * @return {boolean}
+     */
+    isFeatureDisabled(name) {
+        const list = (this.config && this.config.disabledfeatures) || [];
+        return Array.isArray(list) && list.indexOf(name) !== -1;
+    }
+
+    /**
+     * Offer the stop button while an answer is being produced (feat10).
+     *
+     * A control of its own next to "Send", rather than "Send" turning into
+     * it: the send button keeps saying what it said before - not available
+     * while a turn is in flight (aria-disabled) - and keeps the keyboard focus
+     * where the person left it. Markup that brings no stop button (a placement
+     * with its own composer) gets one, so every surface behaves alike.
+     *
+     * @param {boolean} show Whether a turn is in flight.
+     * @return {void}
+     */
+    toggleStop(show) {
+        if (!this.panel || this.isFeatureDisabled('stop')) {
+            return;
+        }
+        let stop = this.panel.querySelector('[data-action="stop"]');
+        if (!stop && show) {
+            stop = this.createStopButton();
+        }
+        if (!stop) {
+            return;
+        }
+        if (show) {
+            stop.removeAttribute('hidden');
+            return;
+        }
+        const hadFocus = document.activeElement === stop;
+        stop.setAttribute('hidden', 'hidden');
+        // A control that disappears must not take the keyboard with it.
+        if (hadFocus && this.input) {
+            this.input.focus();
+        }
+    }
+
+    /**
+     * Build the stop button for markup that brings none.
+     *
+     * @return {HTMLElement|null} The button, placed before "Send"; null without one.
+     */
+    createStopButton() {
+        const send = this.panel.querySelector('[data-action="send"]');
+        if (!send || !send.parentNode) {
+            return null;
+        }
+        const stop = document.createElement('button');
+        stop.type = 'button';
+        stop.className = this.prefix + '-stop';
+        stop.setAttribute('data-action', 'stop');
+        stop.setAttribute('aria-label', strings.stop || '');
+        stop.setAttribute('title', strings.stop || '');
+        stop.setAttribute('hidden', 'hidden');
+        stop.innerHTML = STOP_ICON;
+        send.parentNode.insertBefore(stop, send);
+        return stop;
+    }
+
+    /**
+     * Stop the answer that is being produced (feat10).
+     *
+     * On this side at once: no further text is shown, what arrived stays in
+     * the transcript marked as stopped, and the composer is ready. The server
+     * is told as well when the turn was sent with a key, and stores the turn
+     * the same way; a placement whose endpoint takes no key is only stopped
+     * here, its answer is still stored complete.
+     *
+     * @return {void}
+     */
+    stopTurn() {
+        const handler = this.stopHandler;
+        this.stopHandler = null;
+        if (!this.busy || typeof handler !== 'function') {
+            return;
+        }
+        handler();
+    }
+
+    /**
+     * What every stopped turn does after its transport has been cut.
+     *
+     * @param {string} turnkey The key the turn was sent with, '' when none.
+     * @return {void}
+     */
+    afterStop(turnkey) {
+        if (turnkey) {
+            Ajax.call([{
+                methodname: this.methods().abort || 'local_elediaai_chatengine_abort_turn',
+                args: {component: this.component, instanceid: this.instanceid, turnkey: turnkey}
+            }])[0].catch(() => null);
+        }
+        this.setStatus(strings.stopped || '');
+        if (this.input) {
+            this.input.focus();
+        }
+    }
+
+    /**
+     * The text received so far, as the live bubble showed it.
+     *
+     * Built by the live renderer, which turns the model's text into text
+     * nodes only - so the result is safe to hand on as markup.
+     *
+     * @param {string} text The raw text received.
+     * @return {string} HTML.
+     */
+    partialHtml(text) {
+        const holder = document.createElement('div');
+        if (text) {
+            renderLiveMarkdown(holder, text);
+        }
+        return holder.innerHTML;
     }
 
     /**
@@ -590,6 +844,8 @@ export class ChatPanel {
         this.input.value = '';
         this.autoGrow();
         this.clearError();
+        // A turn the person sends brings the view to it, wherever they were.
+        this.holding = false;
         this.appendUser(message);
         this.dispatch(message);
     }
@@ -602,13 +858,14 @@ export class ChatPanel {
      * submission lifecycle — points at its own here instead of reimplementing
      * the panel around it.
      *
-     * @return {object} Method names keyed by send, history and clear.
+     * @return {object} Method names keyed by send, history, clear and abort.
      */
     methods() {
         return {
             send: 'local_elediaai_chatengine_send_message',
             history: 'local_elediaai_chatengine_load_history',
             clear: 'local_elediaai_chatengine_clear_conversation',
+            abort: 'local_elediaai_chatengine_abort_turn',
         };
     }
 
@@ -639,6 +896,10 @@ export class ChatPanel {
      *
      * A placement that adds backend hints overrides this and merges its own.
      *
+     * `turnkey` lets the person stop the turn on the server too (feat10). A
+     * placement whose endpoint accepts it passes `this.turnKey` on; one that
+     * leaves it out is stopped in the browser only.
+     *
      * @param {string} message The user message.
      * @return {object} Web service arguments.
      */
@@ -649,6 +910,7 @@ export class ChatPanel {
             message: message,
             threadid: this.threadId || 0,
             newthread: this.pendingNewThread ? 1 : 0,
+            turnkey: this.turnKey || '',
         };
     }
 
@@ -661,6 +923,8 @@ export class ChatPanel {
      */
     dispatch(message, extra) {
         const generation = this.resetGeneration;
+        this.turnKey = newTurnKey();
+        this.stopHandler = null;
         this.setBusy(true);
         this.showTyping();
         this.setStatus(strings.thinking);
@@ -669,11 +933,21 @@ export class ChatPanel {
         // incrementally and a placement that has an endpoint for it; anything
         // else, and any failure before the first fragment, falls back to the
         // buffered call.
-        if (this.config.streaming && this.streamUrl() && window.ReadableStream && window.fetch) {
-            this.dispatchStreaming(message, extra, generation);
+        const go = () => {
+            if (this.config.streaming && this.streamUrl() && window.ReadableStream && window.fetch) {
+                this.dispatchStreaming(message, extra, generation);
+                return;
+            }
+            this.dispatchBuffered(message, extra, generation);
+        };
+        // A stopped stream may still be telling which conversation it was
+        // stored in. The first turn after "new conversation" opens one; a turn
+        // sent before that is known would open yet another (feat10).
+        if (this.stopSettling) {
+            this.stopSettling.then(go);
             return;
         }
-        this.dispatchBuffered(message, extra, generation);
+        go();
     }
 
     /**
@@ -698,6 +972,28 @@ export class ChatPanel {
         this.liveTargetText = '';
         let text = '';
         let settled = false;
+        // Stopping ends the turn on this side at once. A turn sent with a key
+        // is stopped on the server too, which closes it with a `final` frame
+        // naming the conversation: the stream is read on for that frame only,
+        // nothing of it is shown. Without a key, or when that frame does not
+        // come in time, stopping cuts the connection (feat10).
+        let stopped = false;
+        let settleStop = null;
+        let graceTimer = null;
+        const controller = window.AbortController ? new window.AbortController() : null;
+        const sentKey = args.turnkey ? String(args.turnkey) : '';
+        const endStop = () => {
+            if (graceTimer) {
+                window.clearTimeout(graceTimer);
+                graceTimer = null;
+            }
+            if (settleStop) {
+                const resolve = settleStop;
+                settleStop = null;
+                this.stopSettling = null;
+                resolve();
+            }
+        };
 
         const finish = () => {
             this.hideTyping();
@@ -722,6 +1018,12 @@ export class ChatPanel {
             return Promise.resolve(render()).then((node) => {
                 if (streamed) {
                     streamed.remove();
+                    // The answer was already on screen: its finished form takes
+                    // the streamed bubble's place without arriving a second time
+                    // (#270, it used to fade in and rise again).
+                    if (node) {
+                        node.classList.add(this.prefix + '-msg--settled');
+                    }
                 }
                 if (opening && !streamed) {
                     opening.then((late) => {
@@ -738,12 +1040,42 @@ export class ChatPanel {
             });
         };
 
-        fetch(this.streamUrl(), {
+        this.stopHandler = () => {
+            if (settled) {
+                return;
+            }
+            settled = true;
+            stopped = true;
+            if (sentKey && controller) {
+                this.stopSettling = new Promise((resolve) => {
+                    settleStop = resolve;
+                });
+                graceTimer = window.setTimeout(() => {
+                    graceTimer = null;
+                    controller.abort();
+                    endStop();
+                }, STOP_GRACE_MS);
+            } else if (controller) {
+                controller.abort();
+            }
+            finish();
+            const received = text;
+            replaceLive(() => this.appendAssistant(
+                this.partialHtml(received), [], false, null, '', received !== '', 0, true
+            ));
+            this.afterStop(sentKey);
+        };
+
+        const request = {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
             body: params.toString(),
             credentials: 'same-origin'
-        }).then((response) => {
+        };
+        if (controller) {
+            request.signal = controller.signal;
+        }
+        fetch(this.streamUrl(), request).then((response) => {
             if (!response.ok || !response.body) {
                 throw new Error('stream unavailable');
             }
@@ -752,6 +1084,17 @@ export class ChatPanel {
             let buffer = '';
 
             const pump = () => reader.read().then(({done, value}) => {
+                if (stopped) {
+                    // Stopped: nothing more is shown, only the conversation the
+                    // server stored the turn in is taken from its closing frame.
+                    return this.readStopped(done, value, decoder, buffer, generation, endStop, (rest) => {
+                        buffer = rest;
+                        return pump();
+                    });
+                }
+                if (settled && !done) {
+                    return null;
+                }
                 if (done) {
                     if (!settled) {
                         finish();
@@ -790,7 +1133,9 @@ export class ChatPanel {
                                 data.iserror,
                                 data.confirmation || null,
                                 data.origin || '',
-                                data.aigenerated
+                                data.aigenerated,
+                                data.messageid,
+                                data.aborted
                             ));
                         } else if (parsed.event === 'error') {
                             settled = true;
@@ -809,6 +1154,10 @@ export class ChatPanel {
 
             return pump();
         }).catch(() => {
+            if (stopped) {
+                endStop();
+                return;
+            }
             if (settled) {
                 return;
             }
@@ -817,6 +1166,46 @@ export class ChatPanel {
             replaceLive(() => null);
             this.dispatchBuffered(message, extra, generation);
         });
+    }
+
+    /**
+     * Read a stopped stream on until its closing frame (feat10).
+     *
+     * Fragments are dropped. The `final` frame, which the server sends with
+     * `aborted` once it noticed the stop, names the conversation the turn was
+     * stored in: the first turn after "new conversation" opened it, and the
+     * next turn has to continue it rather than open another one. Then the
+     * connection is closed.
+     *
+     * @param {boolean} done Whether the stream has ended.
+     * @param {Uint8Array} value The chunk read.
+     * @param {TextDecoder} decoder The stream's decoder.
+     * @param {string} buffer What is left of the previous chunk.
+     * @param {number} generation resetGeneration when the turn was sent.
+     * @param {Function} endStop Ends the wait for the closing frame.
+     * @param {Function} next Reads on, given what is left of the buffer.
+     * @return {Promise|null}
+     */
+    readStopped(done, value, decoder, buffer, generation, endStop, next) {
+        if (done) {
+            endStop();
+            return null;
+        }
+        let rest = buffer + decoder.decode(value, {stream: true});
+        let split = rest.indexOf('\n\n');
+        while (split !== -1) {
+            const parsed = this.parseFrame(rest.slice(0, split));
+            rest = rest.slice(split + 2);
+            if (parsed && parsed.event === 'final') {
+                this.rememberThread(parsed.data.threadid, generation);
+            }
+            if (parsed && (parsed.event === 'final' || parsed.event === 'error' || parsed.event === 'done')) {
+                endStop();
+                return null;
+            }
+            split = rest.indexOf('\n\n');
+        }
+        return next(rest);
     }
 
     /**
@@ -879,7 +1268,7 @@ export class ChatPanel {
         this.liveFrame = window.requestAnimationFrame(() => {
             this.liveFrame = null;
             renderLiveMarkdown(this.liveTarget, this.liveTargetText);
-            this.scrollToBottom();
+            this.followLatest();
         });
 
         return node;
@@ -946,6 +1335,10 @@ export class ChatPanel {
             isassistant: true,
             html: '',
             sendername: this.config.persona || '',
+            // Named like on every finished answer: the live bubble carries
+            // the same copy button, and an unnamed button is an axe failure
+            // for as long as the answer streams.
+            copylabel: strings.copy,
             islive: true
         }).then((node) => {
             if (node) {
@@ -969,10 +1362,30 @@ export class ChatPanel {
         this.showTyping();
         this.setStatus(strings.thinking);
 
+        const args = Object.assign(this.turnArgs(message), extra || {});
+        const sentKey = args.turnkey ? String(args.turnkey) : '';
+        // A buffered call cannot be cut: stopping drops its answer here, and
+        // the server, told through abort_turn, stores it marked (feat10).
+        let stopped = false;
+        this.stopHandler = () => {
+            stopped = true;
+            this.hideTyping();
+            this.setBusy(false);
+            this.setStatus('');
+            this.appendAssistant('', [], false, null, '', false, 0, true);
+            this.afterStop(sentKey);
+        };
+
         Ajax.call([{
             methodname: this.methods().send,
-            args: Object.assign(this.turnArgs(message), extra || {})
+            args: args
         }])[0].then((response) => {
+            if (stopped) {
+                // The answer is not shown, but the conversation it was stored
+                // in is the one the next turn continues.
+                this.rememberThread(response.threadid, generation);
+                return null;
+            }
             this.hideTyping();
             this.setBusy(false);
             this.setStatus('');
@@ -983,9 +1396,14 @@ export class ChatPanel {
                 response.iserror,
                 response.confirmation || null,
                 response.origin || '',
-                response.aigenerated
+                response.aigenerated,
+                response.messageid,
+                response.aborted
             );
         }).catch((error) => {
+            if (stopped) {
+                return null;
+            }
             this.hideTyping();
             this.setBusy(false);
             this.setStatus('');
@@ -1141,6 +1559,7 @@ export class ChatPanel {
                 }
                 return null;
             }
+            this.restoring = true;
             const rendered = (response.messages || []).reduce(
                 // A restored assistant turn goes through the same builder as a
                 // fresh one, so the citations and the origin badge are decided
@@ -1152,7 +1571,10 @@ export class ChatPanel {
                         return null;
                     }
                     return item.role === 'assistant'
-                        ? this.appendAssistant(item.html, item.sources || [], false, null, item.origin || '', item.aigenerated)
+                        ? this.appendAssistant(
+                            item.html, item.sources || [], false, null, item.origin || '', item.aigenerated, item.messageid,
+                            item.aborted
+                        )
                         : this.appendMessage({
                             isuser: true,
                             sendername: strings.you,
@@ -1164,6 +1586,7 @@ export class ChatPanel {
                 Promise.resolve()
             );
             return rendered.then(() => {
+                this.restoring = false;
                 if (generation !== this.resetGeneration) {
                     return null;
                 }
@@ -1179,6 +1602,7 @@ export class ChatPanel {
             this.raiseLiveRegion();
             return null;
         }).catch((error) => {
+            this.restoring = false;
             // The transcript still has to start announcing, or the panel would
             // stay silent for a screen reader after a failed restore.
             this.raiseLiveRegion();
@@ -1283,9 +1707,14 @@ export class ChatPanel {
      * @param {object|null} confirmation Optional confirmation card payload.
      * @param {string} origin Answer origin: grounded or general.
      * @param {boolean} aigenerated Whether a model wrote it (Art. 50 Abs. 2).
+     * @param {number} [messageid] Stable id of the stored answer (feat10), the
+     *     same for a fresh, a streamed and a restored answer; 0 or absent when
+     *     none was stored. Set as data-messageid on the bubble.
+     * @param {boolean} [aborted] Whether the person stopped this answer while it
+     *     was produced (feat10); the bubble is then marked as stopped.
      * @return {Promise}
      */
-    appendAssistant(html, sources, iserror, confirmation, origin, aigenerated) {
+    appendAssistant(html, sources, iserror, confirmation, origin, aigenerated, messageid, aborted) {
         const mappedSources = (sources || []).map((s, i) => ({
             num: i + 1,
             title: s.title,
@@ -1318,7 +1747,7 @@ export class ChatPanel {
         // citations still identify a grounded turn on their own.
         const originknown = !!origin || mappedSources.length > 0;
 
-        return this.appendMessage({
+        const context = {
             isassistant: true,
             sendername: this.config.persona || '',
             html: html,
@@ -1326,6 +1755,8 @@ export class ChatPanel {
             hasconfirmation: !!confirm,
             confirmation: confirm,
             aigenerated: !!aigenerated,
+            messageid: parseInt(messageid || 0, 10) || 0,
+            aborted: !!aborted,
             sources: visibleSources,
             hassources: visibleSources.length > 0,
             showmcpbadge: !iserror && ismcp,
@@ -1333,7 +1764,86 @@ export class ChatPanel {
             grounded: grounded,
             copylabel: strings.copy,
             retrylabel: strings.retry
-        });
+        };
+        // What a placement may know about the answer, the same for a fresh,
+        // a streamed and a restored one (feat10, task06).
+        const turn = {
+            messageid: context.messageid,
+            origin: origin || '',
+            sources: (sources || []).slice(),
+            aigenerated: !!aigenerated,
+            aborted: !!aborted,
+            iserror: !!iserror,
+            fromhistory: !!this.restoring
+        };
+        const rendered = this.assistantContext(context, turn) || context;
+        TURNS.set(rendered, turn);
+        return this.appendMessage(rendered, turn);
+    }
+
+    /**
+     * Erweiterungspunkt, stabil (feat10): the template a bubble is rendered with.
+     *
+     * Called for every bubble - questions, answers, the bubble an answer
+     * streams into. A placement returns a template of its own that extends
+     * `local_elediaai_chatengine/message` and fills its blocks
+     * (`answersources`, `answeractions`, `answerfooter`); `context.isassistant`
+     * tells answers from questions.
+     *
+     * @param {object} context The template context (read only here).
+     * @return {string} The template name; the engine's own by default.
+     */
+    /* eslint-disable-next-line no-unused-vars */
+    messageTemplate(context) {
+        return 'local_elediaai_chatengine/message';
+    }
+
+    /**
+     * Erweiterungspunkt, stabil (feat10): the template context of an answer.
+     *
+     * Called once per answer before it is rendered - fresh, streamed (the
+     * finished answer) and restored alike. A placement adds the values its
+     * template blocks need, or changes the engine's, and returns the context.
+     *
+     * @param {object} context The context the engine built.
+     * @param {object} turn {messageid, origin, sources, aigenerated, aborted, iserror, fromhistory}.
+     * @return {object} The context to render; the given one by default.
+     */
+    /* eslint-disable-next-line no-unused-vars */
+    assistantContext(context, turn) {
+        return context;
+    }
+
+    /**
+     * Erweiterungspunkt, stabil (feat10): an answer's bubble is in the transcript.
+     *
+     * Called after the bubble was inserted and the filters were told, for the
+     * same answers as assistantContext(). A placement binds what its blocks
+     * rendered here.
+     *
+     * @param {HTMLElement} node The bubble (`[data-region="message"]`).
+     * @param {object} turn As for assistantContext().
+     * @return {void}
+     */
+    /* eslint-disable-next-line no-unused-vars */
+    assistantRendered(node, turn) {
+        // Nothing by default.
+    }
+
+    /**
+     * Erweiterungspunkt, stabil (feat10): another answer became the newest one.
+     *
+     * Called after assistantRendered() for every answer added at the end of
+     * the transcript, and with `node` null when the transcript was emptied. A
+     * placement that offers actions on the newest answer only moves them here.
+     *
+     * @param {HTMLElement|null} node The newest answer's bubble, or null.
+     * @param {HTMLElement|null} previous The one before, or null.
+     * @return {void}
+     */
+    /* eslint-disable-next-line no-unused-vars */
+    latestAssistantChanged(node, previous) {
+        // Nothing by default.
     }
 
     /**
@@ -1400,9 +1910,12 @@ export class ChatPanel {
      * Render and append a bubble.
      *
      * @param {object} context Template context.
+     * @param {object} [turn] The answer this bubble shows, from appendAssistant()
+     *     (feat10); with it the answer hooks are called.
      * @return {Promise}
      */
-    appendMessage(context) {
+    appendMessage(context, turn) {
+        turn = turn || TURNS.get(context) || null;
         context.prefix = this.prefix;
         // Art. 50 Abs. 2 (#52): a model's turn says so in the DOM, live or
         // restored. Only what the server flagged; an error, a simulated answer
@@ -1412,7 +1925,7 @@ export class ChatPanel {
         if (context.avatarurl === undefined) {
             context.avatarurl = this.config.avatarurl || '';
         }
-        return Templates.render('local_elediaai_chatengine/message', context).then((html) => {
+        return Templates.render(this.messageTemplate(context), context).then((html) => {
             const fragment = document.createElement('div');
             fragment.innerHTML = html.trim();
             // Select the wrapper explicitly rather than taking the first child,
@@ -1436,7 +1949,13 @@ export class ChatPanel {
             // wird nicht gesetzt -- beim Neuladen fiel deshalb der ganze
             // wiederhergestellte Verlauf durch.
             this.notifyContentUpdated(node);
-            this.scrollToBottom();
+            this.followLatest();
+            if (turn) {
+                this.assistantRendered(node, turn);
+                const previous = this.latestAssistant || null;
+                this.latestAssistant = node;
+                this.latestAssistantChanged(node, previous);
+            }
             return node;
         }).catch(Notification.exception);
     }
@@ -1511,6 +2030,7 @@ export class ChatPanel {
             });
         }
         const label = el.getAttribute('data-message') || el.textContent.trim();
+        this.holding = false;
         this.appendMessage({isuser: true, text: label, sendername: strings.you});
         this.dispatch(label, {pendingdecision: decision});
     }
@@ -1554,7 +2074,7 @@ export class ChatPanel {
         }
         this.typingEl.appendChild(bubble);
         this.log.appendChild(this.typingEl);
-        this.scrollToBottom();
+        this.followLatest();
     }
 
     /**
@@ -1693,6 +2213,11 @@ export class ChatPanel {
                 m.remove();
             }
         });
+        if (this.latestAssistant) {
+            const previous = this.latestAssistant;
+            this.latestAssistant = null;
+            this.latestAssistantChanged(null, previous);
+        }
     }
 
     /**
@@ -1736,6 +2261,217 @@ export class ChatPanel {
         if (this.status) {
             this.status.textContent = text || '';
         }
+    }
+
+    /**
+     * Bring new text into view - unless the reader scrolled away from it (feat10).
+     *
+     * A reader who scrolled up to read an earlier turn keeps their place while
+     * an answer arrives; the "New answer" button offers the way down instead.
+     * A reader at the bottom is followed as before. The announcement of the
+     * finished answer does not depend on any of this: the transcript's live
+     * region says it once, wherever the reader is. A placement that switched
+     * `scrollhold` off is always followed.
+     *
+     * @return {void}
+     */
+    followLatest() {
+        if (this.isFeatureDisabled('scrollhold')) {
+            this.scrollToBottom();
+            return;
+        }
+        if (this.holding) {
+            this.showJump();
+            return;
+        }
+        if (this.scrollsWithPage() && !this.config.pagescroll) {
+            // A transcript that grows with the page was never followed by
+            // moving the page. It is followed now for the turns of this
+            // visit - not while a conversation is restored, which keeps the
+            // page where it opened - and only when the newest text would
+            // leave the view.
+            if (!this.restoring) {
+                this.revealLatest(true);
+            }
+            return;
+        }
+        this.scrollToBottom();
+    }
+
+    /**
+     * Whether the transcript is scrolled by the page rather than by itself.
+     *
+     * @return {boolean}
+     */
+    scrollsWithPage() {
+        return !!this.log && this.log.scrollHeight <= this.log.clientHeight + 1;
+    }
+
+    /**
+     * The newest entry of the transcript.
+     *
+     * @return {Element|null}
+     */
+    latestEntry() {
+        return this.log ? this.log.lastElementChild : null;
+    }
+
+    /**
+     * Bring the newest entry into view by scrolling the page.
+     *
+     * @param {boolean} [onlyIfBelow] Leave the page alone while the entry ends inside the view.
+     * @return {void}
+     */
+    revealLatest(onlyIfBelow) {
+        const last = this.latestEntry();
+        if (!last || !last.scrollIntoView) {
+            return;
+        }
+        if (onlyIfBelow && last.getBoundingClientRect().bottom <= window.innerHeight) {
+            return;
+        }
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        last.scrollIntoView({block: 'end', behavior: reduce ? 'auto' : 'smooth'});
+    }
+
+    /**
+     * Where the reader is: how far scrolled, and how far from the newest text.
+     *
+     * @return {{top: number, distance: number, page: boolean}} Pixels, and whether the page scrolls.
+     */
+    scrollPosition() {
+        if (this.scrollsWithPage()) {
+            const last = this.latestEntry() || this.log;
+            return {
+                top: window.pageYOffset || 0,
+                distance: last.getBoundingClientRect().bottom - window.innerHeight,
+                page: true,
+            };
+        }
+        return {
+            top: this.log.scrollTop,
+            distance: this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight,
+            page: false,
+        };
+    }
+
+    /**
+     * One line of the transcript, the tolerance for "at the bottom".
+     *
+     * @return {number} Pixels.
+     */
+    lineHeight() {
+        const style = window.getComputedStyle(this.log);
+        const height = parseFloat(style.lineHeight);
+        if (!isNaN(height)) {
+            return height;
+        }
+        // "normal" has no pixel value; browsers use about 1.2 font sizes.
+        return (parseFloat(style.fontSize) || 16) * 1.2;
+    }
+
+    /**
+     * Follow the reader's scrolling.
+     *
+     * Holding starts only when the view moves up - the reader's doing, since
+     * following new text only ever moves it down - and ends once the reader
+     * is back within a line of the bottom. Content that shrinks (a streamed
+     * bubble handed over to the finished one) moves the view up too, but it
+     * ends at the bottom and so counts as being there.
+     *
+     * A transcript that outgrows a window of fixed height (the tutor's page)
+     * switches from the page to its own scrollbar: its first own position
+     * starts near the top and is not compared with the page's offset read
+     * before - that was no move of the reader, only a new scroller.
+     *
+     * @return {void}
+     */
+    noteScroll() {
+        if (!this.log) {
+            return;
+        }
+        const position = this.scrollPosition();
+        if (position.distance <= this.lineHeight()) {
+            this.holding = false;
+            this.hideJump();
+        } else if (position.page === this.lastScrollPage && position.top < this.lastScrollTop - 1) {
+            this.holding = true;
+        }
+        this.lastScrollTop = position.top;
+        this.lastScrollPage = position.page;
+    }
+
+    /**
+     * The "New answer" button, built for markup that brings none.
+     *
+     * @return {HTMLElement|null}
+     */
+    jumpButton() {
+        const root = this.panel || this.root;
+        let button = root ? root.querySelector('[data-action="jump-latest"]') : null;
+        if (button || !this.log || !this.log.parentNode) {
+            return button;
+        }
+        button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-sm ' + this.prefix + '-jumplatest';
+        button.setAttribute('data-action', 'jump-latest');
+        button.setAttribute('hidden', 'hidden');
+        button.textContent = strings.jumplatest || '';
+        this.log.parentNode.insertBefore(button, this.log.nextSibling);
+        return button;
+    }
+
+    /**
+     * Offer the way down to the newest text.
+     *
+     * @return {void}
+     */
+    showJump() {
+        const button = this.jumpButton();
+        if (!button) {
+            return;
+        }
+        // Where the page scrolls, the button stays in the view rather than at
+        // the end of the transcript, which is just what the reader left.
+        button.classList.toggle(this.prefix + '-jumplatest--page', this.scrollsWithPage());
+        button.removeAttribute('hidden');
+    }
+
+    /**
+     * Withdraw the "New answer" button.
+     *
+     * A button that had the keyboard hands it to the transcript, which is
+     * focusable, rather than to nothing; the newest message is not focused.
+     *
+     * @return {void}
+     */
+    hideJump() {
+        const root = this.panel || this.root;
+        const button = root ? root.querySelector('[data-action="jump-latest"]') : null;
+        if (!button || button.hasAttribute('hidden')) {
+            return;
+        }
+        const hadFocus = document.activeElement === button;
+        button.setAttribute('hidden', 'hidden');
+        if (hadFocus && this.log) {
+            this.log.focus({preventScroll: true});
+        }
+    }
+
+    /**
+     * Go to the newest text and follow it again.
+     *
+     * @return {void}
+     */
+    jumpToLatest() {
+        this.holding = false;
+        this.hideJump();
+        if (this.scrollsWithPage()) {
+            this.revealLatest(false);
+            return;
+        }
+        this.scrollToBottom();
     }
 
     /**

@@ -52,7 +52,7 @@ final class feature_provider implements feature_provider_contract {
                 description: get_string('suite_feature_desc', 'webservice_elediamcp'),
                 launchurl: new moodle_url('/webservice/elediamcp/configuration.php'),
                 icon: 'plug',
-                audience: registry::AUDIENCE_ADMIN,
+                purpose: registry::PURPOSE_OPERATE,
                 imagename: 'feature_elediamcp',
                 capability: 'moodle/site:config',
                 configurl: new moodle_url('/webservice/elediamcp/configuration.php'),

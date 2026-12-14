@@ -49,6 +49,12 @@ class recluster_questions extends scheduled_task {
      * @return void
      */
     public function execute(): void {
+        // Abgeschaltet: kein KI-Aufruf, kein Fehler. Der naechste Lauf nach
+        // dem Wiedereinschalten holt die neuen Fragen nach.
+        if (\block_elediaai_tutor\local\suite_switch::is_off()) {
+            mtrace('block_elediaai_tutor: the tutor is switched off in the suite, reclustering skipped.');
+            return;
+        }
         if (!recluster_service::is_configured()) {
             mtrace('block_elediaai_tutor: reclustering is not configured (analytics off or no tool name).');
             return;

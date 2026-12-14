@@ -5,6 +5,1042 @@ Format angelehnt an Keep a Changelog. Frühere Stände siehe git log.
 Bis 1.0.22 hieß diese Datei `CHANGELOG.md`; seit der DevFlow-Übernahme heißt
 sie `CHANGES.md`, wie es das Moodle Plugins Directory erwartet.
 
+## [Unreleased]
+
+## [1.5.2] – noch nicht freigegeben
+
+Version 2026121401. Anlass: ai_suite#361 (zu #348). Der KI-Kursautor 1.10.0
+lässt die Gliederung per Kommentar überarbeiten; die Karte „Gliederung
+bestätigen“ kannte das nicht.
+
+### Neu
+
+- Karte des KI-Kursautors: beschriftetes Kommentarfeld (höchstens 1000
+  Zeichen, Zeichenzähler als Statusmeldung) und „Überarbeiten lassen“ neben
+  „Ja, Kurs erzeugen“ und „Verwerfen“. Der Block ruft die neue Funktion
+  `local_elediaai_coursegen_revise_job` direkt auf, nicht über den Agenten.
+- Zustand `revising` („Die Gliederung wird überarbeitet …“): die Karte fragt
+  alle 5 s nach und zeigt danach die neue Fassung. Die Erklärung der KI steht
+  als deren eigene Darstellung gekennzeichnet über der Liste dessen, was sich
+  tatsächlich geändert hat (vom Code gezählt).
+- Liste „Frühere Fassungen“ mit „Diese Fassung wählen“
+  (`local_elediaai_coursegen_restore_job_version`, kein KI-Aufruf), nur
+  solange der Auftrag auf die Bestätigung wartet.
+- Ist die Grenze der Überarbeitungen erreicht, entfallen Feld und
+  Schaltfläche; bestätigen, verwerfen und eine frühere Fassung wählen bleiben.
+- Eine fehlgeschlagene Überarbeitung wird einmal mit Hinweis gezeigt, die
+  Gliederung bleibt unverändert.
+
+### Geändert
+
+- Neues AMD-Modul `chat/course_job_revise` (Überarbeiten, Rückkehr,
+  Kontext der Revision); `course_jobs.js` blieb unter 500 Zeilen.
+- Voraussetzung unverändert: Der Kursautor bleibt optional (`MIN_VERSION`
+  2026120201). Vor 1.10.0 liefert er keinen Revisionsstand; die Karte zeigt
+  dann weder Feld noch Fassungsliste und arbeitet wie bisher.
+
+## [1.5.1] – noch nicht freigegeben
+
+Version 2026121101. Anlass: Christopher am 11.12. nach dem ersten echten Lauf
+auf /test: „Die Formatierung der Analyse muss sich erheblich verbessern.“ Die
+Abschnitte kamen als „1. Frage?“ in normaler Schrift, darunter ein Absatz mit
+Bindestrichen statt einer Liste, lange Sätze, nichts hervorgehoben. Ursache
+zum einen der Prompt (er verlangte nummerierte Abschnitte als Fragen und
+nichts zur Form), zum anderen Moodles klassisches Markdown, das eine
+Aufzählung direkt nach einer nummerierten Zeile nicht als Liste erkennt. Den
+Renderer der Engine behebt ein eigener Branch (nur
+`local_elediaai_chatengine`); der Block wird davon unabhängig robust.
+
+### Geändert
+
+- Prompt (`copilot_prompt`, de/en): feste Markdown-Form mit einem
+  Kernsatz und drei `###`-Abschnitten „Was Lernende beschäftigt“, „Betroffene
+  Kursinhalte“, „Empfohlene Maßnahmen“ (Diagnose, Ort, Handlung; Titel als
+  Aussagen, nicht als Fragen), je 2–4 Punkte, bei den Maßnahmen genau 3, ein
+  Gedanke je Punkt, höchstens 25 Wörter, Thema fett am Anfang, Leerzeilen,
+  keine nummerierten Listen, keine Absätze über zwei Sätze, Sie-Form, kein
+  Codeblock. Auf /test mit gpt-4o sechs von sechs Läufen in dieser Form.
+- Der Prompt enthält jetzt die Kursinhalte (sichtbare Abschnitte und
+  Aktivitäten mit eigener Seite, nur Namen, höchstens 40) als eigenen Block
+  `frame_reference('course_contents')`, damit die Analyse Kursinhalte mit
+  ihrem Namen nennt statt welche zu erfinden.
+- Neu `local\copilot_markdown::tidy()`: bringt die Antwort vor dem Rendern in
+  Form, ohne Wörter zu ändern. Überschriften auf h3/h4 (die Karte ist h2),
+  Leerzeile vor Überschriften und vor einer Liste nach anderem Text (auch nach
+  einer nummerierten Zeile), Codezaun um die ganze Antwort entfernt; Code in
+  Zäunen bleibt unberührt, „am\n3. Oktober“ wird keine Liste.
+- Kennzeichnung als KI-Ausgabe wie in der Suite: mit `local_aitransparency`
+  Herkunftsnachweis (`provenance::record`, mit Anbieter und Eintrag aus
+  `ai_action_register`), maschinenlesbare Markierung und sichtbarer Hinweis
+  mit „Herkunft prüfen“; ohne das Plugin ein eigener Hinweis
+  (`copilot_aigenerated`).
+- Darstellung auf der Seite: eigene Typografie statt der Chat-Stile, aus den
+  Token des Kerns (Boost und theme_elediaai hell/dunkel): Kernsatz mit
+  KI-Akzentlinie, Abschnittstitel fett in Lesegröße, echte Listen mit Einzug,
+  Lesebreite 70 Zeichen.
+- Nach der ersten Analyse heißt der Knopf „Neu erstellen“, daneben steht
+  „Erstellt am …“ (neues Rückgabefeld `generatedlabel` der externen Funktion).
+- Ladezustand: Satz „Die Analyse wird erstellt. Das dauert meist 10 bis 30
+  Sekunden …“ mit Ring (ohne Bewegung bei `prefers-reduced-motion`), der
+  Ergebnisbereich ist eine Live-Region mit `aria-busy` und wird erst
+  vorgelesen, wenn er fertig ist.
+
+## [1.5.0] – noch nicht freigegeben
+
+Version 2026121100. Anlass: Befund auf /test vom 10.12. Die „KI-Analyse“ der
+Seite „KI-Auswertung“ lieferte nur „Ihre Nachricht ist zu lang (maximal 150
+Wörter). Bitte kürzen Sie sie.“ Der Block schickte den ganzen Analyse-Prompt
+als Nutzernachricht an den Tutor-Agenten, und der Agent begrenzt
+Nutzernachrichten inzwischen auf 150 Wörter. Entscheidung: Die Analyse ist
+kein Tutor-Gespräch, sondern eine Zusammenfassung von Daten; sie läuft über
+das KI-Subsystem von Moodle. Am Agenten und am Vertrag der Engine ändert sich
+nichts.
+
+### Geändert
+
+- `copilot_service` ruft `\core_ai\manager::process_action()` mit
+  `generate_text` im Kurskontext auf, über den Anbieter, den die Website für
+  die Textgenerierung eingerichtet hat (in der Suite meist
+  `aiprovider_eledia`). Zeitlimit 120 s über `ai_call_policy::with_timeout()`
+  des Kerns. Backend-Wahl, `chat_request`, MCP-Token und der Neuversuch bei
+  `adapter_exception` entfallen für die Analyse.
+- Prompt: erst die Anweisung (`copilot_prompt`, jetzt ohne Daten-Platzhalter,
+  mit `{$a->days}`), dann `prompt_safety::reference_instruction()`, dann
+  Themen und Fragen als `frame_reference()`-Blöcke. Vorher war der ganze
+  Prompt samt Anweisung als „untrusted user input“ gerahmt. Eine Themenzeile
+  ist jetzt ein eigener Sprachtext (`copilot_prompt_topic`) statt einer fest
+  deutschen Endung „% ungedeckt“.
+- Das Kontingent der Suite bleibt unberührt, wie bisher: Die Analyse ging nie
+  durch den `chat_service` und hat nie gebucht. Deshalb `core_ai\manager`
+  direkt, nicht `quota_aware_ai_manager`.
+- Die Seite zeigt bei fehlender Zustimmung zur KI-Nutzungsrichtlinie Moodles
+  eigenen Dialog (`core_ai/policymodal`) und erstellt die Analyse danach.
+- Privacy-Provider: Verweis auf das Subsystem `core_ai`
+  (`privacy:metadata:core_ai`).
+
+### Hinzugefügt
+
+- Ablehnungen vor dem Aufruf, je mit eigener Meldung: kein Anbieter für
+  Textgenerierung (`copilot_noprovider`; für Administratoren
+  `copilot_noprovider_admin` mit Link auf die Anbieterseite), KI-Werkzeuge im
+  Kurs nicht erlaubt (`copilot_aitoolsoff`, ab Moodle 5.0), Richtlinie nicht
+  akzeptiert (`copilot_policyrequired`, `copilot_policydeclined`), weniger als
+  5 Fragende in 30 Tagen (`copilot_toofew`). Der Kleinstzahl-Schutz war in den
+  Release Notes zugesagt, aber für die Analyse nicht umgesetzt.
+- Anbieterfehler: `copilot_providerfailed` mit der Meldung des Anbieters
+  (`copilot_providermessage`), protokolliert wie bisher (`rag_request_failed`,
+  Diagnose `copilot_error`).
+- PHPUnit `copilot_service_test`: 11 Tests (Weg über `core_ai` mit
+  Manager-Attrappe wie in Moodles Placement-Tests, Rahmung gegen
+  eingeschleuste Anweisungen, Bestätigung, keine Daten, Kleinstzahl-Schutz,
+  kein Anbieter mit dem echten Manager, Kursschalter, Richtlinie, Rate-Limit,
+  Anbieterfehler).
+
+## [1.4.1] – noch nicht freigegeben
+
+Version 2026121001. Anlass: ai_suite#205, Befund auf /test (Theme eLeDia.ai,
+dunkel). Die Karte des KI-Kursautors hatte eine eigene Scrollleiste, der Text
+war unten abgeschnitten, die Knöpfe lagen erst nach innerem Scrollen frei,
+und der Verlauf darüber wurde zusammengedrückt. Im Zustand „fertig“ saß die
+Aufschrift von „Kurs öffnen“ nicht mittig im Knopf, „Hinweis schließen“ stand
+lose darunter.
+
+### Geändert
+
+- Die Karte ist der letzte Eintrag im Gesprächsverlauf, nicht mehr ein
+  Kasten zwischen Verlauf und Eingabe. Es gibt nur noch einen Scrollbereich,
+  den Verlauf; `max-height` und `overflow` an der Karte entfallen.
+  `chat/course_job_card.js` baut den Platz (`[data-region="course-job-card"]`)
+  selbst, hängt ihn nur bei sichtbarer Karte an den Verlauf und hält ihn dort
+  am Ende: Was die Engine dahinter anhängt (neue Nachrichten, Tippanzeige),
+  wird davor gesetzt; die Karte selbst wird nie bewegt, ein Fokus darin
+  bleibt. `resetLog()` entfernt nur Nachrichten, deshalb übersteht die Karte
+  wiederhergestellte Gespräche und „Neues Gespräch“.
+- Erscheint oder wächst die Karte, scrollt der Verlauf nur dann ans Ende, wenn
+  die Person ihm folgt (nicht hochgescrollt hat, Regel der Engine); die Seite
+  selbst wird nie bewegt.
+- Gliederung und Lernziele sind eingeklappt (`<details>`, „Gliederung und
+  Lernziele anzeigen“), auch bei kurzen Gliederungen. Sichtbar bleiben Kopf,
+  Kartentext, Ziel und die Knöpfe.
+- Alle Aktionen der Karte stehen in einer Zeile (`…__actions`, Flex mit
+  Abstand): „Kurs öffnen“, „Erneut prüfen“ und „Hinweis schließen“ (jetzt als
+  Umrissknopf statt Textlink). Die Knöpfe behalten die Maße von `.btn`/
+  `.btn-sm` des Themes und zentrieren ihre Aufschrift (`inline-flex`); vorher
+  ließ die Mindesthöhe an einem Blockknopf den Text oben stehen. Außerhalb
+  der Entscheidung tragen die Knöpfe dieselben Farben wie „Ja“/„Verwerfen“
+  (Akzent bzw. Fläche); unter Boost war „Kurs öffnen“ vorher blau.
+- Die Ansagezeile (`role="status"`) bleibt außerhalb des Verlaufs; die Karte
+  trägt `aria-live="off"`, damit der Verlauf ihre Änderungen nicht ein zweites
+  Mal vorliest.
+- Der Knopf im Zustand „fertig“ heißt schlicht „Kurs öffnen“ und nennt den
+  Kurs nicht noch einmal; der Titel steht im Kopf der Karte. Damit passt
+  „Hinweis schließen“ daneben.
+- `coursejob_settled` sagt „am Ende des Gesprächs“ statt „unter dem Gespräch“.
+
+### Hinzugefügt
+
+- Sprachtexte `coursejob_details` und `coursejob_opencourse` (en, de).
+
+### Entfernt
+
+- Sprachtext `coursejob_open` (mit Kurstitel als Platzhalter), ersetzt durch
+  `coursejob_opencourse`.
+- Behat: Karte als letzter Verlaufseintrag ohne eigenen Scrollbereich,
+  Knöpfe ohne Aufklappen sichtbar, Gliederung erst nach dem Aufklappen, Karte
+  bleibt nach einer neuen Nachricht und „Neues Gespräch“ am Ende, „Hinweis
+  schließen“ in der Aktionszeile.
+
+## [1.4.0] – noch nicht freigegeben
+
+Version 2026121000. Anlass: ai_suite#205 – nach einem Kurswunsch im Chat kam
+die fertige Gliederung nie als Bestätigungskarte an, weil der Agent zwischen
+zwei Nachrichten nichts tun kann. Jetzt holt der Block sie selbst beim
+KI-Kursautor ab (feat21).
+
+### Hinzugefügt
+
+- Karte des KI-Kursautors zwischen Gesprächsverlauf und Eingabe
+  (`templates/course_job_card.mustache`, `amd/src/chat/course_jobs.js` für
+  Abfrage und Entscheidung, `amd/src/chat/course_job_card.js` für die
+  Darstellung). Zeigt den neuesten eigenen Auftrag: Gliederung wird erstellt,
+  Gliederung zur Bestätigung (Abschnitte, Lernziele mit Stufe, Kartentext und
+  Ziel aus dem Kursautor), Kurs wird geschrieben (Fortschritt als Text),
+  fertig (Link zum Kurs), fehlgeschlagen (Grund). „Ja, Kurs erzeugen“ und
+  „Verwerfen“ rufen `local_elediaai_coursegen_decide_job` direkt auf, nicht
+  den Agenten; Fehler des Kursautors erscheinen mit seiner Meldung.
+- Abfrage über die externen Funktionen des Kursautors (`get_open_jobs`,
+  `get_job_outline`): einmal, wenn der Chat zu sehen ist, und einmal nach
+  jeder neuen Antwort; während der Gliederung alle 10 s, während des
+  Schreibens alle 5 s, höchstens 30 Minuten im Blick, danach „Erneut prüfen“.
+  Keine Abfrage bei verstecktem Tab oder geschlossenem Fenster, bei einer
+  wartenden Gliederung oder nach dem Ende. Lesende Abfragen verlängern die
+  Sitzung nicht.
+- Eine aktive Karte je Auftrag: Liefert der Agent zur selben Gliederung eine
+  eigene Karte (gleiche Abschnittstitel), werden deren Knöpfe abgeschaltet
+  und auf die Karte des Kursautors verwiesen.
+- `local\course_jobs::available()`: Der Block fragt nur, wenn der
+  Kursautor ab 1.4.0 (2026120201) installiert, in der Suite eingeschaltet und
+  freigeschaltet ist und die Person `access::may_start()` erfüllt (die
+  Antwort auf die letzte Frage wird zehn Minuten in der Sitzung gehalten).
+  Sonst setzt der Browser keinen einzigen zusätzlichen Request ab.
+  Keine Abhängigkeit in `version.php`.
+- Sprachtexte `coursejob_*` (en, de).
+- Tests: `course_jobs_test.php`, `tests/behat/course_job_card.feature`;
+  `.ci.env` hängt Kursautor und Lizenzstelle für die Tests ein.
+
+### Geändert
+
+- `chat/answer.js` meldet jede neue Antwort an die Kursautor-Karte.
+- `styles.css`: Die Karte gibt im Panel vor der Eingabe nach (höchstens
+  22rem bzw. 45 % der Fensterhöhe, darin scrollbar).
+
+
+## [1.3.1] – noch nicht freigegeben
+
+Version 2026120902. Die Hilfe liegt auf der Hilfeseite des Kerns und
+erscheint in der Sprache der Person.
+
+### Geändert
+
+- Hilfe auf der Hilfeseite des Kerns: `help.php` ist entfernt, ohne
+  Weiterleitung. Die Hilfe liegt auf
+  `/local/elediaai_core/doc.php?component=block_elediaai_tutor[&id=<Kurs>]`
+  (vorher `/blocks/elediaai_tutor/help.php[?id=<Kurs>]`). Hilfe-Knopf der
+  Hülle und Link auf `edit_instance.php` zeigen dorthin; der Knopf erscheint
+  nur, wenn die Person die Hilfe lesen darf.
+- Leserecht unverändert, jetzt in `classes/elediaai_core/doc_access_provider.php`:
+  im Kurs `block/elediaai_tutor:manage`, ohne Kurs `moodle/site:config`; dazu
+  wie bisher auf `doc.php`, wer die Kachel des Tutors sieht.
+- Sprache: `02-user-doc.<Sprache>.md`, Elternsprache, `02-user-doc.en.md`,
+  dann `02-user-doc.md`. Vorher `de*` → `.de.md`, sonst fest `02-user-doc.md`.
+- Benötigt `local_elediaai_core` 1.14.7 (2026120901).
+- Tests: `help_access_test` → `doc_access_provider_test`; Behat prüft den
+  Weg über den Hilfe-Knopf und die Sprachwahl (de/en).
+
+## [1.3.0] – noch nicht freigegeben
+
+Version 2026120901, Release 1.3.0 (noch nicht freigegeben). Anlässe: Ein Kunde
+fand keine Einstellung, um die Angebote unter der Antwort abzuschalten
+(task76); Bewertungen sollen den Agenten erreichen (ai_suite#192, Vertrag
+`rag_server_spec.md` A.8). Benötigt `local_elediaai_chatengine` 1.9.0
+(2026120901).
+
+### Hinzugefügt
+
+- Angebote unter der Antwort einstellbar und abschaltbar (task76): Neue
+  Gruppe „Angebote unter der Antwort“ in den Einstellungen des Tutors und im
+  Expertenmodus der Blockinstanz. **Aktionen unter der Antwort** schaltet
+  „Einfacher“, „Ausführlicher“, „Beispiel“, „Frag mich dazu ab“ und „Neu
+  antworten“ als Ganzes ab, **Aktion „…“** jede einzeln. **Vorgeschlagene
+  Folgefragen** schaltet die Folgefragen ab; **Eigene Folgefragen** je
+  Antwortstil (Erklären, Nur Hinweise, Abfragen) ersetzen die mitgelieferten,
+  eine Frage je Zeile, höchstens sechs, leer = mitgelieferte. Jeder Wert
+  folgt dem üblichen Muster: Website-Wert, Instanzwert nur, wenn die
+  Administration ihn freigibt (Standard: freigegeben).
+- Standardmäßig ist alles an und leer: Ohne geänderte Einstellung bleibt das
+  Verhalten wie bisher.
+- Was aus ist, wird nicht gerendert, auch nicht verborgen; „Mehr Vorschläge“
+  erscheint nur, wenn etwas dahinter liegt. Der Server übergeht den Hinweis
+  `followup` einer ausgeschalteten Aktion wie einen unbekannten Wert.
+- Unverändert: Herkunftszeile, „Kopieren“, Rückmeldung, „Als Selbstlern-Quiz
+  üben“, Messpunkte und Kennzahlen. Die Dashboard-Variante folgt denselben
+  Werten; die Live-Vorschau der Instanz zeigt die Angebote unter der Antwort
+  weiterhin nicht.
+- Daumen hoch/runter erreichen den Agenten (ai_suite#192): `set_feedback`
+  speichert wie bisher lokal und ruft danach `feedback::forward()`, das
+  `tutor_feedback` mit `conversation_id` (convkey des Gesprächs),
+  `message_id` (`requestid` der Antwort), `rating` (1/−1/0) und `reason`
+  (nur bei −1, wenn gewählt) aufruft. Der Grund kommt als zweiter Aufruf. Ohne `requestid` (Antworten
+  vor Engine 1.9.0) oder `convkey` und mit `enabletool_feedback` aus kein
+  Aufruf.
+- Best-effort: Ein Fehler löst `rag_request_failed` (Grund `feedback`) und
+  eine Entwicklermeldung aus, die Person sieht nichts, die lokale Bewertung
+  bleibt.
+- Privacy: externer Ort `rag_server` nennt `rating` und `reason`.
+
+## [1.2.3] – 2026-12-08
+
+Version 2026120800. Befund vom 2026-12-07 auf einer Boost-Union-Instanz (#324).
+
+### Behoben
+
+- Die Seitenleiste lässt die Navigationsleiste frei (task75, #324): Unter
+  Boost, Boost Union und jedem Theme mit fester Navigationsleiste beginnt die
+  angedockte Ansicht an deren Unterkante statt bei 0. Benutzermenü, Suche und
+  die übrigen Knöpfe der Leiste bleiben sichtbar; ab 1200 px bleibt die
+  Leiste fensterbreit und ihre Menüs öffnen sich über der Seitenleiste. Die
+  Höhe wird gemessen (auch zwei gestapelte Leisten in Boost Union), nicht als
+  feste 60 px angenommen. Unter 1200 px bleibt die Schublade modal, die
+  Leiste ist dann sichtbar, aber wie die übrige Seite nicht bedienbar.
+  Unter `theme_elediaai` unverändert.
+
+## [1.2.2] – 2026-12-07
+
+Version 2026120701. Befunde aus der Browserprüfung auf Moodle 4.5.
+
+### Behoben
+
+- Moodle 4.5: Escape in einem offenen Menü (Weitere Aktionen, Antwortstil)
+  schloss das ganze Tutor-Fenster. Bootstrap 4 verarbeitet die Taste erst am
+  Dokument, nach dem Handler des Fensters. Der Handler überlässt Escape jetzt
+  einem offenen Menü. Unter 5.x unverändert, dort fängt Bootstrap die Taste
+  vorher ab.
+- Moodle 4.5: In den Block-Einstellungen stand neben „Überschreiben erlauben“
+  die ganze Beschreibung in einer Zeile und lief über den Rand. 4.5 zeichnet
+  sie als `.form-description` aus statt `.form-text`; die Settings-Shell
+  blendet beide aus, die Stilregeln gelten für beide.
+
+## [1.2.1] – 2026-12-07
+
+Version 2026120700. Enthält die PO-Befunde vom 2026-12-02 unten.
+
+### Geändert
+
+- Der Block läuft wieder auf Moodle 4.5 bis 5.2 (`requires 2024100700`,
+  `supported [405, 502]`), wie das übrige Tutor-Paket (adr12, löst adr09 ab).
+  Unter 5.2 ändert sich an der Darstellung nichts.
+
+### Behoben (nur Moodle 4.5)
+
+- Die Menüs „Weitere Aktionen“ und Antwortmodus öffneten sich unter
+  Bootstrap 4 nicht: Sie schreiben jetzt dort `data-toggle` und
+  `dropdown-menu-right` (Flag `bootstrap4` aus `widget::render()`), unter
+  5.x unverändert `data-bs-toggle` und `dropdown-menu-end`.
+- Screenreader-Texte (`.visually-hidden`) standen sichtbar im Fenster und in
+  den Tabellen der Auswertung; `styles.css` bringt die Regel mit den Werten
+  von Bootstrap 5 für die eigenen Bausteine mit.
+- Kartensymbol: Hintergrund fällt auf `--light` zurück.
+- Tests laufen unter PHPUnit 9: `@dataProvider` neben dem Attribut,
+  Hilfsmethode `at()` im Test der Hinweise heißt `at_time()`.
+
+PO-Befund vom 2026-12-02 (Branch `fix/tutor-hero-layout`), Version 2026120201.
+
+### Behoben
+
+- Dashboard-Variante in kleinen Fenstern (task74): Das Gespräch hat Vorrang.
+  Sobald die erste Frage gestellt oder ein Gespräch wiederhergestellt ist,
+  treten Begrüßung und Startkarten zurück – die Karten stehen dann in einer
+  Zeile zum Wischen, der Verlauf bekommt den Platz (bei 320 × 640 rund zwei
+  Drittel statt bisher 0 px). Vor der ersten Frage rollen Karten, die nicht
+  passen, im Panel; das Eingabefeld bleibt immer sichtbar. Ein beim Öffnen
+  wiederhergestelltes Gespräch blendet die Begrüßung jetzt ebenfalls aus und
+  zeigt Papierkorb und Datenschutz-Schild. Große Fenster unverändert.
+
+PO-Befund vom 2026-12-02 (Branch `fix/tutor-suggestions`), Version 2026120200.
+
+### Geändert
+
+- Kompakte Vorschlagszone nach einer Antwort (task73): Die Antwort bleibt im
+  Vordergrund. Die Vorschlagswörter („Einfacher“, „Ausführlicher“ …) stehen
+  in genau einer Zeile in ihrer Reihenfolge; was nicht passt, liegt hinter
+  „Mehr Vorschläge“. Von den Folgefragen sind zwei sichtbar, als schlanke
+  Zeilen mit Pfeil statt als Pillen in voller Breite; die übrigen liegen
+  hinter derselben Klappe (`aria-expanded`, je Antwort). Auf schmalen
+  Bildschirmen wird die Wortzeile ein Band zum Wischen. Gilt in der
+  Seitenleiste, eingebettet und in der Dashboard-Variante; alle Vorschläge
+  bleiben per Tastatur und Screenreader erreichbar.
+
+PO-Befunde vom 2026-12-01 (Branch `fix/tutor-findings`), Version ab 2026120104.
+
+### Behoben
+
+- Moodle-Daten als Quelle wieder sichtbar (task69, Regression aus task43):
+  Eine Antwort, die der KI-Agent über die Moodle-Werkzeuge gelesen hat
+  (`answer_origin: mcp`), sagt in der Herkunftszeile „KI · mit Moodle-Daten ·
+  Herkunft prüfen“ und hat dahinter eine Quellenkarte der Art „Moodle-Daten“
+  („In Moodle nachgeschlagen“ mit einem erklärenden Satz). Jede Quellenkarte
+  nennt jetzt ihre Art („Kursquelle“ oder „Moodle-Daten“).
+- Kein doppelter Linktext mehr hinter „Herkunft prüfen“ (task70): Der Link
+  des KI-Hinweises zur Prüfseite heißt dort „Herkunftsnachweis ansehen“
+  („View provenance record“) statt ebenfalls „Herkunft prüfen“.
+- Die Seitenleiste lässt die Statusleiste von `theme_elediaai` frei (task71):
+  Unter dem Band „Testumgebung“ am oberen Rand beginnt sie an dessen
+  Unterkante statt es zu verdecken. Unter Boost unverändert.
+- Reihenfolge unter einer Antwort (task72): Direkt unter dem Antworttext
+  steht die Herkunftszeile („KI · …“), darunter „Kopieren“ und die
+  Rückmeldung, danach die Vorschläge – erst „Einfacher“, „Ausführlicher“ … , darunter die
+  Folgefragen. Vorher standen die Vorschlagswörter zwischen Antwort und
+  Herkunftszeile. Für Screenreader gilt dieselbe Reihenfolge.
+
+## [1.2.0] – 2026-12-01
+
+Produktplan vom 29.11.2026, Wellen 0–5 (`feat12`–`feat20`), Version
+2026120103 (bis zu den Merges von `origin/52` 2026113031, dann 2026120100).
+Verlangt Moodle 5.2 (adr09), `local_elediaai_chatengine` 1.8.0 (2026120101;
+1.7.4 aus Stufe B zusammengeführt mit 1.6.10–1.6.12 aus `52`) und
+`local_elediaai_core` 1.14.2 (2026120103; Kurs-Einblicke-Link, zuerst 1.11.1,
+dann 1.14.1, auf Kern 1.14.1 aus `52` neu angewendet). Enthält 1.1.4
+(Tinten-Polsterung) und 1.1.5 (DevFlow-Dokumentnamen) aus `52`, siehe dort.
+Websites auf Moodle 4.5 bis 5.1 bleiben auf der Linie 1.1.x (zuletzt 1.1.5).
+
+### Upgrade
+
+- Neuer Schritt 2026120103: 1.1.5 trägt 2026120102 und liegt über den
+  Schritten der neuen Tabellen (2026112909, 2026113014, 2026113027). Auf einer
+  Website mit 1.1.5 legt der Schritt `block_elediaai_tutor_usage`,
+  `_feedback` und `_nudgelog` an, falls sie fehlen; die Tabellendefinitionen
+  liegen dafür in `db/upgradelib.php` (`block_elediaai_tutor_create_*_table()`).
+
+### Neu
+
+- Block als Karte (task60, feat19.AC01, AC02, AC06): Im Blockbereich (Kurs,
+  Aktivität) steht statt der Inline-Startschaltfläche eine Karte – Bild
+  (hochgeladener Avatar oder Logo der Instanz bzw. Website, sonst Symbol
+  `graduation-cap`), Name, erster Satz der Begrüßung (höchstens 140 Zeichen,
+  sonst `card_intro_default`), die ersten zwei vorgeschlagenen Fragen und
+  „Frage stellen“. Eine Frage öffnet den Tutor und sendet sie (mit
+  Bestätigungspflicht nur ins Feld), Modul `chat/card.js`. Neuer Messpunkt
+  `cardquestion` der pseudonymen Nutzungsmessung, Zeile in der
+  Kennzahlen-Ansicht. Schwebende Stile, „eingebettet“, Dashboard-Hero und
+  Vorschau unverändert.
+- Dashboard-Variante in der Moodle App (task62, feat19.AC05, ersetzt task09):
+  Website-Einstellung `mobileherohome` (Standard aus). Ist sie an, hängt
+  `output\mobile::iframe_response()` für den globalen App-Eintrag `hero=1`
+  an, und `view.php` rendert ohne Kurs die Dashboard-Variante (sofern
+  `dashboardenabled`); der Kurs-Eintrag bleibt beim Chat. Safe-Area-Abstände
+  im eingebetteten Layout.
+
+- Abfragen als geführter Ablauf (task55, feat15.AC01–AC03): Modus „Abfragen“
+  oder „Frag mich dazu ab“ bietet 3, 5 oder 10 Fragen an; eine Leiste über der
+  Eingabe zeigt „Frage x von n“ mit Fortschritt (Statuszeile für
+  Screenreader), „Beenden“ jederzeit, Abschluss „k von n Fragen beantwortet“
+  mit „Weiter üben“. Jeder Schritt ist eine sichtbare Nachricht mit Hinweis
+  `flow`; Fragen, Prüfung und Zusammenfassung liefert das Backend im Stil
+  `quiz`. Messpunkte `flowstart`, `flowabort`, `flowend`.
+- Hinweis-Stufen im Modus „Nur Hinweise“ (task56, feat15.AC04–AC06):
+  Stufenanzeige „Hinweis 1 von 2“, dann „Nächster Hinweis“ und danach „Lösung
+  zeigen“ als sichtbare Bitten; die Hinweise selbst gibt das Backend. Sperrt
+  die Instanz oder die Website den Stil auf „Nur Hinweise“, wird keine Lösung
+  angeboten, und der Server verwirft den Schritt `solution`.
+- Übergabe an Selbstlern-Quizzes (task57, feat15.AC07–AC09): „Als
+  Selbstlern-Quiz üben“ in der Aktionsleiste und am Abschluss einer Abfrage,
+  nur wenn `local_elediaai_selfstudy` installiert, im Kurs eingeschaltet und
+  für die Person nutzbar ist; öffnet dessen Erstellung mit dem Thema des
+  Gesprächs (Titel, sonst letzte Frage). Kennzahlen zählen Start, Abbruch und
+  Abschluss je Ablauf.
+- Pilot proaktive Hinweise (task58, feat16.AC01–AC06, AC08, AC11): websiteweit
+  standardmäßig aus; ist er an, schalten Trainer/innen ihn je Tutor-Instanz im
+  Expertenmodus ein. Zwei Anlässe – „Abgabe naht“ (Aufgabe oder Test innerhalb
+  der Vorlaufzeit ohne Abgabe) und „Forenfrage unbeantwortet“ (eigene Frage
+  seit 48 Stunden ohne Antwort) – als Moodle-Mitteilung aus festen Vorlagen,
+  mit nächstem Schritt, Link in den Tutor und Abstell-Hinweis. Höchstens 3
+  Hinweise je Person und Woche, je Kurs 1 je Anlass, derselbe Anlass nie
+  zweimal, nur werktags im Zeitfenster. Neue Tabelle
+  `block_elediaai_tutor_nudgelog`, Mitteilungs-Provider `nudge`, Ereignis
+  `nudge_sent` ohne Text, geplante Aufgabe `send_nudges`.
+- Pilot: Link mit vorbelegter Frage und Auswertung (task59, feat16.AC07, AC09,
+  AC10): der Link eines Hinweises öffnet den Tutor im Kurs mit der passenden
+  Frage im Eingabefeld, ohne sie zu senden; die KI-Auswertung zeigt je Anlass
+  verschickte Hinweise und gefolgte Links ohne Namen (Kleinstzahl-Schutz).
+  Messpunkt `nudgeclick` in den Kennzahlen; Datenschutzdokumentation nennt
+  den Pilot.
+
+### Behoben
+
+- Tutor-Seite (`view.php`, eingebettetes Fenster): Nach einer langen Antwort
+  erschien gelegentlich „Neue Antwort“, obwohl niemand gescrollt hatte, und
+  das Fenster folgte der nächsten Antwort nicht. Ursache in der Chat-Engine
+  (Wechsel des Verlaufs von der Seite auf die eigene Bildlaufleiste wurde als
+  Hochscrollen gelesen), behoben in `local_elediaai_chatengine` 1.7.4; der
+  Block verlangt sie jetzt (task63).
+- Die leere Ablauf-Leiste (task55) verschob im eingebetteten Fenster die
+  Leselage („Neue Antwort“ nach einer langen Antwort); ohne Inhalt ist sie
+  jetzt ausgeblendet (task57).
+
+### Entfernt
+
+- Toter String `conversation_resumed` (EN/DE) samt Ladeeintrag in
+  `chat/strings.js`: geladen, nie gelesen. „Gespräch fortgesetzt.“ in der
+  Statuszeile kommt aus der Chat-Engine (ab 1.7.3 glossarkonform; vorher
+  „Unterhaltung fortgesetzt.“). Nachtrag zu task42.
+
+### Tests
+
+- `selfstudy_handoff.feature` nutzt einen block-eigenen Schritt (`the tutor
+  course "…" offers self-study quizzes`) statt des Schritts aus
+  `local_elediaai_selfstudy`: ohne das Plugin (CI-Job des Blocks) war er
+  undefiniert und hätte den Behat-Lauf rot gemacht (task63, CI-Spiegel).
+- Eingabezeile unter theme_elediaai (Nachtrag zu task40): neuer Behat-Schritt
+  misst den Anteil des Felds an der Eingabebreite und dass die Hinweiszeile
+  darüber endet, unter Boost und theme_elediaai (hell, dunkel). Der Befund
+  „Feld 56 px breit“ war ein veraltetes Rückfall-Stylesheet direkt nach dem
+  Theme-Wechsel, kein CSS-Fehler; das Block-CSS bleibt unverändert.
+
+### Geändert
+
+- Genau ein Einstieg je Seite (task61, feat19.AC03): Der websiteweite
+  schwebende Tutor erscheint nie auf einer Seite mit Tutor-Block. Die
+  pauschale Ausnahme für `course-view-*` entfällt; entscheidend sind allein
+  die Blöcke der Seite. Verhaltensänderungen (PO-bestätigt 2026-12-01): Eine
+  Kursseite, deren Kurs den Block nur in einer Aktivität hat, bekommt jetzt
+  den schwebenden Tutor (vorher keinen Einstieg); ein für die Person
+  ausgeblendeter Tutor-Block zählt wie kein Block, auf der Kursseite
+  erscheint dann der schwebende Tutor (vorher nicht).
+- Startschaltfläche ohne Abschneiden (task61, feat19.AC04): logische
+  Abstände (`inset-inline-end`/`inset-block-end`) plus
+  `env(safe-area-inset-*)`, `max-inline-size` gegen das Fensterende, Abstand
+  zu Boosts Hilfe-/Kommunikationsknopf, klebender Fußzeile und offener
+  Block-Schublade über die Token `--eat-fab-lift`/`--eat-fab-aside`.
+- Text-Durchgang (task42, feat13.AC14): Einheitlich „Gespräch“ /
+  „conversation“ (drei Strings sagten „Chats“/„chats“), die Analyse für
+  Lehrende heißt „KI-Auswertung“ / „AI analysis“ statt „Copilot“, die Seite
+  „KI-Auswertung der Fragen“; Deutsch durchgehend in der Sie-Form (Ausnahme:
+  der Prompt an das Sprachmodell). Sprachdateien alphabetisch, ein neuer Test
+  hält Begriffe, Sie-Form, Gleichlauf und Reihenfolge fest.
+- Mindestversion Moodle 5.2 (adr09, task25): `requires 2026042000`,
+  `supported [502, 502]`. Websites auf Moodle 4.5 bis 5.1 bleiben auf der
+  Linie 1.1.x. Die Chat-Engine bleibt 4.5+; das Premium-Add-on bleibt
+  unverändert (hängt nur vom Kern ab, der Block fragt es weich ab).
+- Kontext-Aliase `\context_course`/`\context_system` im Produktivcode durch
+  `\core\context\course`/`\core\context\system` ersetzt.
+- Stylesheet in feste Abschnitte §0–§9 gegliedert (Token, Chat-Fenster,
+  Darstellungen, Einstieg, Dashboard-Hero, Datenschutz, Verwaltung,
+  Dunkelmodus der Verwaltung, lh-core, Akzent als Text), weiter eine
+  `styles.css`; Regelmenge und wirksame Reihenfolge unverändert, keine
+  sichtbare Änderung (adr11, task30).
+- Chat-Skript in AMD-Module mit je einer Aufgabe geschnitten
+  (`amd/src/chat.js` plus `chat/overlay`, `starters`, `style`, `privacy`,
+  `history`, `strings`); Methodennamen, Exporte und Verhalten unverändert,
+  kein Modul über 500 Zeilen (adr11, task31).
+
+### Hinzugefügt
+
+- KI-Auswertung: Rückmeldungen und Themenlücken (task54, feat18.AC02–AC04,
+  AC07): Anteil „hilfreich“, Gründe für „nicht hilfreich“, Verlauf je Tag und
+  die als nicht hilfreich bewerteten Fragen ohne Namen; Themen der letzten 30
+  Tage mit dem Hinweis „Zu Thema „X“ fehlen Quellen“ ab 5 Fragen mit weniger
+  als der Hälfte aus dem Kursmaterial (q20), mit Sprung zur Wissensbasis;
+  Kleinstzahl-Schutz (unter 5 Personen ein Hinweis statt Werten, q16) und
+  Leerzustände je Abschnitt und Liste.
+- Seite „KI-Auswertung“ je Kurs (task53, feat18.AC01, AC05, AC06):
+  Kennzahlen, Rückmeldungen, Themen und die KI-Analyse (bisher „Copilot“) an
+  einem Ort für Trainer/innen mit `viewreports` oder `viewcourseinsights`.
+  Einstiege: Tutor-Menü „Weitere Aktionen“, Kursnavigation (ersetzt dort den
+  Eintrag „Kurs-Einblicke“) und die Kurs-Einblicke des Kerns (ab Kern 1.11.1,
+  neue Mindestversion 2026112902).
+- UAT „Einrichtung in zwei Minuten“ (task52, feat17.AC06): Protokoll
+  `uat16` in `docs/06-uat.md` und ein automatisierter Durchlauf desselben
+  Wegs (`tests/behat/uat_setup.feature`); die Messung mit einer Testperson
+  steht aus.
+- Verbindliche Vorschau (task51, feat17.AC07, AC08): Die Live-Vorschau der
+  Einrichtung zeigt den Tutor dieser Instanz so, wie er im Kurs erscheint –
+  vom Server gerendert über denselben Weg (Website-Werte → Chat-Design →
+  Instanzwerte, Kontextzeile „Bezieht sich auf“) – und mit den noch nicht
+  gespeicherten Werten des Formulars, auch Bildern. Senden bleibt gesperrt.
+  Die bisherige Nachbildung im Browser entfällt.
+- Vorgeschlagene Fragen als Einzelfelder (task50, feat17.AC04, AC05): bis zu
+  sechs Fragen mit je Beschriftung und gesendetem Text auf der Seite, Symbol
+  und Absicht im Expertenmodus, weitere Zeilen als Freitext daneben. Das
+  Speicherformat bleibt das Zeilenformat; bestehende Fragen erscheinen ohne
+  Verlust in den Feldern, Speichern ohne Änderung lässt Werte, Aussehen und
+  laufende Gespräche unverändert.
+- Einrichtung auf einer Seite (task49, feat17.AC01–AC03): Die Einstellungsseite
+  einer Instanz hat keine Kacheln und Unterreiter mehr. Oben stehen Name und
+  Bild, Begrüßung, vorgeschlagene Fragen, Antwortquelle mit Wissensbasis und
+  Antwortstil; darunter der eingeklappte „Expertenmodus“ mit Warnhinweis und
+  allen übrigen für Instanzen freigegebenen Werten (wie bisher, nicht
+  admin-only). Jeder freigegebene Wert erscheint genau einmal, nicht
+  freigegebene nirgends; Persona-Felder behalten Werte und Freigaben.
+- Gespräch exportieren (task48, feat14.AC13, AC14): „Weitere Aktionen →
+  Gespräch exportieren“ lädt das offene Gespräch als Markdown-Datei
+  („Tutor-Gespräch <Titel> <Datum>.md“) – Datum, alle Fragen und Antworten in
+  Reihenfolge, je Antwort Herkunft „KI · …“ und Quellen mit Titel und Adresse,
+  dazu der Hinweis, dass die Antworten KI-erzeugt sind; ohne neue KI-Anfrage,
+  nur das eigene Gespräch. Messpunkt `export`; die Kennzahlen-Ansicht zählt
+  damit alle Nutzungen der Welle 2 (Aktion, Folgefrage, Rückmeldung, „Erklär
+  mir das“, Export).
+- „Erklär mir das“ (task47, feat14.AC11, AC12): markierter Text im
+  Seiteninhalt lässt sich mit einer kleinen Schaltfläche an den Tutor geben,
+  der sich öffnet und „Erklär mir das: „…““ sendet; zu langer Text wird
+  gekürzt (Hinweis), fehlt die Datenschutzbestätigung, wartet die Frage im
+  Feld. Mit Tastatur erreichbar (Tab, Esc), nicht im Tutor, nicht in Feldern,
+  nicht neben einem laufenden Test. Messpunkt `explain`.
+- Sichtbarer Kontext (task46, feat14.AC10, feat20.AC05): über der Eingabe
+  steht „Bezieht sich auf: <Kurs>“, auf einer Aktivitätsseite „<Aktivität> in
+  <Kurs>“, ohne Kurs die Wissensbasis der Instanz („Ihre Kurse“, die
+  eingestellten Kurse) bzw. „Allgemeinwissen“. Behoben: die Aktivität der
+  Seite ging bisher nie mit dem Durchgang (`empty()` auf `$PAGE->cm`).
+- Rückmeldung je Antwort (task45, feat14.AC07–AC09, feat20.AC04):
+  „Hilfreich“/„Nicht hilfreich“ als Umschaltknöpfe, bei „Nicht hilfreich“ ein
+  Grund aus fester Liste; sichtbar bestätigt und angesagt, änderbar und
+  zurücknehmbar, eine je Person und Antwort – über die Nachrichten-Kennung der
+  Engine auch für Antworten aus dem Verlauf. Neue Tabelle
+  `block_elediaai_tutor_feedback`, Dienste `block_elediaai_tutor_set_feedback`
+  und `block_elediaai_tutor_get_feedback`, Privacy (Export, Löschung je Person
+  und Kontext, Selbst- und Kontolöschung), Aufbewahrung wie das
+  Turn-Protokoll, Messpunkt `feedback`, zwei Zeilen in der Kennzahlen-Ansicht
+  als Vorbereitung der KI-Auswertung.
+- Aktionsleiste und feste Folgefragen (task44, feat14.AC04–AC06): „Kopieren“
+  an jeder Antwort, an der jüngsten zusätzlich „Einfacher“, „Ausführlicher“,
+  „Beispiel“, „Frag mich dazu ab“ und „Neu antworten“ (je mit zugänglichem
+  Namen, Ziel ≥ 44 × 44 px). Jede Aktion sendet eine sichtbare Folgenachricht
+  im Namen der Person mit dem Hinweis `followup`, die frühere Antwort bleibt.
+  Darunter bis zu drei feste Folgefragen je Antwortstil, ohne zusätzlichen
+  KI-Aufruf. Neue Messpunkte `action` und `followup` der pseudonymen
+  Nutzungsmessung.
+- Ein Herkunftssignal je Antwort (task43, feat14.AC01–AC03): eine leise Zeile
+  „KI · aus 2 Kursquellen · Herkunft prüfen“ bzw. „KI · Allgemeinwissen des
+  Sprachmodells“ / „KI · aus Moodle gelesen“ statt Marke „Quellenbasiert“,
+  KI-Kasten und Quellenliste. „Herkunft prüfen“ klappt Quellenkarten auf
+  (Aktivitätsname, wörtliches Zitat aus der Quelle als gekennzeichnetes Zitat,
+  höchstens drei Zeilen, „Öffnen“ nur mit Adresse) und den Hinweis der
+  KI-Transparenz; „Kopieren“ übernimmt die Kennzeichnung wie bisher,
+  `data-ai-generated` und der Screenreader-Satz bleiben. Umgesetzt über den
+  Erweiterungspunkt der Chat-Engine (`templates/answer.mustache`,
+  `amd/src/chat/answer.js`), ein Test hält die Überschreibungen auf die
+  dokumentierten Hooks fest.
+- Zweistufiger Datenschutzhinweis (task42, feat13.AC15): Das Fenster
+  „Datenschutzhinweise“ zeigt zuerst einen kurzen Hinweis in drei Sätzen;
+  „Mehr erfahren“ klappt den vollständigen Text (bzw. den Text der
+  Einrichtung) auf. Langzeitgedächtnis und „Alle meine Tutor-Daten löschen“
+  stehen unverändert darunter.
+- Verlauf als eigene Ansicht (task41, feat13.AC12, AC13, feat20.AC03): Der
+  Gesprächsverlauf füllt das Fenster, hat „Zurück“ und gruppiert die Gespräche
+  nach Heute, Gestern, Letzte 7 Tage und Älter (Tage in der Zeitzone der
+  Person), je Gespräch Titel, letzte Frage und Datum. Eine Suche filtert nach
+  Titel und letzter Frage, ohne Treffer mit „Suche zurücksetzen“.
+  „Umbenennen“ ändert den Titel an Ort und Stelle (Enter speichert, Esc bricht
+  ab, leer stellt die gekürzte erste Frage wieder her). Nach dem Löschen geht
+  der Fokus zum nächsten Gespräch; wer die Leiste aus dem Verlauf schließt,
+  öffnet sie wieder beim Gespräch.
+- Lesbarkeit (task40, feat13.AC08–AC11): Antworten im Vollbild, in der
+  großen Ansicht und auf der eigenen Seite mit begrenzter Zeilenlänge (höchstens
+  rund 80 Zeichen); das Eingabefeld hat auch ohne Fokus einen sichtbaren
+  Rahmen (mindestens 3:1, hell und dunkel); neben dem Antwortstil steht
+  „Umschalt+Enter für eine neue Zeile“; ab 80 % der höchsten Nachrichtenlänge
+  zeigt ein Zähler die verbleibenden Zeichen, für Screenreader nur bei 80, 90,
+  100 % und über der Grenze angesagt; darüber ist „Senden“ gesperrt, mit
+  Begründung. In der Grundpalette trägt nur „Senden“ die Akzentfarbe als
+  Fläche.
+- Seitenleiste neben Boosts Schubladen, als Schublade und auf dem Telefon
+  (task39, feat13.AC05/AC06): Ab 1200 px schließt das Öffnen des Tutors eine
+  offene Block-Schublade und öffnet sie beim Schließen wieder (die
+  gespeicherte Einstellung bleibt); der Kursindex bleibt. Zwischen 768 und
+  1199 px liegt die Leiste modal über der Seite (Seite inert, Fokus bleibt im
+  Tutor, Esc und „Schließen“ geben ihn zurück). Bei 320 px volle Breite ohne
+  waagrechten Bildlauf, alle Ziele mindestens 44 × 44 px. Ein Größenwechsel
+  bei offenem Tutor behält Gespräch, Entwurf und Fokus. Gleiches Verhalten
+  unter theme_elediaai.
+- „Angedockt“ ist eine Seitenleiste (task38, feat13.AC02/AC05/AC07): volle
+  Fensterhöhe am Rand, Standardbreite 420 px („Breit“/„Sehr breit“ wie
+  bisher), nie breiter als das Fenster. Ab 1200 px rückt der Seiteninhalt
+  (samt Navigationsleiste) zur Seite, statt verdeckt zu werden; dort ist die
+  Leiste nicht modal. Kopf, Status und Eingabe belegen bei 1280 × 800
+  höchstens 40 % der Höhe. Bestehende Instanzen brauchen kein Upgrade.
+- Modus-Umschalter in der Eingabezeile (task37, feat13.AC03/AC04): Der
+  Antwortstil wird über einen Knopf am Anfang der Eingabe gewählt; jedes der
+  drei Angebote nennt in einem Satz, was der KI-Agent darin tut. Ein von der
+  Instanz festgelegter Stil wird mit „Von den Trainer/innen festgelegt“
+  angezeigt und lässt sich nicht ändern. Die eigene Zeile mit Stil-Chips
+  entfällt.
+- Schlanker Kopf (task36, feat13.AC01): links Bild und Name, rechts nur
+  „Neues Gespräch“ und „Schließen“; Verlauf, Datenschutz, Gedächtnis (nur
+  wenn der Agent die Einsicht anbietet) und Vergrößern (nur mit
+  Premium-Freigabe) im beschrifteten Menü „Weitere Aktionen“, per Tastatur
+  bedienbar. Die Anzeige „Online“ entfällt.
+- Stufe B der Chat-Engine im Tutor (task35, feat20): setzt
+  `local_elediaai_chatengine` 2026113000 voraus. „Stopp“ beendet eine
+  Antwort auch auf dem Server (Parameter `turnkey` an
+  `block_elediaai_tutor_send_message` und `stream.php`), die bisherige Antwort
+  bleibt als abgebrochen gespeichert; wer hochscrollt, bleibt dort, „Neue
+  Antwort“ führt nach unten. Gespräche erhalten die auf 60 Zeichen gekürzte
+  erste Frage als Titel. Auf einer Aktivitätsseite geht die Aktivität als
+  geprüfter Hinweis mit. `send_message` gibt zusätzlich `messageid` und
+  `aborted` zurück; Antworten aus dem Verlauf tragen Kennung und
+  Abbruch-Markierung.
+- Protokolleinträge für jeden Durchgang (task32, feat12.AC01/AC02):
+  „Nachricht gesendet“ (auch bei späterer Ablehnung durch Testsperre,
+  Tageslimit oder Länge), „Gespräch begonnen“, „Antwort erhalten“ mit
+  Herkunft und Zahl der Quellen, „Gespräch gelöscht“ über die neue externe
+  Funktion `block_elediaai_tutor_delete_conversation` und
+  „Konfigurationsfehler“ (für Verwaltende, höchstens einmal je Person, Kurs
+  und Tag; Cache `configerrorseen`). Kein Eintrag enthält Frage- oder
+  Antworttext. Auf dem Streaming-Weg wird das Ergebnis nach dem Durchgang aus
+  dem Gesprächsspeicher der Engine gelesen.
+
+- Pseudonyme Nutzungsmessung (task33, feat12.AC03/AC04): Öffnen, Klick auf
+  eine vorgeschlagene Frage, Klick auf eine Quelle und Wahl des Antwortstils
+  werden ohne Nutzer-ID und ohne Uhrzeit gezählt (Tabelle
+  `block_elediaai_tutor_usage`, Pseudonym des Kerns, Tagesauflösung), über
+  die externe Funktion `block_elediaai_tutor_record_usage` und das Modul
+  `block_elediaai_tutor/usage`. Aufbewahrung wie das Turn-Protokoll des
+  Kerns (geplante Aufgabe `prune_usage`); im Privacy-Provider deklariert.
+
+- Kennzahlen-Ansicht des Tutors (task34, feat12.AC03/AC05/AC06):
+  `metrics.php` (Berichte → „Kennzahlen des Tutors“) zeigt websiteweit und je
+  Kurs für 7, 30 oder 90 Tage aktive Fragende je Monat, Anteil
+  quellenbasierter Antworten, Nachfrage innerhalb von 30 Minuten, Fragen je
+  Gespräch, Abbruch nach der ersten Antwort, Fehler- und Ablehnungsquote,
+  Antwortzeit (Median, 95. Perzentil) und die Klickzahlen der
+  Nutzungsmessung – ohne Namen, unter 5 Personen ohne Werte. Neue Fähigkeit
+  `block/elediaai_tutor:viewmetrics` (System, Manager/in).
+
+### Veraltet
+
+- Das Block-Ereignis `token_provisioned` ist abgekündigt (`is_deprecated()`)
+  und wird nicht mehr ausgelöst; maßgeblich ist das gleichnamige Ereignis der
+  Chat-Engine (q22, task32).
+
+### Behoben
+
+- Links in Tutor-Antworten, etwa die Quellentitel, standen mit 3:1 Kontrast
+  auf Weiß (axe, WCAG 1.4.3); sie nehmen jetzt die Textstufe des Akzents
+  (`--eac-accent-strong`), angedockt, als Fenster, Vollbild und eingebettet
+  (bug32, task28).
+- Mit eingeschaltetem Simulator zitierte die Antwort „You wrote:“ den
+  Sicherheitsrahmen der Engine („The following is the signed-in user's
+  message …“) statt der Frage, auch im Verlauf. Behoben in der Chat-Engine
+  1.7.1 (Simulator liest die Rohfrage); der Block verlangt jetzt
+  `local_elediaai_chatengine` 2026113001 (task64).
+- Wer „Senden“ drückte, bevor das Chat-Skript geladen war, landete auf der
+  Fehlerseite „Must specify course id“ (nativer GET-Submit auf
+  `/course/view.php` ohne `id`). Das Formular geht jetzt per POST an dieselbe
+  Adresse zurück, „Senden“ ist bis zur Initialisierung gesperrt; der Block
+  verlangt `local_elediaai_chatengine` 2026113002 (task65).
+
+## [1.1.5] – 2026-12-01
+
+Dokumentation nach DevFlow geordnet; keine Verhaltensänderung.
+
+### Geändert
+
+- `docs/06-uat.md` ist in `docs/05-quality.md` aufgegangen (Abschnitt
+  „Abnahmetest (UAT)“), das Nudging-Konzept als `task28` in
+  `docs/04-tasks.md`, der Wissensbasis-Plan als Ist-Beschreibung in
+  `docs/03-dev-doc.md` (offener Rest `task29`; im Zweig mit 1.2.0 als `task66`
+  und `task67` geführt, weil `task28`/`task29` dort schon vergeben sind).
+  Erledigte Tasks aus
+  `docs/04-tasks.md` entfernt. Der Verweis auf das UAT-Handbuch zeigt auf
+  `docs/uat-handbuch.md` im Wurzelverzeichnis des Monorepos. Ein
+  Code-Kommentar in `classes/local/registry.php` verweist jetzt auf
+  `docs/03-dev-doc.md`.
+
+## [1.1.4] – 2026-11-29
+
+ai_suite#270: abgeschnittene Ober- und Unterlängen.
+
+### Behoben
+
+- Beschriftung des schwebenden Knopfs mit Text (`fablabel`): Zeilenhöhe 1,3
+  mit `overflow: hidden` schnitt Umlautpunkte oben ab (gemessen 0,9 px bei
+  14 px). Polsterung 0,12em mit gleich großem negativem Rand: der Kasten
+  fasst die Tinte, nichts verschiebt sich. Ebenso an den übrigen Kästen mit
+  Auslassung: Kicker des kompakten Knopfs, Titel und Vorschau im Verlauf,
+  Beschriftung der Balken (`.eat-bar-label`).
+
+## [1.1.3] – 2026-11-29
+
+ai_suite#270: das Zeichen im Dunkeln (Befund des Product Owners auf Staging).
+
+### Behoben
+
+- Das mitgelieferte Zeichen (`pix/logo.png`) hat einen schwarzen neutralen
+  Punkt; auf dunkler Fläche verschwand er (gemessen 1,2:1): im schwebenden
+  Knopf, im Kopf des Chatfensters, am Avatar jeder Antwort. Regel der Marke:
+  der neutrale Punkt trägt die Tinte der Fläche. Im Dunkeln zeigt das Bild
+  jetzt `pix/logo-dark.png` (heller Punkt, Orange unverändert), per
+  `content: url()` in `styles.css`; gemessen 17,8:1, hell unverändert 21:1.
+- Getroffen wird nur das mitgelieferte Zeichen (Adresse über
+  `theme/image.php`, endet auf `logo`). Eigene Logos und Avatare der Betreiber
+  (pluginfile.php) bleiben unangetastet. Wo die Fläche im Dunkeln hell bleibt,
+  bleibt der schwarze Punkt: Tutor mit eingestellten Farben (ohne
+  `.elediaai-tutor-follow`) im Fenster und im Pill-Knopf, und der gefüllte
+  Knopf („solid“, Akzentfläche mit dunkler Schrift). Die Scheiben von
+  „fab“, „fablabel“ und „compact“ stehen auf `--eai-surface` und sind im
+  Dunkeln immer dunkel.
+- Die Zeile des Kerns übernimmt das Zeichen aus `data-tutor-logo` und folgt
+  derselben Regel, ohne dass der Kern etwas ändern muss.
+
+### Tests
+
+- PHPUnit `mark_test`: die dunkle Fassung ist pixelgleich bis auf den Punkt.
+
+## [1.1.2] – 2026-11-29
+
+### Geändert
+
+- Hilfetext und Beschreibung der Einstellung „Während Tests sperren“
+  (`reg_quizlock_help`, `reg_quizlock_desc`, de und en) nennen jetzt die Regel
+  aus 1.0.32 (`local\exam_guard`): Auf den Seiten eines laufenden Versuchs
+  erscheint der Tutor nur bei ausdrücklichem „Nicht sperren“, im gesicherten
+  Fenster und in Safe Exam Browser nie. Der Product Owner hat die Regel am
+  29.11.2026 bestätigt; bisher stand sie nur in der Nutzerdokumentation und
+  den Release Notes, nicht dort, wo die Einstellung getroffen wird. Kein Code
+  geändert.
+
+## [1.1.1] – 2026-11-29
+
+### Geändert
+
+- Abschalter der Suite vollständig wirksam: Ist der Tutor in
+  `local_elediaai_core` abgeschaltet, ist er auf der ganzen Website weg, nicht
+  nur Block und Kachel. Alle Abfragen laufen über den neuen Helfer
+  `classes/local/suite_switch.php`; die vier bisherigen Stellen (Block,
+  Placement, Fortsetzen, `view.php`) sind darauf umgestellt.
+  Neu gesperrt:
+  - der schwebende Tutor (`hook_callbacks::inject_sitewide_tutor()`) und damit
+    die Übergabe aus der Palette, das Hinzufügen neuer Blöcke
+    (`user_can_addto()`);
+  - die App-Ansichten (`output\mobile`) zeigen einen Hinweis statt des Chats;
+  - `report.php` und die Dienste `generate_copilot_analysis`, `set_ltm`,
+    `get_memory`, `give_consent` werfen `feature_disabled`;
+  - die Aufgabe `recluster_questions` kehrt still zurück, ohne KI-Aufruf.
+  Es bleiben: `delete_my_data`, die Datenschutz-Hooks und -Observer, die
+  Konfigurationsseiten und alle gespeicherten Gespräche und Einstellungen.
+- Der Kursmenü-Eintrag „Kurs-Einblicke“ (`lib.php`) erscheint nur, solange
+  die Funktion `audit` des Kerns eingeschaltet ist; er führt auf deren Seite.
+- Ist die Funktion `sources` abgeschaltet, gilt kein Kurs mehr als indexiert
+  (`chat_mode::ingestion_available()`): der Tutor antwortet dann nicht aus dem
+  Kurs-Index, sondern wie in einem nicht indexierten Kurs.
+
+## [1.1.0] – 2026-11-28
+
+Entscheidung des Product Owners vom 28.11.2026 (ai_suite#305): Die
+Tutor-Startseite „AI-Home“ entfällt. Sie sah unter dem Suite-Theme falsch
+aus, besonders dunkel, und „Heute“ im Theme erfüllt denselben Zweck.
+
+### Entfernt
+
+- `home.php` und die Shortcut-Leiste `classes/local/home_shortcuts.php`.
+  Wer die Seite noch aufruft, bekommt die 404 des Servers; es bleibt bewusst
+  keine Weiterleitungsdatei.
+- Die Auswahl unter „Startseite für Nutzer“:
+  `hook_callbacks::add_tutor_home_option()` und der Eintrag
+  `extend_default_homepage` in `db/hooks.php`.
+- Die Einstellungsüberschrift `headerhome` mit dem Verweis auf die Seite.
+- Die Strings `home_title`, `home_shortcuts_intro|open|title|toggle`,
+  `landingpage_tutorhome` und `setting_header_home(_desc)`, de und en.
+- Die Stile nur dieser Seite (`.elediaai-chat-home…`,
+  `.elediaai-chat-homebody…`, `.elediaai-chat-featuredock…`). Vorher je
+  Selektor geprüft, dass ihn nur `home.php` oder `home_shortcuts.php`
+  setzten.
+- Tests dazu: zwei Tests in `hook_callbacks_test.php` und das Behat-Szenario
+  „The AI home initialises tutor interactions“.
+
+### Upgrade
+
+- Schritt 2026112805 (`classes/local/homepage_cleanup.php`):
+  - Steht `defaulthomepage` der Website auf `/blocks/elediaai_tutor/home.php`
+    (auch mit Abfrage), wird sie auf das Dashboard (`HOMEPAGE_MY`) gesetzt.
+  - Nutzereinstellungen `user_home_page_preference` mit dieser URL werden
+    gelöscht; für diese Nutzer gilt wieder die Vorgabe der Website.
+  - Was woanders hinzeigt, bleibt unverändert.
+  - Geprüft in `tests/homepage_cleanup_test.php`.
+
+### Bleibt
+
+- Die Hero-Variante des Widgets (`widget::render(..., ['dashboard' => true])`)
+  für den Dashboard-Block auf `/my/` und für „Heute“.
+- `view.php` als eigene Seite.
+
+## [1.0.35] – 2026-11-28
+
+### Behoben
+
+- Zielgrößen auf Touch (ai_suite#305): Ein Block `@media (pointer: coarse)`
+  am Ende von `styles.css` hebt die Bedienelemente, die der Tutor selbst
+  zeichnet, auf mindestens 44 px, wie es die Chat-Engine seit 1.6.7 für ihre
+  eigenen tut. Gemessen bei 360 px mit Touch-Emulation (Playwright):
+  - Antwortstil-Chips: 31 → 44 px hoch.
+  - Starter: 34,2 → 44 px.
+  - Benannter Datenschutz-Link auf dem Dashboard: 24 → 44 px.
+  - Datenschutz und Löschen am Fuß des Dashboards: 28 × 28 → 44 × 44.
+  - Zustimmung: Die Zeile mit der Beschriftung ist das Ziel (42 → 44 px),
+    das Häkchen 14 → 20 px.
+
+  Verlaufseinträge (53 px) und die Knöpfe im Kopf (Verlauf, Neu,
+  Datenschutz, Schließen, 44 × 44 über Engine und Theme) waren schon groß
+  genug. Die Verlaufseinträge sichert der Block zusätzlich ab.
+
+  Bilanz: Schwebend, Schublade, Seite, Zustimmung, Dashboard und die drei
+  übrigen Startknopf-Stile, je hell und dunkel, 638 Messungen. Vorher lagen
+  188 unter 44 px, nachher 0.
+
+  Am Desktop (1440 px, Maus) sind alle Maße und alle 16 Fensteraufnahmen
+  vorher und nachher pixelgleich.
+
+## [1.0.34] – 2026-11-28
+
+### Behoben
+
+- Startknopf als Pille (`.elediaai-chat-root .elediaai-chat-launch`): die
+  Beschriftung nimmt `--eac-accent-strong` (unter den Suite-Token
+  `--eai-accent-text`) statt der Füllfarbe, auch beim Überfahren und Drücken
+  (hell 2,58:1 → 5,42:1, dunkel 8,30 → 9,51:1); Zeilenhöhe 1.3 statt 1, ebenso
+  `.elediaai-chat-launch-text` am beschrifteten schwebenden Knopf (Unterlängen
+  waren abgeschnitten). Refs #270.
+- Aktiver Reiter der Abschnittsnavigation (`.lh-plugin-section-nav__item[aria-current=page]`):
+  nur noch auf den Seiten des Tutors (`.path-blocks-elediaai_tutor`,
+  `.path-block-elediaai_tutor`) und im Textton des Akzents. Die Regel galt über
+  `.lh-plugin-shell` auf den Seiten aller Plugins; dort gilt jetzt die Regel des Kerns.
+
+## [1.0.33] – 2026-11-28
+
+### Geändert
+
+- Anzeigename in der Website-Administration nach dem Suite-Schema `eLeDia.ai | <Kachelname>`: „eLeDia.ai | KI-Tutor“ statt „eLeDia.ai | Tutor“. Gilt für alle Strings mit dem Namen (Capabilities, `landingpage_tutorhome`, `launch`, `nav_label`, `notenabledincourse`, `setting_header_home_desc`) und die Behat-Erwartungen. Nur Sprachstrings und Doku; technische Namen (Komponente, Setting-Keys, Seitennamen) unverändert.
+- Admin-Unterseiten in `settings.php` nach demselben Schema: Der Link auf die Systemstatus-Seite heißt „eLeDia.ai | KI-Tutor: Systemstatus“ statt „Dashboard“ (String `configuration`, nur dort verwendet); die Tutorenverwaltung heißt im Admin-Baum „eLeDia.ai | KI-Tutor: Tutoren verwalten“ (neuer String `managetutors_admin`). `managetutors` bleibt Seitentitel von manage_tutors.php, `nav_configuration` bleibt unverändert.
+
+## [1.0.32] – 2026-11-28
+
+Fehlerbehebung ai_suite#304 (lernen 18, 25, Starter-Kacheln) und die Tutor-Befunde
+aus ai_suite#305 (lehren 16, 19, 29). Abhängigkeiten unverändert.
+
+### Behoben
+
+- **Kein Tutor im gesicherten Test** (`classes/local/exam_guard.php`, neu):
+  `blocks_page()` sperrt das Layout `secure` und Safe Exam Browser (Kopfzeilen
+  `X-SafeExamBrowser-*`, User-Agent wie `quizaccess_seb`) immer, die Seiten
+  `mod-quiz-attempt` und `mod-quiz-summary` nur dann nicht, wenn `quizlock`
+  ausdrücklich `off` ist (Block oder Website-Wert des Tutors). Aufgerufen in
+  `hook_callbacks::inject_sitewide_tutor()` und `block_elediaai_tutor::get_content()`
+  vor jeder Ausgabe.
+- **Starter-Kacheln in schmalen Spalten** (`styles.css`): Container
+  `eai-tutor-hero` auf `.elediaai-chat-hero-footer`; unter 44rem zwei Spalten,
+  unter 26rem eine. Die Viewport-Abfragen sahen die Blockschublade nicht;
+  Namen standen buchstabenweise untereinander. Umbruch an Wortgrenzen
+  (`overflow-wrap: break-word`, `hyphens: auto`) statt `anywhere`.
+- **Platzhalter einzeilig** (`styles.css`): `::placeholder` mit `nowrap` und
+  Auslassung.
+- **Persona im falschen Kontext** (`chatengine/placement::persona()`): die
+  Kurs-ID wurde als Block-ID gelesen (`context_block::instance($instanceid)`);
+  jetzt die bewiesene Oberfläche, sonst Kurs bzw. System.
+- **Doppelt maskierter Kursname** in der Instanzliste von `manage_tutors.php`
+  (`s()` auf `get_context_name()`).
+- **Reiter „Einstellungen“ mit Debug** (`operator_settings.php`): die
+  Konfiguration der Hülle geht per `js_amd_inline()` statt `js_call_amd()`
+  (über 1024 Zeichen).
+- **Akzent als Schrift** (`styles.css`): Titel der Hülle, aktive Reiter,
+  Zähler, Geisterknöpfe und Abzeichen „Vorlage“ nehmen `--eai-accent-text`
+  statt der Füllfarbe; der Name in der Begrüßung des Dashboard-Tutors
+  (`.elediaai-chat-hero-name`) nimmt `--eac-accent-strong` (unter den
+  Suite-Token `--eai-accent-text`). Außerdem in CSS ungültige `//`-Kommentare in
+  `.elediaai-chat-panel--hero` ersetzt; sie schluckten die Zeilenhöhe.
+
+## [1.0.31] – 2026-11-28
+
+Fehlerbehebung ai_suite#297: „Gespräch fortsetzen“ auf dem Dashboard „Heute“
+des Themes führte in die Tutor-Vorschau der Verwaltung.
+
+### Neu
+
+- `local\resume::target($thread, $userid)`: wo ein gespeichertes Gespräch
+  weitergeht – die Kursseite, wenn dort ein Tutor-Block des Kurses steht,
+  sonst `view.php?resume=1` (mit `courseid` bei Kursgesprächen); `null`, wenn
+  die Person dort nicht chatten kann. Das Ziel trägt die Sprungmarke
+  `#elediaai-tutor-<bereich>-<gespräch>`.
+- Browser-Schnittstelle „öffnen ohne Frage“: Ereignis
+  `block_elediaai_tutor:open` auf `document` (`detail: {scope, threadid}`,
+  abbrechbar), Exporte `open({scope, threadid})` und `OPEN_EVENT`;
+  `isAvailable(scope)` nimmt jetzt einen Bereich. Gestartete Tutoren tragen
+  zusätzlich `data-tutor-scope`. Der Tutor lädt das genannte Gespräch,
+  öffnet sich (Overlay-Fenster oder, eingebettet, die Blockschublade) und
+  setzt den Fokus ins Eingabefeld (fehlt die Datenschutzbestätigung, auf sie).
+- Die Sprungmarke wird beim Start und bei `hashchange` ausgewertet und danach
+  aus der Adresse genommen.
+- Behat-Schritte `"…" has a tutor conversation "…" without a course` und
+  `"…" has started an empty tutor conversation in course "…"`.
+
+### Geändert
+
+- `view.php?resume=1` zeigt den Chat ohne Verwaltungshülle, auch mit
+  `moodle/site:config`. Ohne den Parameter bleibt die Vorschau der Verwaltung
+  (Reiter „Vorschau“, Kachel) unverändert.
+
+### Befund (Antwort auf die Frage im Ticket)
+
+- Gespräche hängen am Bereich, nicht an der Blockinstanz: `instanceid` ist die
+  Kurs-ID (0 kurslos, die Startseite als ihr Kurs), `contextid` der Kurs- oder
+  Systemkontext – bei einem Block wie bei `view.php`. Jeder Tutor desselben
+  Bereichs zeigt dieselben Gespräche im Verlauf und macht nach dem Öffnen im
+  zuletzt benutzten weiter (Zeiger im sessionStorage, sonst das jüngste). Das
+  kann ein anderes sein als das gemeinte; die Sprungmarke behebt das.
+
+## [1.0.30] – 2026-11-27
+
+Paket E des Vorhabens „Punkt für Punkt“ (ai_suite #270/#275).
+
+### Neu
+
+- Browser-Schnittstelle „öffnen und diese Frage stellen“ (feat09): Ereignis
+  `block_elediaai_tutor:ask` auf `document` (`detail.question`, abbrechbar;
+  `preventDefault()` heißt „angenommen“) und die Exporte `ask(question)`,
+  `isAvailable()` und `ASK_EVENT` von `block_elediaai_tutor/chat`. Die Frage
+  geht über Eingabefeld und `send()`, also über Bestätigung, Testsperre und
+  Limits wie eine getippte. Gestartete Tutoren tragen `data-tutor-ready`,
+  dazu `data-tutor-name`, `data-tutor-logo`, `data-tutor-grounded`.
+- Hell und dunkel ohne eingestellte Farben (feat10, OPEN-T1):
+  `branding::follows_suite()` und `branding::colour_token_names()`. Hat
+  niemand eine Farbe gesetzt (Website, Instanz, Chat-Design), tragen Wurzel,
+  Auslöser, Fenster und Dialoge `.elediaai-tutor-follow`, und unter einem
+  Theme mit `data-bs-theme` folgt der Tutor den `--eai-*`-Token.
+- Tests: `tests/colour_mode_test.php`, Behat
+  `tests/behat/palette_handoff.feature`.
+
+## [1.0.29] – 2026-11-27
+
+### Geändert
+
+- Suite-Kachel in der Gruppe „Lernende begleiten“ (`purpose` statt `audience`, local_elediaai_core 1.6.0).
+
+## [1.0.28] – 2026-11-27
+
+### Entfernt
+
+- Admin-Launcher in der Navbar, der Roboter gehört jetzt dem Suite-Launcher.
+  `hook_callbacks::inject_admin_launcher()` und seine Registrierung in
+  `db/hooks.php`, das AMD-Modul `admin_launcher` samt Build, die Strings
+  `navbar_dashboard_label` (de/en) und die `.eat-admin-launcher-host`-Regeln in
+  `styles.css`. Der Roboter des Kerns (`local_elediaai_core` 1.5.0) führt aufs
+  Suite-Dashboard; der Zustandsbericht (`health.php`) bleibt über den Reiter
+  „Zustand“ der Suite-Leiste und das Zahnrad der Tutor-Kachel erreichbar.
+
+## [1.0.27] – 2026-11-27
+
+### Geändert
+
+- Schreibweise der Namen vereinheitlicht: „KI-“ mit Bindestrich (z. B. „KI-Quellen“ statt „KI Quellen“), wie bei den übrigen Plugins der Suite. Nur die deutschen Sprachstrings; technische Namen unverändert.
+
 ## [1.0.26] – 2026-11-26
 
 ### Behoben

@@ -6,6 +6,57 @@ Frühere Stände siehe git log.
 
 ## [Unreleased]
 
+## [1.1.8] – 2026-12-10
+
+### Behoben
+
+- Der kompakte Hinweis (`marker::notice()` im Stil `compact`) trägt an seinen
+  reinen Screenreader-Texten neben `visually-hidden` auch `sr-only`: am Satz
+  „Dieser Inhalt wurde von einer KI erzeugt.“ und am Link-Text zur
+  Herkunftsprüfung. Moodle 4.x (Bootstrap 4) kennt nur `sr-only`; dort stand
+  beides sichtbar auf der Seite. Die Regel in der Chat-Engine fängt das nur
+  innerhalb des Chats ab, der Hinweis steht aber auch außerhalb, etwa unter
+  der Begründung einer Stufenprüfung in `mod_aichat`. Unter Moodle 5.x ändert
+  sich nichts. Gefunden auf Moodle 4.5 beim Anwaltsinstitut (ai_suite#334).
+
+## [1.1.7] – 2026-12-09
+
+### Hinzugefügt
+
+- `provenance::get_own_by_contenthashes()` (ai_suite#339): findet für eine Reihe
+  von Ausgaben die Einträge über den Inhalts-Hash, in einer Abfrage und nur
+  solche derselben Person, derselben Komponente und desselben Kontexts. Damit
+  findet der Chat zu einer wiederhergestellten Antwort den Eintrag, mit dem sie
+  beim ersten Anzeigen gekennzeichnet wurde. Kein Schemawechsel; der Index auf
+  `contenthash` besteht.
+
+## [1.1.6] – 2026-12-01
+
+### Geändert
+
+- Dokumentation nach dem DevFlow-Dokumentvertrag geordnet, kein geändertes Verhalten. Aufgelöst: `docs/offene-rechtsfragen.md` (offene Rechtsfragen R-01, R-04, R-05 in `docs/privacy.md`, „Offene Fragen und Entscheidungen“; R-02 und R-03 waren entschieden), `docs/scope-matrix.md` (heutige Abdeckung in `docs/03-dev-doc.md`, „Abdeckung der Kennzeichnung“; die AP0-Matrix war überholt) und `docs/upstream-issue-draft.md` (noch nicht eingereicht, als `task01` in `docs/04-tasks.md`). Verweise im Plugin angepasst, auch der Kommentar in `classes/marker.php`.
+
+## [1.1.5] – 2026-11-28
+
+### Geändert
+
+- Anzeigename in der Website-Administration nach dem Suite-Schema `eLeDia.ai | <Kachelname>`: „eLeDia.ai | KI-Transparenz“ statt „KI-Transparenz“. Nur `pluginname`. Nur Sprachstrings und Doku; technische Namen (Komponente, Setting-Keys, Seitennamen) unverändert.
+
+## [1.1.4] – 2026-11-27
+
+### Geändert
+
+- Suite-Kachel in der Gruppe „Betrieb und Nachweis“ (`purpose` statt `audience`, local_elediaai_core 1.6.0).
+
+## [1.1.3] – 2026-11-26
+
+### Entfernt
+
+- Anbindung an den Wegweiser entfernt: `classes/elediaai_guide/guide_provider.php`
+  und die `guide_*`-Sprachstrings sind entfallen. Der Wegweiser
+  (`local_elediaai_guide`) wurde aus der Suite genommen; die
+  Nutzerdokumentation steht in `docs/02-user-doc.md`.
+
 ## [1.1.2] – 2026-11-26
 
 ### Geändert
@@ -96,8 +147,8 @@ Frühere Stände siehe git log.
   verschieden.
 - **Kennzeichnung (`marker`).** `wrap_text()` umhüllt KI-Ausgabe mit dem
   IPTC-Vokabular `trainedAlgorithmicMedia` und der auflösbaren UUID des
-  Nachweises — Art. 50 Abs. 2 in der Auslegung, die `offene-rechtsfragen.md`
-  unter R-01 festhält. `notice()` liefert den sichtbaren Hinweis für Abs. 1.
+  Nachweises — Art. 50 Abs. 2 in der Auslegung, die R-01 festhält
+  (heute in `docs/privacy.md`, „Offene Fragen und Entscheidungen“). `notice()` liefert den sichtbaren Hinweis für Abs. 1.
   Beide tun **nichts**, wenn kein Nachweis existiert: eine Markierung, die ins
   Leere zeigt, ist schlimmer als keine, weil sie wie ein Beleg aussieht.
 - **Auflösung (`verify.php`).** Eine UUID lässt sich nachsehen: Komponente,

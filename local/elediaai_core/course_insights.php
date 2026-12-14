@@ -42,6 +42,8 @@ if (!in_array($days, [7, 30, 180], true)) {
 
 $course = get_course($courseid);
 require_login($course);
+// Die Kurs-Einblicke lesen das Audit: mit ihm abgeschaltet.
+\local_elediaai_core\feature\registry::require_enabled('audit');
 $context = \core\context\course::instance($courseid);
 
 // Die eigene Capability, und zusaetzlich die des Tutors: bestehende
@@ -124,6 +126,16 @@ if (\local_elediaai_core\local\audit_config::can_view(\core\context\system::inst
         new moodle_url('/local/elediaai_core/audit_didactic.php', ['days' => $days]),
         get_string('insights_othercourse', 'local_elediaai_core'),
         ['class' => 'eai-waypoint']
+    );
+}
+// Hat der Kurs einen Tutor, fuehrt ein Weg zu seiner „KI-Auswertung“
+// (Kennzahlen, Rueckmeldungen, Themen, KI-Analyse an einem Ort).
+$tutorevaluation = insights_page::tutor_evaluation_url($courseid);
+if ($tutorevaluation !== null) {
+    $wege .= html_writer::link(
+        $tutorevaluation,
+        get_string('insights_tutorevaluation', 'local_elediaai_core'),
+        ['class' => 'eai-waypoint', 'data-region' => 'tutor-evaluation']
     );
 }
 $head .= html_writer::div($wege, 'eai-waypoints');

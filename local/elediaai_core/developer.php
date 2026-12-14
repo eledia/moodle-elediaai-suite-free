@@ -89,6 +89,10 @@ foreach (developer_page::environment() as $name => $wert) {
 echo $abschnitt('developer_environment', '', html_writer::tag('dl', $zeilen, ['class' => 'lh-dev__facts']));
 
 // ---------------------------------------------------------------------------
+// Installierte Komponenten (bis 1.4.6 unter dem Kachelraster des Dashboards).
+echo developer_page::components();
+
+// ---------------------------------------------------------------------------
 // Token, aufgeloest.
 // Die Werte traegt der Browser nach: der Quelltext sagt, was dasteht, aber
 // nicht, was sich durchgesetzt hat. Genau diese Frage ist der Zweck der Seite.
@@ -160,6 +164,10 @@ $bausteine .= html_writer::div(
     'lh-plugin-card'
 );
 echo $abschnitt('developer_blocks', 'developer_blocks_intro', $bausteine);
+
+// ---------------------------------------------------------------------------
+// Bausteine des Wegs (#271): Bogen, Linie, Punkte mit erfundenen Kursen.
+echo $abschnitt('developer_path', 'developer_path_intro', developer_page::path_samples($OUTPUT));
 
 // ---------------------------------------------------------------------------
 // Vertrag.

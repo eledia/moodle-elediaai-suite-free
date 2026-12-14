@@ -111,7 +111,11 @@ $sectioncards = [
     ],
 ];
 
-$PAGE->requires->js_call_amd('block_elediaai_tutor/settings_shell', 'init', [[
+// Inline wie in settings.php, nicht ueber js_call_amd(): die Abschnittskarten
+// mit ihren Texten sind laenger als die 1024 Zeichen, die js_call_amd() als
+// Argument erlaubt. Mit Debug brach der Reiter "Einstellungen" deshalb mit
+// "Too much data passed as arguments to js_call_amd" ab (#305, lehren 19).
+$shellconfig = [
     'inShell' => true,
     'sectionCards' => $sectioncards,
     'pluginTitle' => get_string('pluginname', 'block_elediaai_tutor'),
@@ -122,7 +126,16 @@ $PAGE->requires->js_call_amd('block_elediaai_tutor/settings_shell', 'init', [[
     'exposeLabel' => get_string('settings_expose_inline_label', 'block_elediaai_tutor'),
     'cancelLabel' => get_string('cancel'),
     'cancelUrl' => (new moodle_url('/local/elediaai_core/health.php'))->out(false),
-]]);
+];
+$encodedconfig = json_encode(
+    $shellconfig,
+    JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE
+);
+$PAGE->requires->js_amd_inline(
+    "require(['block_elediaai_tutor/settings_shell'], function(shell) {"
+    . "shell.init({$encodedconfig});"
+    . "});"
+);
 $PAGE->requires->js_call_amd('core_form/changechecker', 'watchFormById', ['adminsettings']);
 
 echo $OUTPUT->header();

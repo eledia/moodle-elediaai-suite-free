@@ -59,6 +59,19 @@ objectives appear in its "Learning outcomes" box. When competencies are
 enabled on the site, matching competencies can be searched and linked to the
 course and its activities.
 
+## Reading the plugin documentation
+
+The free tool `moodle_plugin_docs` lets an AI client look up how a feature is used. It
+reads the user documentation of the plugins installed on the site, in the
+language of the person where the plugin ships that language; otherwise it
+returns another version (English first, then the file without a language, then
+any language the plugin has) and says which one it is, and the AI client may
+translate it. It lists the plugins with their headings, searches
+headings and text, and returns one section at a time, never a whole document.
+Administrators can switch off the fallback ("Documentation in other languages"
+on the configuration page) so that only documentation in the exact language of
+the person is returned.
+
 ## Workflow prompts
 
 MCP clients can show guided slash commands such as **Weekly overview**, **Course

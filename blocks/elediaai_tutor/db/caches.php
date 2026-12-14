@@ -37,4 +37,13 @@ $definitions = [
         'staticaccelerationsize' => 100,
         'ttl' => 3600,
     ],
+    // Who was already told about a configuration error today, keyed by
+    // person, course and day: the log entry "Konfigurationsfehler" is written
+    // at most once per key (task32).
+    'configerrorseen' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => true,
+        'ttl' => DAYSECS,
+    ],
 ];

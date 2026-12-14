@@ -1,0 +1,48 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_elediaai_core/palette_trigger
+
+    Der Ausloeser der Zeile in der Navigationsleiste (#275).
+
+    Vertrag mit dem Theme (theme_elediaai, Paket B): ein <button> mit der
+    Klasse .eai-palette-trigger in #usernavigation, ohne positionierten
+    Wrapper; darin ein svg, .eai-palette-trigger__label und ein kbd. Das Theme
+    stellt ihn in die Mitte der Leiste; unter Boost steht er an seinem Platz
+    vor dem Personenmenue (styles.css des Kerns).
+
+    Der zugaengliche Name steht in aria-label und lautet wie die Beschriftung:
+    auf schmalen Schirmen blenden Kern und Theme die Beschriftung aus, dann
+    bliebe sonst nur "Schaltflaeche" (bis 1.8.1). Das Tastenkuerzel steht in
+    aria-keyshortcuts; der kbd ist nur zum Sehen da und wird auf einem Mac vom
+    Modul auf das Befehlszeichen umgestellt.
+
+    Context variables: none required.
+
+    Example context (json):
+    {
+        "courseid": 0
+    }
+}}
+<button type="button" class="eai-palette-trigger" data-action="eai-palette-open"
+        aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
+        aria-label="{{#str}}palette_label, local_elediaai_core{{/str}}">
+    <svg class="eai-palette-trigger__icon" aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24"
+         fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
+    <span class="eai-palette-trigger__label">{{#str}}palette_label, local_elediaai_core{{/str}}</span>
+    <kbd class="eai-palette-trigger__kbd" aria-hidden="true" data-region="eai-palette-shortcut">{{#str}}palette_shortcut_other, local_elediaai_core{{/str}}</kbd>
+</button>

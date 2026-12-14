@@ -27,6 +27,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 // Audit events.
+$string['elediamcp:usequestiontools'] = 'Vorhandene Fragen finden und daraus Tests mit MCP-Werkzeugen anlegen';
 $string['event_context_verified'] = 'MCP-Nutzerkontext geprüft';
 $string['event_context_verified_desc'] = 'Nutzer/in mit der ID \'{$a->userid}\' hat den eigenen MCP-Kontext geprüft (Kursfilter: {$a->coursefilter}).';
 $string['event_oauth_refresh_reuse_detected'] = 'MCP-OAuth-Refresh-Token erneut verwendet';
@@ -76,16 +77,6 @@ $string['elediamcp:viewcaps'] = 'Eigenen Fähigkeitsbaum über MCP ansehen';
 $string['disabled'] = 'deaktiviert';
 
 // Plugin metadata.
-$string['guide_body'] = 'Model Context Protocol ist das offene Protokoll, über das KI-Assistenten fremde Dienste erreichen. Dieses Plugin stellt ausgewählte Moodle-Fähigkeiten als solche Werkzeuge bereit: Kurse nachschlagen, Inhalte lesen, Material vorbereiten.
-
-Was Sie als Administration festlegen:
-
-- **Welche Werkzeuge offenstehen.** Die Auswahl ist die Sicherheitsgrenze.
-- **Wer ein Token bekommt.** Jeder Aufruf läuft unter der Identität des Tokens.
-
-Worauf zu achten ist: die Rechte der Person gelten, nicht die des Assistenten. Ein Token für ein Konto mit weitreichenden Rechten gibt dem Assistenten dieselben. Für Assistenten lohnt ein eigenes Konto mit genau den Rechten, die die Aufgabe braucht.';
-$string['guide_summary'] = 'MCP macht Moodle zu einem Werkzeug, das ein Assistent benutzen kann — immer als angemeldete Person und nie über deren Rechte hinaus.';
-$string['guide_title'] = 'Externe KI-Assistenten anbinden';
 $string['health_configure'] = 'Konfiguration';
 $string['health_services'] = 'Freigegebene Dienste';
 $string['health_services_none'] = 'Es ist kein Dienst freigegeben, ein Assistent erreicht also nichts.';
@@ -99,6 +90,7 @@ $string['oauth_err_refresh_busy'] = 'Das Refresh-Token wird gerade von einer and
 $string['oauth_privacy_refresh_heading'] = 'MCP-OAuth-Refresh-Tokens';
 $string['pluginname'] = 'Model Context Protocol';
 $string['cardsummary_create_activity'] = '{$a->type} „{$a->name}“ wird im Kurs „{$a->course}“ in Abschnitt „{$a->section}“ angelegt.';
+$string['cardsummary_quiz_create'] = 'Der Test „{$a->name}“ mit {$a->count} vorhandenen Frage(n) wird im Kurs „{$a->course}“, Abschnitt „{$a->section}“, angelegt.';
 $string['cardsummary_create_course'] = 'Der Kurs „{$a->name}“ wird im Kursbereich „{$a->category}“ angelegt.';
 $string['cardsummary_create_user'] = 'Das Konto „{$a->username}“ für {$a->fullname} wird angelegt.';
 $string['cardsummary_enrol_user'] = '{$a->user} wird als {$a->role} in den Kurs „{$a->course}“ eingeschrieben.';
@@ -113,6 +105,7 @@ $string['cardsummary_link_competencies'] = 'Im Kurs „{$a->course}“ werden {$
 $string['cardsummary_link_competencies_activity'] = 'Im Kurs „{$a->course}“ werden {$a->count} Kompetenz(en) verknüpft, auch mit der Aktivität „{$a->activity}“.';
 $string['cardsummary_message_students'] = 'Eine Nachricht geht an {$a->count} Teilnehmende im Kurs „{$a->course}“.';
 $string['cardsummary_quiz_finish'] = 'Der Testversuch im Test „{$a->quiz}“ wird abgegeben. {$a->answered} von {$a->total} Fragen sind beantwortet. Danach lassen sich die Antworten nicht mehr ändern.';
+$string['cardsummary_quiz_finish_unchecked'] = 'Der Testversuch im Test „{$a->quiz}“ wird abgegeben. {$a->answered} von {$a->total} Fragen sind beantwortet, davon {$a->saved_unchecked} gespeichert, aber noch nicht geprüft; beim Abgeben werden sie geprüft. Danach lassen sich die Antworten nicht mehr ändern.';
 $string['cardsummary_quiz_start'] = 'Testversuch {$a->number} im Test „{$a->quiz}“ wird gestartet.';
 $string['cardsummary_quiz_start_limited'] = 'Testversuch {$a->number} von {$a->allowed} im Test „{$a->quiz}“ wird gestartet.';
 $string['cardsummary_quiz_timelimit'] = 'Das Zeitlimit von {$a->minutes} Minuten beginnt sofort.';
@@ -127,6 +120,7 @@ $string['cardsummary_send_message'] = 'Eine Nachricht geht an {$a->recipient}.';
 $string['cardsummary_update_activity'] = 'An der Aktivität „{$a->name}“ werden {$a->count} Angabe(n) geändert.';
 $string['cardsummary_update_course'] = 'Im Kurs „{$a->course}“ werden {$a->count} Angabe(n) geändert.';
 $string['cardtitle_moodle_create_activity'] = 'Aktivität anlegen';
+$string['cardtitle_moodle_quiz_create'] = 'Test aus vorhandenen Fragen anlegen';
 $string['cardtitle_moodle_create_course'] = 'Kurs anlegen';
 $string['cardtitle_moodle_create_user'] = 'Nutzerkonto anlegen';
 $string['cardtitle_moodle_enrol_user'] = 'In einen Kurs einschreiben';
@@ -151,11 +145,17 @@ $string['cachedef_verify_context'] = 'Kurzlebige Antworten der Nutzerkontext-Pr�
 $string['privacy:metadata:webservice_elediamcp_refresh'] = 'OAuth-Refresh-Tokens einer Anmeldung. Gespeichert wird nur ein Hash des Werts; die Zeilen werden gelöscht, wenn die Anmeldung beendet ist.';
 $string['privacy:metadata:webservice_elediamcp_refresh:clientid'] = 'Der OAuth-Client, an den das Refresh-Token gebunden ist.';
 $string['privacy:metadata:webservice_elediamcp_refresh:familyexpires'] = 'Zeitpunkt, zu dem die Anmeldung spätestens endet.';
+$string['privacy:metadata:webservice_elediamcp_refresh:familyid'] = 'Die Anmeldung (Familie der Refresh-Tokens), zu der das Refresh-Token gehört.';
 $string['privacy:metadata:webservice_elediamcp_refresh:revoked'] = 'Ob die Anmeldung beendet wurde.';
 $string['privacy:metadata:webservice_elediamcp_refresh:scope'] = 'Die Berechtigungsbereiche des Zugriffstokens.';
 $string['privacy:metadata:webservice_elediamcp_refresh:timecreated'] = 'Zeitpunkt der Ausgabe des Refresh-Tokens.';
 $string['privacy:metadata:webservice_elediamcp_refresh:timeused'] = 'Zeitpunkt, zu dem das Refresh-Token gegen ein neues getauscht wurde.';
+$string['privacy:metadata:webservice_elediamcp_refresh:tokenhash'] = 'Ein SHA-256-Hash des Refresh-Tokens. Der Wert selbst wird nicht gespeichert.';
 $string['privacy:metadata:webservice_elediamcp_refresh:userid'] = 'Die Person, zu der das Refresh-Token gehört.';
+$string['setting_help_language_fallback'] = 'Dokumentation in anderen Sprachen';
+$string['setting_help_language_fallback_desc'] = 'Gilt für das MCP-Werkzeug moodle_plugin_docs, das die Nutzerdokumentation installierter Plugins liest. Hat ein Plugin keine Dokumentation in der Sprache der Person, liefert das Werkzeug die Basisdatei und kennzeichnet das; der KI-Client darf sie übersetzen. Ausschalten, damit nur Dokumentation in genau der Sprache der Person geliefert wird.';
+$string['setting_help_language_fallback_help'] = $string['setting_help_language_fallback_desc'];
+$string['setting_help_language_fallback_label'] = 'Basisdatei verwenden, wenn es keine in der Sprache der Person gibt';
 $string['setting_oauth_refresh_enabled'] = 'Refresh-Tokens für OAuth-Anmeldungen';
 $string['setting_oauth_refresh_enabled_desc'] = 'Standardmäßig aus. Eingeschaltet nimmt der Token-Endpunkt grant_type=refresh_token an und gibt zu jedem ablaufenden Zugriffstoken (Laufzeit des OAuth-Zugriffstokens größer 0) ein Refresh-Token aus. Jede Verwendung liefert ein neues Paar; ein benutztes Refresh-Token, das noch einmal vorgelegt wird, beendet die Anmeldung. Eine Einstellung für die ganze Website.';
 $string['setting_oauth_refresh_enabled_help'] = $string['setting_oauth_refresh_enabled_desc'];
@@ -165,23 +165,37 @@ $string['setting_oauth_refresh_grace_help'] = $string['setting_oauth_refresh_gra
 $string['setting_oauth_refresh_ttl'] = 'Höchstdauer einer Anmeldung mit Refresh-Tokens (Sekunden)';
 $string['setting_oauth_refresh_ttl_desc'] = 'Danach muss sich die Person neu anmelden, egal wie oft der Client erneuert. Zwischen 3600 und 31536000; Standard 2592000 (30 Tage).';
 $string['setting_oauth_refresh_ttl_help'] = $string['setting_oauth_refresh_ttl_desc'];
+$string['setting_questions_scope'] = 'Wo die Fragen-Werkzeuge nach Fragen suchen';
+$string['setting_questions_scope_all_accessible'] = 'Jede Fragensammlung, die die Person ansehen darf';
+$string['setting_questions_scope_course_shared'] = 'Fragensammlungen des Zielkurses und freigegebene Fragensammlungen (Standard)';
+$string['setting_questions_scope_desc'] = 'Gilt für das MCP-Werkzeug moodle_questions_search und für die Fragen, die moodle_quiz_create verwenden darf. Eine Person sieht und verwendet Fragen weiterhin nur in Fragensammlungen, in denen sie die Moodle-Rechte für Fragen hat.';
+$string['setting_questions_scope_help'] = $string['setting_questions_scope_desc'];
 $string['shell_help_label'] = 'Hilfe zu Model Context Protocol';
 $string['shell_settings_label'] = 'Einstellungen für Model Context Protocol';
 $string['privacy:metadata:webservice_elediamcp_token'] = 'Metadaten zu MCP-Webservice-Tokens, die für Nutzer/innen oder in deren Auftrag ausgestellt wurden. Der geheime Token-Wert selbst wird hier nie gespeichert.';
+$string['privacy:metadata:webservice_elediamcp_token:clientid'] = 'Der OAuth-Client, für den das Token ausgestellt wurde, bei über OAuth ausgestellten Tokens.';
 $string['privacy:metadata:webservice_elediamcp_token:component'] = 'Die suite-eigene Komponente, die das Token ausgestellt hat, sofern vorhanden.';
 $string['privacy:metadata:webservice_elediamcp_token:creatorid'] = 'Nutzer/in, die das Token erstellt hat.';
 $string['privacy:metadata:webservice_elediamcp_token:externalserviceid'] = 'Der externe Service, auf den das Token beschränkt ist.';
+$string['privacy:metadata:webservice_elediamcp_token:externaltokenid'] = 'Das Moodle-Kern-Token (external_tokens), das dieses MCP-Token trägt; es wird zusammen mit dieser Zeile gelöscht.';
+$string['privacy:metadata:webservice_elediamcp_token:familyid'] = 'Die Anmeldung (Familie der Refresh-Tokens), zu der das Token gehört, bei über OAuth ausgestellten Tokens.';
 $string['privacy:metadata:webservice_elediamcp_token:lastaccess'] = 'Der Zeitpunkt, zu dem das Token zuletzt verwendet wurde.';
 $string['privacy:metadata:webservice_elediamcp_token:name'] = 'Die Bezeichnung des Tokens.';
 $string['privacy:metadata:webservice_elediamcp_token:revoked'] = 'Ob das Token widerrufen wurde.';
 $string['privacy:metadata:webservice_elediamcp_token:revokedby'] = 'Nutzer/in, die das Token widerrufen hat.';
 $string['privacy:metadata:webservice_elediamcp_token:scope'] = 'Die Scopes, auf die das Token beschränkt ist (OAuth-Tokens).';
 $string['privacy:metadata:webservice_elediamcp_token:timecreated'] = 'Der Zeitpunkt, zu dem das Token erstellt wurde.';
+$string['privacy:metadata:webservice_elediamcp_token:timerevoked'] = 'Der Zeitpunkt, zu dem das Token widerrufen wurde.';
+$string['privacy:metadata:webservice_elediamcp_token:tokenhash'] = 'Ein SHA-256-Hash des Tokenwerts, mit dem das Token gefunden wird. Der Wert selbst wird hier nicht gespeichert.';
 $string['privacy:metadata:webservice_elediamcp_token:userid'] = 'Nutzer/in, als die sich das Token authentifiziert.';
 $string['privacy:metadata:webservice_elediamcp_token:validuntil'] = 'Der Ablaufzeitpunkt des Tokens.';
 $string['privacy:metadata:webservice_elediamcp_oauth_code'] = 'Kurzlebige OAuth-Autorisierungscodes, die während des Authorization-Code-+-PKCE-Flows ausgestellt werden. Es wird nur ein Hash des Codes gespeichert; die Zeilen werden beim Token-Tausch oder Ablauf gelöscht.';
 $string['privacy:metadata:webservice_elediamcp_oauth_code:clientid'] = 'Der OAuth-Client, für den der Autorisierungscode ausgestellt wurde.';
+$string['privacy:metadata:webservice_elediamcp_oauth_code:codechallenge'] = 'Die PKCE-Code-Challenge, die mit der Autorisierungsanfrage übermittelt wurde.';
+$string['privacy:metadata:webservice_elediamcp_oauth_code:codechallengemethod'] = 'Die PKCE-Methode der Code-Challenge (S256).';
+$string['privacy:metadata:webservice_elediamcp_oauth_code:codehash'] = 'Ein SHA-256-Hash des Autorisierungscodes. Der Code selbst wird nicht gespeichert.';
 $string['privacy:metadata:webservice_elediamcp_oauth_code:expires'] = 'Der Zeitpunkt, zu dem der Autorisierungscode abläuft.';
+$string['privacy:metadata:webservice_elediamcp_oauth_code:redirecturi'] = 'Die Weiterleitungsadresse, die der Client in der Autorisierungsanfrage angegeben hat.';
 $string['privacy:metadata:webservice_elediamcp_oauth_code:scope'] = 'Die für den Autorisierungscode freigegebenen Scopes.';
 $string['privacy:metadata:webservice_elediamcp_oauth_code:timecreated'] = 'Der Zeitpunkt, zu dem der Autorisierungscode ausgestellt wurde.';
 $string['privacy:metadata:webservice_elediamcp_oauth_code:userid'] = 'Die Nutzer/in, die die Anfrage autorisiert hat.';
@@ -266,7 +280,7 @@ $string['setting_oauth_warning'] = 'Der OAuth-Flow erlaubt es jeder Person, die 
 $string['premium_status_active'] = 'Premium aktiv';
 $string['premium_status_active_notice'] = 'Das Premium-Add-on schaltet den vollständigen kuratierten MCP-Tool-Katalog frei. Rohe Moodle-Webservice-Funktionen erfordern weiterhin die separate Einstellung unten.';
 $string['premium_status_free'] = 'Free-Version';
-$string['premium_status_free_notice'] = 'Die Free-Version stellt nur die MCP-Basis-Tools bereit. Installieren und aktivieren Sie das Add-on eLeDia.ai Tutor Premium mit dem Feature mcp_tools, um den vollständigen Katalog freizuschalten.';
+$string['premium_status_free_notice'] = 'Die Free-Version stellt nur die MCP-Basis-Tools bereit. Installieren und aktivieren Sie das Add-on „KI-Suite Premium“ (Plugin eLeDia.ai | Premium) mit dem Feature mcp_tools, um den vollständigen Katalog freizuschalten.';
 $string['premium_status_free_tools'] = '{$a} Free-Tools';
 $string['premium_status_heading'] = 'Edition und Tool-Zugriff';
 $string['premium_status_intro'] = '{$a->edition}: {$a->freecount} Free-Tools sind verfügbar. Premium ergänzt {$a->premiumcount} weitere kuratierte Tools.';
@@ -291,6 +305,9 @@ $string['setting_expose_raw_functions_warning'] = 'Sicherheitshinweis: Das Aktiv
 $string['setting_max_request_size'] = 'Maximale Größe des Anfragetexts (Bytes)';
 $string['setting_max_request_size_desc'] = 'Anfragen mit einem größeren Anfragetext als diesem Wert werden mit HTTP 413 abgelehnt. Standard: 1 MiB.';
 $string['setting_max_request_size_help'] = $string['setting_max_request_size_desc'];
+$string['setting_rate_limit_ip_with_token'] = 'Anfragen mit Token zusätzlich je Client-Adresse zählen';
+$string['setting_rate_limit_ip_with_token_desc'] = 'Standardmäßig aus: Eine Anfrage mit Token zählt nur je Token; der Zähler je Adresse gilt für Anfragen ohne Token. Eingeschaltet zählt jede Anfrage zusätzlich je Adresse des aufrufenden Clients (die Adresse, die Moodle als Remote-Adresse liest), mit denselben Grenzen je Minute und Stunde. Folge: Ein Server, der den Endpunkt für viele Personen aufruft, etwa die Chat-Engine, hat eine gemeinsame Grenze für alle diese Personen; auch Personen hinter einem Proxy oder Gateway teilen sich eine. Nur einschalten, wenn Clients den Endpunkt direkt aufrufen und eine zweite Grenze gegen Missbrauch gewünscht ist.';
+$string['setting_rate_limit_ip_with_token_help'] = $string['setting_rate_limit_ip_with_token_desc'];
 $string['setting_rate_limit_per_hour'] = 'Rate Limit pro Stunde (je Token)';
 $string['setting_rate_limit_per_hour_desc'] = 'Maximale Anzahl von Anfragen pro Stunde für ein einzelnes Token. Standard: 600.';
 $string['setting_rate_limit_per_hour_help'] = $string['setting_rate_limit_per_hour_desc'];

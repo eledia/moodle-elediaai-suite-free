@@ -23,6 +23,11 @@ use core\event\base;
 /**
  * Event fired when the connector provisions a user-scoped Moodle MCP token.
  *
+ * Deprecated (q22, task32): the token is provisioned by the chat engine, which
+ * logs \local_elediaai_chatengine\event\token_provisioned. The block no
+ * longer triggers this event; the class stays so existing log entries can
+ * still be read.
+ *
  * Records only the owning user and target service id; the token value is never
  * included. The MCP plugin records its own token_created audit event in
  * addition to this.
@@ -62,6 +67,15 @@ class token_provisioned extends base {
         $serviceid = (int) ($this->other['serviceid'] ?? 0);
         return "A Moodle MCP token was provisioned for the user with id '{$this->relateduserid}' "
             . "on service id $serviceid via the eLeDia.ai Tutor connector.";
+    }
+
+    /**
+     * The block's own token event is superseded by the chat engine's.
+     *
+     * @return bool
+     */
+    public static function is_deprecated(): bool {
+        return true;
     }
 
     /**

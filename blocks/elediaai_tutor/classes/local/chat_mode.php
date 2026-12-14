@@ -91,11 +91,19 @@ class chat_mode {
      * answer is the course's ingestion marking; for global chat (no course)
      * it is whether ingestion is configured at all.
      *
+     * When the site has switched the sources feature off in the suite, no
+     * course counts as indexed: the tutor must not answer from an index whose
+     * feature is gone.
+     *
      * @param int $courseid The course id, or 0 for global chat.
      * @return bool
      */
     public static function ingestion_available(int $courseid, string $configured = ''): bool {
         if (!class_exists(self::AISOURCES_GATE) || !class_exists(self::AISOURCES_STATE)) {
+            return false;
+        }
+        $registry = '\\local_elediaai_core\\feature\\registry';
+        if (class_exists($registry) && !$registry::is_enabled('sources')) {
             return false;
         }
         if ($courseid > 0) {

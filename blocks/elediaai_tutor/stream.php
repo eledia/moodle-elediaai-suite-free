@@ -36,6 +36,8 @@
  */
 
 use block_elediaai_tutor\chatengine\placement;
+use block_elediaai_tutor\local\turn_events;
+use local_elediaai_chatengine\local\connection;
 use local_elediaai_chatengine\local\hints;
 use local_elediaai_chatengine\local\stream_runner;
 
@@ -46,6 +48,9 @@ $message = required_param('message', PARAM_RAW);
 $courseid = max(0, optional_param('courseid', 0, PARAM_INT));
 $threadid = optional_param('threadid', 0, PARAM_INT);
 $newthread = optional_param('newthread', 0, PARAM_BOOL);
+// The key the panel sent the turn with, so the person can stop it (feat10,
+// task35); the engine normalises it.
+$turnkey = optional_param('turnkey', '', PARAM_ALPHANUMEXT);
 
 // Read from the engine's vocabulary, so this path accepts exactly what the
 // buffered endpoint does.
@@ -65,7 +70,17 @@ $PAGE->set_context($context);
 $PAGE->set_url(new moodle_url('/blocks/elediaai_tutor/stream.php'));
 
 // Proven before it is believed, and given back afterwards.
-placement::use_surface($contextid, $courseid);
+$surface = placement::use_surface($contextid, $courseid);
+// Accepted at the door: logged before the engine runs the turn (feat12.AC02).
+// Not when streaming is off: the runner refuses before the first frame, the
+// panel falls back to the buffered call, and that one logs the send.
+$blockinstanceid = turn_events::blockinstanceid($surface);
+if (connection::streaming_enabled()) {
+    turn_events::message_sent($surface, $courseid, $blockinstanceid);
+}
+$startedat = time();
+// The answer is read back by its id afterwards: the one above this mark.
+$messagemark = turn_events::message_mark();
 try {
     stream_runner::run(
         placement::component(),
@@ -76,8 +91,12 @@ try {
         $threadid > 0 ? $threadid : null,
         $clienthints,
         [],
-        $newthread
+        (bool) $newthread,
+        $turnkey
     );
 } finally {
     placement::forget_surface();
 }
+// The runner reports every failure as an error frame and returns no result;
+// what the turn produced is read back from the conversation store.
+turn_events::after_turn($surface, $courseid, $blockinstanceid, (int) $USER->id, $startedat, null, $messagemark);

@@ -595,7 +595,7 @@ icon paths it uses are declared in `thirdpartylibs.xml`.
 ## Documentation
 
 ```text
-docs/user_manual.md           — administrator and user guide (shown on the plugin's help page; do not rename)
+docs/02-user-doc.md           — administrator and user guide (shown on the plugin's help page; do not rename)
 docs/02-user-doc.md           — user documentation in DevFlow structure (German), points to the guide
 docs/api-specification.md     — contract with the ingestion service (v1.6)
 docs/data-flows.de.md         — data flows of the ingest path (German)

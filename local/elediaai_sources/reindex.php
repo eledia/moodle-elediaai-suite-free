@@ -30,6 +30,7 @@ use local_elediaai_core\output\plugin_shell;
 use local_elediaai_sources\output\shell;
 
 require_login();
+\local_elediaai_sources\local\suite_switch::require_on();
 $context = \core\context\system::instance();
 require_capability('local/elediaai_sources:reindex', $context);
 

@@ -88,6 +88,8 @@ class provider implements
                 'content' => 'privacy:metadata:msg:content',
                 'sources' => 'privacy:metadata:msg:sources',
                 'origin' => 'privacy:metadata:msg:origin',
+                'aborted' => 'privacy:metadata:msg:aborted',
+                'requestid' => 'privacy:metadata:msg:requestid',
                 'timecreated' => 'privacy:metadata:msg:timecreated',
             ],
             'privacy:metadata:msg'
@@ -111,6 +113,7 @@ class provider implements
                 'userid' => 'privacy:metadata:backend:userid',
                 'courseid' => 'privacy:metadata:backend:courseid',
                 'language' => 'privacy:metadata:backend:language',
+                'requestid' => 'privacy:metadata:backend:requestid',
             ],
             'privacy:metadata:backend'
         );
@@ -172,6 +175,10 @@ class provider implements
                             'content' => $message->content,
                             'sources' => $message->sources,
                             'origin' => $message->origin,
+                            // The person stopped this answer while it was produced (feat10).
+                            'aborted' => $message->aborted,
+                            // The id the answer's request was sent with (ai_suite#192).
+                            'requestid' => $message->requestid,
                             // Art. 50 Abs. 2 (#52): the export says which turns a model wrote.
                             'ai_generated' => message::is_ai_generated((string) $message->role, (string) $thread->backend),
                             'timecreated' => transform::datetime($message->timecreated),

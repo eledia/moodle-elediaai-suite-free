@@ -52,7 +52,7 @@ final class feature_provider implements feature_provider_contract {
                 description: get_string('suite_feature_desc', 'local_elediaai_sources'),
                 launchurl: null,
                 icon: 'database',
-                audience: registry::AUDIENCE_TEACHER,
+                purpose: registry::PURPOSE_MATERIAL,
                 imagename: 'feature_sources',
                 capability: 'local/elediaai_sources:selectactivities',
                 configurl: new moodle_url('/admin/settings.php', ['section' => 'local_elediaai_sources_settings']),

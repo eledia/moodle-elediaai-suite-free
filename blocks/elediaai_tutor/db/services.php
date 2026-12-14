@@ -44,6 +44,45 @@ $functions = [
         'capabilities' => 'block/elediaai_tutor:use',
         'loginrequired' => true,
     ],
+    // Deleting a conversation from the history or the header (task32): the
+    // engine's clear_conversation does the work, the tutor logs "Gespraech
+    // geloescht".
+    'block_elediaai_tutor_delete_conversation' => [
+        'classname' => 'block_elediaai_tutor\external\delete_conversation',
+        'description' => 'Delete one of the current user\'s tutor conversations and log it.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'block/elediaai_tutor:use',
+        'loginrequired' => true,
+    ],
+    // Pseudonymous usage measurement (task33): open, suggested question,
+    // source, answer style. Access as for a send.
+    'block_elediaai_tutor_record_usage' => [
+        'classname' => 'block_elediaai_tutor\external\record_usage',
+        'description' => 'Count one tutor action for the pseudonymous usage measurement.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'block/elediaai_tutor:use',
+        'loginrequired' => true,
+    ],
+    // Feedback on one answer (task45): helpful or not, with a fixed reason.
+    // Only on an answer in the person's own tutor conversation.
+    'block_elediaai_tutor_set_feedback' => [
+        'classname' => 'block_elediaai_tutor\external\set_feedback',
+        'description' => 'Give, change or take back feedback on one tutor answer.',
+        'type' => 'write',
+        'ajax' => true,
+        'capabilities' => 'block/elediaai_tutor:use',
+        'loginrequired' => true,
+    ],
+    'block_elediaai_tutor_get_feedback' => [
+        'classname' => 'block_elediaai_tutor\external\get_feedback',
+        'description' => 'Read the own feedback on tutor answers restored from the history.',
+        'type' => 'read',
+        'ajax' => true,
+        'capabilities' => 'block/elediaai_tutor:use',
+        'loginrequired' => true,
+    ],
     'block_elediaai_tutor_give_consent' => [
         'classname' => 'block_elediaai_tutor\external\give_consent',
         'description' => 'Record the current user\'s acknowledgement of the privacy guidelines.',

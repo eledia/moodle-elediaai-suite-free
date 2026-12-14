@@ -74,6 +74,12 @@ final class quota_manager {
     /** @var int Days a usage row is kept before prune() removes it. */
     public const RETENTION_DAYS = 90;
 
+    /** @var int Default upper bound for the length of one text answer, in tokens (#224). */
+    public const DEFAULT_MAX_COMPLETION_TOKENS = 4096;
+
+    /** @var int Smallest value the setting accepts in the admin form. */
+    public const MIN_MAX_COMPLETION_TOKENS = 256;
+
     /** @var int Token-equivalent cost of one 256px image by default. */
     public const DEFAULT_IMAGE_COST_256 = 1000;
 
@@ -95,8 +101,9 @@ final class quota_manager {
     /**
      * Atomically reserve the pending request's tokens in every enforced window.
      *
-     * The reserved amount is the estimated prompt tokens plus the configured
-     * completion buffer. A reservation counts against the limit immediately,
+     * The reserved amount is the estimated prompt tokens plus the upper bound
+     * for the answer ({@see max_completion_tokens()}), the same bound the
+     * provider sends with the request. A reservation counts against the limit immediately,
      * so parallel requests cannot overdraw the window. On success the caller
      * must either {@see commit()} the actual usage or {@see release()} the
      * reservation on the error path.
@@ -108,7 +115,7 @@ final class quota_manager {
      * @throws \moodle_exception When a window cannot take the reservation.
      */
     public static function reserve(int $userid, int $estimatedtokens, string $component): quota_reservation {
-        $amount = max(0, $estimatedtokens) + self::completion_buffer();
+        $amount = max(0, $estimatedtokens) + self::max_completion_tokens();
         return self::reserve_amount($userid, $amount, $component);
     }
 
@@ -145,7 +152,7 @@ final class quota_manager {
      */
     public static function action_cost(string $actiontype, array $params = [], int $estimatedtokens = 0): int {
         if ($actiontype !== 'generate_image') {
-            return max(0, $estimatedtokens) + self::completion_buffer();
+            return max(0, $estimatedtokens) + self::max_completion_tokens($params);
         }
 
         $size = (string) ($params['size'] ?? '');
@@ -288,6 +295,9 @@ final class quota_manager {
      * @param int $prompttokens Measured prompt tokens.
      * @param int $completiontokens Measured completion tokens.
      * @param string $component Calling component.
+     * @param bool $countrequest Whether this counts as a request of the person in `requestcount`.
+     *        False for tokens that belong to the person but were not asked for by them, such as a
+     *        chat backend's runs after an answer (ai_suite#225): booked, but not a request.
      * @return void
      */
     public static function commit(
@@ -295,7 +305,8 @@ final class quota_manager {
         quota_reservation|int $reservation,
         int $prompttokens,
         int $completiontokens,
-        string $component
+        string $component,
+        bool $countrequest = true
     ): void {
         if ($userid <= 0) {
             return;
@@ -333,7 +344,8 @@ final class quota_manager {
                 $reservedtokens,
                 $prompttokens,
                 $completiontokens,
-                $component
+                $component,
+                $countrequest
             );
         }
     }
@@ -375,7 +387,7 @@ final class quota_manager {
      * Enforce all configured windows before an external AI request is made.
      *
      * Non-mutating preflight kept for callers that do not use the reservation
-     * flow. The check uses the same prompt estimate plus completion buffer as
+     * flow. The check uses the same prompt estimate plus answer bound as
      * {@see reserve()}.
      *
      * @param int $userid
@@ -388,7 +400,7 @@ final class quota_manager {
             return;
         }
 
-        $amount = max(0, $estimatedtokens) + self::completion_buffer();
+        $amount = max(0, $estimatedtokens) + self::max_completion_tokens();
         self::assert_amount_can_request($userid, $amount);
     }
 
@@ -425,15 +437,17 @@ final class quota_manager {
      * @param int|null $prompttokens
      * @param int|null $completiontokens
      * @param string $component Calling component.
+     * @param bool $countrequest Whether this counts as a request in `requestcount`; see {@see commit()}.
      * @return void
      */
     public static function record_usage(
         int $userid,
         ?int $prompttokens,
         ?int $completiontokens,
-        string $component
+        string $component,
+        bool $countrequest = true
     ): void {
-        self::commit($userid, 0, (int) $prompttokens, (int) $completiontokens, $component);
+        self::commit($userid, 0, (int) $prompttokens, (int) $completiontokens, $component, $countrequest);
     }
 
     /**
@@ -571,12 +585,31 @@ final class quota_manager {
     }
 
     /**
-     * Completion tokens reserved per request on top of the prompt estimate.
+     * Upper bound for the length of one text answer, in tokens.
      *
+     * One source for two things (#224): the provider sends it as
+     * `max_completion_tokens`, and the reservation adds it to the prompt
+     * estimate, so a single answer cannot take the user past a limit. The
+     * setting `quota_max_completion_tokens` holds the default; a caller whose
+     * answers are long (course author, questions, H5P) raises it for one call
+     * with `$params['max_completion_tokens']`.
+     *
+     * A setting that was never saved gives the default. An explicit 0 (only
+     * reachable through the command line, the admin form refuses it) reserves
+     * nothing extra and sends no limit.
+     *
+     * @param array $params Action parameters of the call; `max_completion_tokens` overrides the setting.
      * @return int
      */
-    private static function completion_buffer(): int {
-        return max(0, (int) get_config('local_elediaai_core', 'quota_completion_buffer'));
+    public static function max_completion_tokens(array $params = []): int {
+        if (isset($params['max_completion_tokens']) && is_numeric($params['max_completion_tokens'])) {
+            return max(0, (int) $params['max_completion_tokens']);
+        }
+        $configured = get_config('local_elediaai_core', 'quota_max_completion_tokens');
+        if ($configured === false || $configured === null || $configured === '') {
+            return self::DEFAULT_MAX_COMPLETION_TOKENS;
+        }
+        return max(0, (int) $configured);
     }
 
     /**
@@ -742,6 +775,7 @@ final class quota_manager {
      * @param int $prompttokens
      * @param int $completiontokens
      * @param string $component
+     * @param bool $countrequest Whether to count a request in `requestcount`.
      * @return void
      */
     private static function commit_window(
@@ -752,7 +786,8 @@ final class quota_manager {
         int $reservedtokens,
         int $prompttokens,
         int $completiontokens,
-        string $component
+        string $component,
+        bool $countrequest = true
     ): void {
         global $DB;
 
@@ -764,6 +799,7 @@ final class quota_manager {
         ];
         $now = time();
         $total = $prompttokens + $completiontokens;
+        $requests = $countrequest ? 1 : 0;
 
         $DB->execute(
             'UPDATE {' . self::TABLE . '}
@@ -774,7 +810,7 @@ final class quota_manager {
                         WHEN reservedtokens - :reservedrelease < 0 THEN 0
                         ELSE reservedtokens - :reservedrelease2
                     END,
-                    requestcount = requestcount + 1,
+                    requestcount = requestcount + :requests,
                     component = :component,
                     timemodified = :timemodified
               WHERE userid = :userid
@@ -787,6 +823,7 @@ final class quota_manager {
                 'totaltokens' => $total,
                 'reservedrelease' => $reservedtokens,
                 'reservedrelease2' => $reservedtokens,
+                'requests' => $requests,
                 'component' => $component,
                 'timemodified' => $now,
             ]
@@ -802,7 +839,7 @@ final class quota_manager {
                 'completiontokens' => $completiontokens,
                 'totaltokens' => $total,
                 'reservedtokens' => 0,
-                'requestcount' => 1,
+                'requestcount' => $requests,
                 'component' => $component,
                 'timecreated' => $now,
                 'timemodified' => $now,
@@ -817,7 +854,7 @@ final class quota_manager {
                             WHEN reservedtokens - :reservedrelease < 0 THEN 0
                             ELSE reservedtokens - :reservedrelease2
                         END,
-                        requestcount = requestcount + 1,
+                        requestcount = requestcount + :requests,
                         component = :component,
                         timemodified = :timemodified
                   WHERE userid = :userid
@@ -830,6 +867,7 @@ final class quota_manager {
                     'totaltokens' => $total,
                     'reservedrelease' => $reservedtokens,
                     'reservedrelease2' => $reservedtokens,
+                    'requests' => $requests,
                     'component' => $component,
                     'timemodified' => $now,
                 ]

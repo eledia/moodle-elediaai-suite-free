@@ -63,4 +63,15 @@ $definitions = [
         'simpledata' => false,
         'ttl' => 60,
     ],
+    // A person asked to stop an answer that is still being produced (feat10,
+    // task02). Application-wide, because the request that asks and the
+    // request that produces the answer are two different PHP processes; keyed
+    // by person and turn, so nobody can stop somebody else's turn. Ten
+    // minutes is longer than any turn may run.
+    'abortedturns' => [
+        'mode' => cache_store::MODE_APPLICATION,
+        'simplekeys' => true,
+        'simpledata' => true,
+        'ttl' => 600,
+    ],
 ];

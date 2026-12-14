@@ -79,7 +79,12 @@ class moodle_quiz_finish implements ai_tool {
             'additionalProperties' => false,
             'required' => ['attempt_id'],
             'properties' => [
-                'attempt_id' => ['type' => 'integer', 'minimum' => 1],
+                'attempt_id' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'Id of the attempt, as returned in attempt_id by moodle_quiz_start_attempt or '
+                        . 'moodle_quiz_info. Not the running number of the attempt (attempt: 1, 2, ...).',
+                ],
                 'confirm' => [
                     'type' => 'boolean',
                     'default' => false,
@@ -122,7 +127,9 @@ class moodle_quiz_finish implements ai_tool {
                 ],
                 'state' => ['type' => 'string', 'enum' => ['inprogress', 'overdue', 'finished', 'abandoned'],
                     'description' => 'Only after the attempt was submitted.'],
-                'unanswered' => ['type' => 'integer', 'description' => 'Only after the attempt was submitted.'],
+                'unanswered' => ['type' => 'integer',
+                    'description' => 'Only after the attempt was submitted: questions without an answer. '
+                        . 'Answers that were saved but not checked count as answered.'],
                 'requires_manual_grading' => [
                     'type' => 'boolean',
                     'description' => 'True when a teacher still grades some answers: the grade is provisional.',
@@ -168,6 +175,8 @@ class moodle_quiz_finish implements ai_tool {
         $graceperiod = self::uses_grace_period($attemptid, $user);
         $attemptobj = quiz_attempt_helper::open_attempt($attemptid, $user, $graceperiod);
         $unanswered = $attemptobj->get_number_of_unanswered_questions();
+        // Counted before submitting: afterwards these answers are graded and no longer unchecked (#241).
+        $saved = $unanswered > 0 ? self::count_saved_unchecked($attemptobj) : 0;
         $maxgrade = round((float) $attemptobj->get_quiz()->grade, 2);
 
         if (empty($arguments['confirm'])) {
@@ -177,7 +186,6 @@ class moodle_quiz_finish implements ai_tool {
                     $total++;
                 }
             }
-            $saved = $unanswered > 0 ? self::count_saved_unchecked($attemptobj) : 0;
             // Moodle counts an answer that is saved but not checked yet (questions with several tries) as
             // unanswered, although submitting grades it (#195). Those are answered for the person.
             $empty = max(0, $unanswered - $saved);
@@ -198,7 +206,11 @@ class moodle_quiz_finish implements ai_tool {
                     'answered' => $a->answered,
                     'unanswered' => $empty,
                     'saved_unchecked' => $saved,
-                    'card_summary' => quiz_attempt_helper::person_string('cardsummary_quiz_finish', 'webservice_elediamcp', $a),
+                    'card_summary' => quiz_attempt_helper::person_string(
+                        $saved > 0 ? 'cardsummary_quiz_finish_unchecked' : 'cardsummary_quiz_finish',
+                        'webservice_elediamcp',
+                        $a
+                    ),
                 ],
                 'summary' => ($empty > 0
                         ? sprintf('%d question(s) are still unanswered. ', $empty)
@@ -241,7 +253,8 @@ class moodle_quiz_finish implements ai_tool {
             'finished' => true,
             'requires_confirmation' => false,
             'state' => (string) $attemptobj->get_state(),
-            'unanswered' => $unanswered,
+            // Same meaning as in the preview: questions without an answer, not the saved but unchecked ones.
+            'unanswered' => max(0, $unanswered - $saved),
             'grade' => $grade,
             'max_grade' => $maxgrade,
             'requires_manual_grading' => $manual,
@@ -269,8 +282,14 @@ class moodle_quiz_finish implements ai_tool {
                 continue;
             }
             $qa = $attemptobj->get_question_attempt((int) $slot);
-            $data = $qa->get_last_qt_data();
-            // Nothing saved: not asked, and some question types are not ready to judge an empty response.
+            // Keys starting with an underscore are the question's own bookkeeping (e.g. the answer order), not a
+            // response: an unanswered question has them, and its type is not ready to judge them as one.
+            $data = array_filter(
+                $qa->get_last_qt_data(),
+                static fn($key): bool => !str_starts_with((string) $key, '_'),
+                ARRAY_FILTER_USE_KEY
+            );
+            // Nothing saved: not asked.
             if (!$data) {
                 continue;
             }

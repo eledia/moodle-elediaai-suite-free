@@ -46,6 +46,17 @@ final class descriptor {
     public const KIND_IN_COURSE = 'incourse';
 
     /**
+     * @var string The feature runs on eLeDia's own sites only and is never
+     * shipped: not in the delivery state, not in the tutor package, not in the
+     * free package. The dashboard tile says so, because a manager who sees
+     * the tool on a preview site would otherwise expect it on their own.
+     *
+     * The mark is information for the visitor. Keeping a plugin out of a
+     * package is the packaging's job, not this field's.
+     */
+    public const DISTRIBUTION_INTERNAL = 'internal';
+
+    /**
      * Create a feature descriptor.
      *
      * @param string $id Stable feature ID, e.g. `questiongenerator`.
@@ -79,11 +90,12 @@ final class descriptor {
      *                          explanation for the feature overview page.
      * @param string[] $keyfeatures Short admin-facing list of core
      *                          functions shown on the feature overview page.
-     * @param string|null $audience Which group this feature is primarily for:
-     *                          one of the `registry::AUDIENCE_*` constants.
-     *                          Null means the plugin has not said, and the
-     *                          registry falls back to its own table -- see
-     *                          {@see \local_elediaai_core\feature\registry::audience()}.
+     * @param string|null $purpose What the feature is for: one of the
+     *                          `registry::PURPOSE_*` constants. It decides the
+     *                          dashboard section the tile appears in. Null
+     *                          means the plugin has not said, and the registry
+     *                          falls back to `PURPOSE_CREATE` and reports it --
+     *                          see {@see \local_elediaai_core\feature\registry::purpose()}.
      * @param string|null $imagename Base name of an image in the providing
      *                          component's `pix/` directory, without the
      *                          extension. Drawn on the dashboard card in place
@@ -104,6 +116,10 @@ final class descriptor {
      *                          work: `title`, `authors`, `url`, `note`. Only
      *                          the plugin knows whose shoulders it stands on;
      *                          null means it is eLeDia's own.
+     * @param string|null $distribution Where the feature is allowed to run:
+     *                          `DISTRIBUTION_INTERNAL` for a tool that stays on
+     *                          eLeDia's own sites and is never shipped. Null
+     *                          means it is delivered like the rest of the suite.
      */
     public function __construct(
         /** @var string Constructor-promoted value. */
@@ -135,7 +151,7 @@ final class descriptor {
         /** @var array Constructor-promoted value. */
         public readonly array $keyfeatures = [],
         /** @var ?string Constructor-promoted value. */
-        public readonly ?string $audience = null,
+        public readonly ?string $purpose = null,
         /** @var ?string Constructor-promoted value. */
         public readonly ?string $imagename = null,
         /** @var ?string Constructor-promoted value. */
@@ -144,7 +160,18 @@ final class descriptor {
         public readonly ?string $usagehint = null,
         /** @var ?array Constructor-promoted value. */
         public readonly ?array $origin = null,
+        /** @var ?string Constructor-promoted value. */
+        public readonly ?string $distribution = null,
     ) {
+    }
+
+    /**
+     * Whether this feature stays on eLeDia's own sites and is never shipped.
+     *
+     * @return bool
+     */
+    public function is_internal(): bool {
+        return $this->distribution === self::DISTRIBUTION_INTERNAL;
     }
 
     /**

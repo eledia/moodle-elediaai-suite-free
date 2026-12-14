@@ -142,6 +142,42 @@ class design {
     }
 
     /**
+     * Tokens that never carry a colour: shape, rhythm, type, elevation, place.
+     *
+     * Everything else a design can set (accent, surfaces, text, bubbles,
+     * states, washes) is a colour. Asked by name rather than by value, so a
+     * colour written as a variable or as `color-mix()` counts as one too.
+     *
+     * @var string
+     */
+    private const NONCOLOUR = '/^--eac-(radius|bubble-radius|gap|z|font(-[a-z0-9-]+)?|shadow-[a-z0-9-]+|avatar-glow'
+        . '|fab-[a-z0-9-]+|[a-z0-9-]+-(width|height|size))$/';
+
+    /**
+     * Whether resolved tokens set any colour (ai_suite#305).
+     *
+     * Ohne gesetzte Farbe folgt eine Chatflaeche dem Farbmodus der Seite:
+     * {@see \local_elediaai_chatengine\output\chat_panel} setzt dann
+     * `elediaai-chat-follow`, und die Grundpalette kommt aus den Suite-Token
+     * (styles.css). Eine einzige gesetzte Farbe genuegt fuer „nein“ -- halb
+     * eingefaerbt, Akzent fest und Flaechen wechselnd, waere schlechter lesbar
+     * als ganz so, wie es eingestellt ist. Dieselbe Regel wie im Tutor-Block
+     * (`branding::follows_suite()`, #275).
+     *
+     * @param array<string, string> $tokens Resolved token map, see {@see resolve()}.
+     * @return bool
+     */
+    public static function sets_colour(array $tokens): bool {
+        foreach ($tokens as $name => $value) {
+            if (trim((string) $value) !== '' && !preg_match(self::NONCOLOUR, (string) $name)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Keep anything out of a style attribute that does not belong in one.
      *
      * The values reach an inline style, so a stray brace or semicolon would let

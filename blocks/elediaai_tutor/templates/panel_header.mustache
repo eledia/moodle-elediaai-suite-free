@@ -1,0 +1,138 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/panel_header
+
+    The head of the tutor window (task36, feat13.AC01): picture and name on
+    the left, on the right only "New conversation", the labelled menu
+    "More actions" and "Close". The menu holds the history, the privacy
+    window, the memory view (only where the backend offers it), "Export
+    conversation" (task48) and "Enlarge" (only with the premium feature). No presence ("Online"): the tutor does
+    not know whether its backend is reachable before it asks.
+
+    A div, not <header>: inside the panel's region a header element is exposed
+    as a banner landmark nested in another landmark, and a page has one banner
+    - Moodle's.
+
+    The menu is a Bootstrap dropdown: Moodle's Bootstrap handles opening,
+    the arrow keys and Escape (focus back on the menu button, and the key
+    stops there, so it does not also close the window); chat/header.js hands
+    the focus to the menu button when an item is chosen.
+
+    Context variables required for this template:
+    * uniqid - id of the widget root, prefix for the menu ids
+    * persona - tutor name
+    * logourl - tutor logo
+    * dashboardmode - hero on the dashboard: no identity, no menu
+    * embedded - inline: no close button
+    * hasmenu - whether "More actions" is shown
+    * historyenabled - menu item "history"
+    * memoryview - menu item "memory"
+    * exporturl - menu item "export": export.php with contextid and sesskey; chat/export adds the conversation
+    * evaluationurl - menu item "KI-Auswertung": the course's evaluation page, for those who may see it (task53)
+    * showexpand - menu item "expand" (premium)
+    * expandlabel, collapselabel - labels of the expand item
+
+    Example context (json):
+    {
+        "uniqid": "elediaai_tutor_abc123",
+        "persona": "eLeDia.ai Tutor",
+        "logourl": "https://example.com/pix/logo.svg",
+        "dashboardmode": false,
+        "embedded": false,
+        "hasmenu": true,
+        "historyenabled": true,
+        "memoryview": true,
+        "exporturl": "https://example.com/blocks/elediaai_tutor/export.php?contextid=12&sesskey=abc",
+        "evaluationurl": "https://example.com/blocks/elediaai_tutor/report.php?courseid=2",
+        "showexpand": true,
+        "expandlabel": "Enlarge chat",
+        "collapselabel": "Shrink chat"
+    }
+}}
+<div class="elediaai-chat-header{{#dashboardmode}} elediaai-chat-header--hero{{/dashboardmode}}" data-region="header">
+    {{^dashboardmode}}
+        <div class="elediaai-chat-identity">
+            <a class="elediaai-chat-avatar" href="https://eledia.ai"
+               target="_blank" rel="noopener"
+               title="{{#str}}eledialink, block_elediaai_tutor{{/str}}"
+               aria-label="{{#str}}eledialink, block_elediaai_tutor{{/str}}">
+                <img class="elediaai-chat-avatar-img" src="{{logourl}}" alt="" width="34" height="34">
+            </a>
+            <span class="elediaai-chat-identity-text">
+                <span class="elediaai-chat-title">{{persona}}</span>
+            </span>
+        </div>
+    {{/dashboardmode}}
+    <div class="elediaai-chat-actions">
+        {{^dashboardmode}}
+            <button type="button" class="btn btn-icon elediaai-chat-iconbtn"
+                    data-action="newconversation" aria-label="{{#str}}newconversation, block_elediaai_tutor{{/str}}"
+                    title="{{#str}}newconversation, block_elediaai_tutor{{/str}}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+            </button>
+        {{/dashboardmode}}
+        {{#hasmenu}}
+            <div class="dropdown elediaai-chat-menu" data-region="actions-menu">
+                <button type="button" class="btn btn-icon elediaai-chat-iconbtn" id="{{uniqid}}_menu"
+                        {{#bootstrap4}}data-toggle{{/bootstrap4}}{{^bootstrap4}}data-bs-toggle{{/bootstrap4}}="dropdown" data-action="actions-menu"
+                        aria-haspopup="true" aria-expanded="false" aria-controls="{{uniqid}}_menuitems"
+                        aria-label="{{#str}}moreactions{{/str}}" title="{{#str}}moreactions{{/str}}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+                </button>
+                <div class="dropdown-menu {{#bootstrap4}}dropdown-menu-right{{/bootstrap4}}{{^bootstrap4}}dropdown-menu-end{{/bootstrap4}}" id="{{uniqid}}_menuitems" role="menu" aria-labelledby="{{uniqid}}_menu">
+                    {{#historyenabled}}
+                        <button type="button" class="dropdown-item" role="menuitem" data-action="history">
+                            {{#str}}history, block_elediaai_tutor{{/str}}
+                        </button>
+                    {{/historyenabled}}
+                    <button type="button" class="dropdown-item" role="menuitem" data-action="privacy" aria-haspopup="dialog">
+                        {{#str}}privacyguidelines, block_elediaai_tutor{{/str}}
+                    </button>
+                    {{#memoryview}}
+                        <button type="button" class="dropdown-item" role="menuitem" data-action="memory" aria-haspopup="dialog">
+                            {{#str}}memory_menu, block_elediaai_tutor{{/str}}
+                        </button>
+                    {{/memoryview}}
+                    {{#exporturl}}
+                        <a class="dropdown-item disabled" role="menuitem" data-action="export" href="{{exporturl}}" aria-disabled="true">
+                            {{#str}}export_menu, block_elediaai_tutor{{/str}}
+                        </a>
+                    {{/exporturl}}
+                    {{#evaluationurl}}
+                        <a class="dropdown-item" role="menuitem" href="{{evaluationurl}}" data-region="evaluation-link">
+                            {{#str}}evaluation_title, block_elediaai_tutor{{/str}}
+                        </a>
+                    {{/evaluationurl}}
+                    {{#showexpand}}
+                        <button type="button" class="dropdown-item" role="menuitem" data-action="expand"
+                                data-label-expand="{{expandlabel}}" data-label-collapse="{{collapselabel}}">
+                            <span data-region="expand-label">{{expandlabel}}</span>
+                        </button>
+                    {{/showexpand}}
+                </div>
+            </div>
+        {{/hasmenu}}
+        {{^embedded}}
+            <button type="button" class="btn btn-icon elediaai-chat-iconbtn"
+                    data-action="close" aria-label="{{#str}}close, block_elediaai_tutor{{/str}}"
+                    title="{{#str}}close, block_elediaai_tutor{{/str}}">
+                <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+        {{/embedded}}
+    </div>
+</div>

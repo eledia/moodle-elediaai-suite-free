@@ -26,6 +26,13 @@
 
     Classes prefixed "elediaai-chat-" so nothing leaks into surrounding markup.
 
+    Seit 1.0.30 (#275): Steht "followsuite", hat niemand Farben fuer diesen
+    Tutor eingestellt. Wurzel, Ausloeser und Fenster tragen dann
+    .elediaai-tutor-follow und folgen den --eai-*-Token der Seite, unter einem
+    Theme mit Farbmodus also auch Dunkel (styles.css). Die data-tutor-*
+    Attribute an der Wurzel lesen andere Plugins (die Zeile des Kerns), um den
+    Tutor zu benennen; siehe docs/03-dev-doc.md, "Browser-Schnittstelle".
+
     Example context (json):
     {
         "uniqid": "elediaai_tutor_abc123",
@@ -48,20 +55,27 @@
         "starters": [
             {"label": "What is due?", "prompt": "What is due this week?", "hasicon": true, "iconsvg": "<svg class=\"lucide\">...</svg>"}
         ],
-        "hasstarters": true
+        "hasstarters": true,
+        "followsuite": true,
+        "groundedhere": true,
+        "contextline": "Refers to: Biology 101"
     }
 }}
 {{#customcss}}
     <style>{{{customcss}}}</style>
 {{/customcss}}
-<div class="elediaai-chat-root" data-region="elediaai_tutor" id="{{uniqid}}"
-     data-mode="{{displaymode}}" style="{{brandvars}}">
+<div class="elediaai-chat-root{{#followsuite}} elediaai-tutor-follow{{/followsuite}}" data-region="elediaai_tutor" id="{{uniqid}}"
+     data-component="block_elediaai_tutor" data-mode="{{displaymode}}" style="{{brandvars}}"
+     data-tutor-name="{{persona}}" data-tutor-logo="{{logourl}}" data-tutor-grounded="{{#groundedhere}}1{{/groundedhere}}{{^groundedhere}}0{{/groundedhere}}">
 
     <script type="application/json" data-region="chatengine-config">{{{configjson}}}</script>
 
     {{^embedded}}
+        {{! In a block region the card stands in place of the button (task60). }}
+        {{#card}}{{> block_elediaai_tutor/block_card }}{{/card}}
+        {{^card}}
         <button type="button"
-                class="btn btn-primary elediaai-chat-launch elediaai-chat-launch--{{launcherstyle}}{{#launchfablabel}} elediaai-chat-launch--fab{{/launchfablabel}}"
+                class="btn btn-primary elediaai-chat-launch elediaai-chat-launch--{{launcherstyle}}{{#launchfablabel}} elediaai-chat-launch--fab{{/launchfablabel}}{{#followsuite}} elediaai-tutor-follow{{/followsuite}}"
                 data-action="launch" aria-haspopup="dialog" aria-expanded="false"
                 style="{{brandvars}}"
                 {{#launchfabicononly}}aria-label="{{launchlabel}}" title="{{launchlabel}}"{{/launchfabicononly}}>
@@ -83,9 +97,10 @@
                 is named by aria-label above. }}
             {{^launchfabicononly}}{{^launchcompact}}<span class="elediaai-chat-launch-text">{{launchlabel}}</span>{{/launchcompact}}{{/launchfabicononly}}
         </button>
+        {{/card}}
     {{/embedded}}
 
-    <div class="elediaai-chat-panel {{#embedded}}elediaai-chat-embedded{{/embedded}}{{#dashboardmode}} elediaai-chat-panel--hero{{/dashboardmode}}"
+    <div class="elediaai-chat-panel {{#embedded}}elediaai-chat-embedded{{/embedded}}{{#dashboardmode}} elediaai-chat-panel--hero{{/dashboardmode}}{{#followsuite}} elediaai-tutor-follow{{/followsuite}}"
          style="{{brandvars}}"
          data-region="panel"
          role="region"
@@ -95,77 +110,7 @@
         <div class="elediaai-chat-backdrop" data-action="close" hidden></div>
 
         <div class="elediaai-chat-window" role="document">
-            {{! A div, not <header>: inside the panel's region a header
-                element is exposed as a banner landmark nested in another
-                landmark, and a page has one banner - Moodle's. }}
-            <div class="elediaai-chat-header{{#dashboardmode}} elediaai-chat-header--hero{{/dashboardmode}}">
-                {{^dashboardmode}}
-                    <div class="elediaai-chat-identity">
-                        <a class="elediaai-chat-avatar" href="https://eledia.ai"
-                           target="_blank" rel="noopener"
-                           title="{{#str}}eledialink, block_elediaai_tutor{{/str}}"
-                           aria-label="{{#str}}eledialink, block_elediaai_tutor{{/str}}">
-                            <img class="elediaai-chat-avatar-img" src="{{logourl}}" alt="" width="34" height="34">
-                            <span class="elediaai-chat-status-dot"></span>
-                        </a>
-                        <span class="elediaai-chat-identity-text">
-                            <span class="elediaai-chat-title">{{persona}}</span>
-                            <span class="elediaai-chat-presence">{{#str}}online, block_elediaai_tutor{{/str}}</span>
-                        </span>
-                    </div>
-                {{/dashboardmode}}
-                <div class="elediaai-chat-actions">
-                    {{! Not on the dashboard: there the block already fills the
-                        page, so enlarging it has nothing to do. Left out of the
-                        markup rather than hidden in CSS, so it is not a button
-                        the keyboard can still reach and press to no effect. }}
-                    {{^dashboardmode}}
-                    {{#showexpand}}
-                        <button type="button" class="btn btn-icon elediaai-chat-iconbtn"
-                                data-action="expand" aria-label="{{expandlabel}}"
-                                title="{{expandlabel}}"
-                                data-label-expand="{{expandlabel}}"
-                                data-label-collapse="{{collapselabel}}"
-                                aria-pressed="false">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="m21 21-6-6m6 6v-4.8m0 4.8h-4.8"/><path d="M3 16.2V21m0 0h4.8M3 21l6-6"/><path d="M21 7.8V3m0 0h-4.8M21 3l-6 6"/><path d="M3 7.8V3m0 0h4.8M3 3l6 6"/></svg>
-                        </button>
-                    {{/showexpand}}
-                    {{/dashboardmode}}
-                    {{#historyenabled}}
-                        <button type="button" class="btn btn-icon elediaai-chat-iconbtn"
-                                data-action="history" aria-label="{{#str}}history, block_elediaai_tutor{{/str}}"
-                                title="{{#str}}history, block_elediaai_tutor{{/str}}">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                        </button>
-                    {{/historyenabled}}
-                    {{^dashboardmode}}
-                        <button type="button" class="btn btn-icon elediaai-chat-iconbtn"
-                                data-action="newconversation" aria-label="{{#str}}newconversation, block_elediaai_tutor{{/str}}"
-                                title="{{#str}}newconversation, block_elediaai_tutor{{/str}}">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
-                        </button>
-                    {{/dashboardmode}}
-                    {{! On the dashboard this moves to the foot of the hero as a
-                        named link: a lone shield in a corner of a wide card
-                        reads as an ornament, and a privacy notice should not
-                        depend on somebody guessing what a symbol means. }}
-                    {{^dashboardmode}}
-                    <button type="button" class="btn btn-icon elediaai-chat-iconbtn"
-                            data-action="privacy" aria-label="{{#str}}privacyguidelines, block_elediaai_tutor{{/str}}"
-                            title="{{#str}}privacyguidelines, block_elediaai_tutor{{/str}}"
-                            aria-haspopup="dialog">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
-                    </button>
-                    {{/dashboardmode}}
-                    {{^embedded}}
-                        <button type="button" class="btn btn-icon elediaai-chat-iconbtn"
-                                data-action="close" aria-label="{{#str}}close, block_elediaai_tutor{{/str}}"
-                                title="{{#str}}close, block_elediaai_tutor{{/str}}">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                        </button>
-                    {{/embedded}}
-                </div>
-            </div>
+            {{> block_elediaai_tutor/panel_header }}
 
             {{^dashboardmode}}
                 {{#llmonly}}
@@ -210,10 +155,38 @@
             {{/dashboardmode}}
 
             {{#historyenabled}}
+                {{! The history as a view of its own (task41, feat13.AC12, AC13):
+                    while it is open, the panel carries
+                    .elediaai-chat-panel--history and the stylesheet hides
+                    everything in the window but the head and this view. The
+                    heading takes the focus when the view opens. }}
                 <div class="elediaai-chat-history" data-region="history" hidden
-                     role="region" aria-label="{{#str}}history, block_elediaai_tutor{{/str}}">
+                     role="region" aria-labelledby="{{uniqid}}_historyhead">
+                    <div class="elediaai-chat-history-head">
+                        <button type="button" class="btn btn-link elediaai-chat-history-back" data-action="history-back">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="m15 18-6-6 6-6"/></svg>
+                            {{#str}}back{{/str}}
+                        </button>
+                        <h2 class="elediaai-chat-history-heading" id="{{uniqid}}_historyhead" tabindex="-1"
+                            data-region="history-heading">{{#str}}history, block_elediaai_tutor{{/str}}</h2>
+                    </div>
+                    <div class="elediaai-chat-history-search" data-region="history-searchbox" hidden>
+                        <label class="elediaai-chat-history-searchlabel" for="{{uniqid}}_historysearch">
+                            {{#str}}history_search, block_elediaai_tutor{{/str}}
+                        </label>
+                        <input type="search" class="form-control" id="{{uniqid}}_historysearch"
+                               data-region="history-search" autocomplete="off">
+                    </div>
+                    <p class="sr-only" id="{{uniqid}}_renamehint">{{#str}}history_renamehint, block_elediaai_tutor{{/str}}</p>
+                    <div class="sr-only" data-region="history-announce" role="status" aria-live="polite"></div>
                     <div class="elediaai-chat-history-empty" data-region="history-empty">
                         {{#str}}nohistory, block_elediaai_tutor{{/str}}
+                    </div>
+                    <div class="elediaai-chat-history-empty" data-region="history-nomatch" hidden>
+                        <p class="mb-2">{{#str}}history_nomatch, block_elediaai_tutor{{/str}}</p>
+                        <button type="button" class="btn btn-secondary btn-sm" data-action="history-reset">
+                            {{#str}}history_resetsearch, block_elediaai_tutor{{/str}}
+                        </button>
                     </div>
                     <div class="elediaai-chat-history-listwrap" data-region="history-list"></div>
                 </div>
@@ -256,6 +229,19 @@
 
             <div class="elediaai-chat-status" data-region="status" role="status" aria-live="polite"></div>
 
+            {{! The course author's card (ai_suite#205, feat21). The card itself
+                is the last entry of the transcript (chat/course_job_card.js
+                puts it there and keeps it there; resetLog removes messages
+                only, so a restored conversation and "New conversation" leave
+                it alone). Only its announcement line stays here, outside the
+                transcript, and is there from the start, so a screen reader
+                hears the first change of state. }}
+            {{#coursejobs}}
+                <div class="elediaai-tutor-coursejob" data-region="course-job">
+                    <p class="sr-only visually-hidden" data-region="course-job-announce" role="status" aria-live="polite"></p>
+                </div>
+            {{/coursejobs}}
+
             {{#acknowledgement}}
                 <div class="elediaai-chat-consent" data-region="consent" {{#consented}}hidden{{/consented}}>
                     <p class="elediaai-chat-consent-text">
@@ -279,39 +265,34 @@
                 </div>
             {{/acknowledgement}}
 
-            {{#stylechoice}}
-                <div class="elediaai-chat-styles" data-region="styles" role="radiogroup"
-                     aria-label="{{#str}}answerstyle, block_elediaai_tutor{{/str}}">
-                    {{#styles}}
-                        <button type="button" class="elediaai-chat-stylechip{{#active}} elediaai-chat-stylechip-active{{/active}}"
-                                role="radio" aria-checked="{{#active}}true{{/active}}{{^active}}false{{/active}}"
-                                data-action="style" data-style="{{key}}">{{label}}</button>
-                    {{/styles}}
-                </div>
-            {{/stylechoice}}
-            {{#stylelocked}}
-                <div class="elediaai-chat-styles">
-                    <span class="elediaai-chat-stylechip elediaai-chat-stylechip-locked"
-                          title="{{#str}}answerstyle, block_elediaai_tutor{{/str}}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> {{lockedlabel}}
-                    </span>
-                </div>
-            {{/stylelocked}}
-
             {{#dashboardmode}}<div class="elediaai-chat-hero-footer" data-region="hero-footer">{{/dashboardmode}}
-            <form class="elediaai-chat-composer" data-region="composer"
+            {{! The learning flow over the composer (task55); not on the dashboard and not in the preview. }}
+            {{^dashboardmode}}{{^preview}}{{> block_elediaai_tutor/flow_bar }}{{/preview}}{{/dashboardmode}}
+            {{! What the tutor refers to, directly over the composer (task46). }}
+            {{> block_elediaai_tutor/context_line }}
+            {{! method="post" without action: a native submit (a click before the
+                AMD module took over, or no JavaScript) goes back to this very
+                address with its query. As GET it went to /course/view.php
+                without id ("Must specify course id"). "Send" is rendered
+                disabled; the engine's module arms it once its submit handler
+                is in place, as the field allows (task65). }}
+            <form class="elediaai-chat-composer" data-region="composer" method="post"
                   aria-label="{{#str}}messagelabel, block_elediaai_tutor{{/str}}">
+                {{! The answer style as a switch in the composer (task37). }}
+                {{#hasmodeswitch}}{{> block_elediaai_tutor/mode_switch }}{{/hasmodeswitch}}
                 <label class="sr-only" for="{{uniqid}}_input">
                     {{#str}}messagelabel, block_elediaai_tutor{{/str}}
                 </label>
                 <textarea id="{{uniqid}}_input" class="elediaai-chat-input" data-region="input"
+                          aria-describedby="{{uniqid}}_newline {{uniqid}}_counter"
                           rows="1" autocomplete="off" {{^consented}}disabled{{/consented}}{{#preview}} disabled{{/preview}}
                           placeholder="{{#str}}inputplaceholder, block_elediaai_tutor{{/str}}"></textarea>
-                <button type="submit" class="elediaai-chat-send" data-action="send"
-                        {{^consented}}disabled{{/consented}}{{#preview}} disabled{{/preview}}
+                <button type="submit" class="elediaai-chat-send" data-action="send" disabled
                         aria-label="{{#str}}send, block_elediaai_tutor{{/str}}">
                     <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
                 </button>
+                {{! Hint "Shift+Enter" and character counter, tied to the field (task40). }}
+                {{> block_elediaai_tutor/composer_hint }}
             </form>
 
             {{#dashboardmode}}

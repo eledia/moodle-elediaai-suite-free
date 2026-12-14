@@ -196,6 +196,7 @@ final class help_document {
      */
     public static function clean(string $markdown): string {
         $text = self::drop_meta($markdown);
+        $text = self::drop_meta_quote($text);
         $text = self::drop_internal_references($text);
         $text = self::demote_headings($text);
 
@@ -248,6 +249,34 @@ final class help_document {
     }
 
     /**
+     * Entfernt den Meta-Hinweis, wenn er als Zitatblock unter dem Titel steht.
+     *
+     * Rund ein Drittel der Dokumente fuehrt keinen "## Meta"-Abschnitt,
+     * sondern einen Zitatblock direkt unter der Hauptueberschrift: "Was
+     * Bedienende sehen und tun. Technik in `03-dev-doc.md`, Intent in
+     * `01-features.md`." Das ist derselbe Hinweis ans Team in anderer Form.
+     * Der Satzschnitt von drop_internal_references() greift dort zu kurz,
+     * weil der Satz ueber zwei Zitatzeilen laeuft: die zweite Zeile fiel, die
+     * erste blieb als halber Satz stehen ("... Intent in").
+     *
+     * Nur der *fuehrende* Zitatblock, und nur wenn er ein Nachbardokument
+     * nennt: ein Zitat ohne solchen Verweis ist Inhalt und gehoert dem
+     * Dokument.
+     *
+     * @param string $markdown
+     * @return string
+     */
+    private static function drop_meta_quote(string $markdown): string {
+        $muster = '~^(\# [^\n]*\n+)?((?:>[^\n]*(?:\n|$))+)~';
+        return (string) preg_replace_callback($muster, static function (array $treffer): string {
+            if (!preg_match('~`\d\d-[a-z0-9-]+\.md`~', $treffer[2])) {
+                return $treffer[0];
+            }
+            return $treffer[1] ?? '';
+        }, $markdown, 1);
+    }
+
+    /**
      * Entfernt Verweise auf Nachbardokumente des Repositorys.
      *
      * Zwei Formen kommen vor, und sie brauchen verschiedene Schnitte:
@@ -261,8 +290,11 @@ final class help_document {
     private static function drop_internal_references(string $markdown): string {
         $dokument = '`\d\d-[a-z0-9-]+\.md`';
 
-        // Klammereinschub, mit oder ohne "siehe".
-        $text = preg_replace('~\s*\((?:siehe |vgl\. |see )?' . $dokument . '[^)]*\)~u', '', $markdown);
+        // Klammereinschub, mit oder ohne "siehe", auch wenn der Verweis nicht
+        // vorn steht ("(`q15` in `04-tasks.md`)"). Keine Klammer im Einschub:
+        // so beginnt der Schnitt an der innersten oeffnenden Klammer, und eine
+        // unvollstaendige Klammer weiter vorn reisst keinen Text mit.
+        $text = preg_replace('~\s*\([^()]*' . $dokument . '[^()]*\)~u', '', $markdown);
 
         // Ganzer Satz, der ein Nachbardokument nennt. Satzgrenze ist ein Punkt
         // mit folgendem Leerraum oder Zeilenende; Semikolon zaehlt mit, weil

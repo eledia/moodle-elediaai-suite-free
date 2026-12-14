@@ -29,6 +29,7 @@
 
 use local_elediaai_sources\activity_gate;
 use local_elediaai_sources\course_gate;
+use local_elediaai_sources\local\suite_switch;
 
 /**
  * Add the ingestion selection to every activity's edit form.
@@ -42,6 +43,11 @@ use local_elediaai_sources\course_gate;
  * @param \MoodleQuickForm $mform The form.
  */
 function local_elediaai_sources_coursemodule_standard_elements($formwrapper, $mform): void {
+    // Abgeschaltet gibt es keine Auswahl: das Feld fehlt, und weil es fehlt,
+    // speichert edit_post_actions() auch nichts.
+    if (suite_switch::is_off()) {
+        return;
+    }
     if (course_gate::marking_locked()) {
         return;
     }
@@ -98,6 +104,11 @@ function local_elediaai_sources_coursemodule_edit_post_actions($moduleinfo, $cou
     if (!property_exists($moduleinfo, 'elediaai_sources_include')) {
         return $moduleinfo;
     }
+    // Ein Formular, das noch vor dem Abschalten geladen wurde, traegt das Feld
+    // weiter; abgeschaltet wird die Auswahl trotzdem nicht gespeichert.
+    if (suite_switch::is_off()) {
+        return $moduleinfo;
+    }
 
     activity_gate::set_included(
         (int) $course->id,
@@ -119,7 +130,7 @@ function local_elediaai_sources_extend_navigation_course(\navigation_node $navig
     if (course_gate::marking_locked()) {
         return;
     }
-    if (!\local_elediaai_core\feature\registry::is_enabled('sources')) {
+    if (suite_switch::is_off()) {
         return;
     }
     if (!has_capability('local/elediaai_sources:selectactivities', $context)) {

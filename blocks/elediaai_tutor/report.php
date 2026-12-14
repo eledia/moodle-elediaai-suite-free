@@ -15,61 +15,79 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Teacher-Copilot: die KI-Deutung der Kurs-Einblicke.
+ * KI-Auswertung: what the tutor achieves in a course, in one place (feat18, task53).
  *
- * Diese Seite war der Frage-Report des Tutors. Die Zahlen und Listen stehen
- * seit dem 19.09.2026 in den Kurs-Einblicken von local_elediaai_core -- der
- * Turn-Speicher deckt alle Placements ab, nicht nur diesen Block, und der alte
- * Frage-Log wurde seit dem 27.08.2026 nicht mehr gefuellt.
+ * Metrics (task34), feedback on answers (task45), the topics of the
+ * questions and the AI analysis (formerly the Copilot) on one page per
+ * course, for holders of block/elediaai_tutor:viewreports or the core's
+ * local/elediaai_core:viewcourseinsights. The tutor's menu, the course
+ * navigation and the core's course insights lead here; the questions word
+ * for word stay in the course insights, linked from here.
  *
- * Geblieben ist der Copilot, und zwar hier: er fuehrt einen echten Chat-Turn
- * ueber die Engine, mit der Einwilligung und der Ratenbegrenzung des Tutors.
- * Der Kern kennt seine Plugins nicht und darf diesen Turn nicht ausloesen --
- * deshalb zeigen zwei Flaechen zwei Dinge, statt eine Abhaengigkeit in die
- * falsche Richtung zu legen.
+ * The AI analysis lives in the block, not in the core: it uses the tutor's
+ * consent and the engine's rate limit, and the core does not know its
+ * plugins. Since 1.5.0 the text comes from Moodle's AI subsystem.
  *
  * @package     block_elediaai_tutor
  * @copyright   2026 eLeDia GmbH, Berlin
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use block_elediaai_tutor\local\evaluation;
+use block_elediaai_tutor\local\metrics;
+use block_elediaai_tutor\output\evaluation_page;
+use block_elediaai_tutor\output\shell;
+
 require_once(__DIR__ . '/../../config.php');
 
 $courseid = required_param('courseid', PARAM_INT);
+$days = evaluation::window(optional_param('days', evaluation::DEFAULT_DAYS, PARAM_INT));
 
 $course = get_course($courseid);
 require_login($course, false);
 $context = \core\context\course::instance($course->id);
 
-$allowed = has_capability('local/elediaai_core:viewcourseinsights', $context)
-    || has_capability('block/elediaai_tutor:viewreports', $context);
-if (!$allowed) {
-    throw new required_capability_exception($context, 'block/elediaai_tutor:viewreports', 'nopermissions', '');
-}
+// Without either capability no data at all (feat18.AC06).
+evaluation::require_view($context);
+\block_elediaai_tutor\local\suite_switch::require_on();
 
-$url = new moodle_url('/blocks/elediaai_tutor/report.php', ['courseid' => $course->id]);
-$insightsurl = new moodle_url('/local/elediaai_core/course_insights.php', ['courseid' => $course->id]);
-
-$PAGE->set_url($url);
+$PAGE->set_url(evaluation::url((int) $course->id, $days));
 $PAGE->set_context($context);
-$PAGE->set_pagelayout('report');
-$PAGE->set_title(get_string('copilot_page_title', 'block_elediaai_tutor'));
-$PAGE->set_heading(format_string($course->fullname));
+// The same page type as the core's course insights, so moving between the
+// two does not make the heading jump (#230).
+$PAGE->set_pagelayout('incourse');
+$PAGE->set_title(get_string('evaluation_title', 'block_elediaai_tutor'));
+$PAGE->set_heading(shell::is_available() ? '' : format_string($course->fullname));
+shell::require_css();
+
+$windows = [];
+foreach (metrics::WINDOWS as $window) {
+    $windows[$window] = get_string('metrics_window', 'block_elediaai_tutor', $window);
+}
+$windowselect = new single_select(
+    new moodle_url(evaluation::PATH, ['courseid' => $course->id]),
+    'days',
+    $windows,
+    $days,
+    null
+);
+$windowselect->set_label(get_string('metrics_window_label', 'block_elediaai_tutor'));
+
+// The questions word for word stay in the core's course insights: linked
+// while that surface is switched on.
+$registry = '\\local_elediaai_core\\feature\\registry';
+$insightsurl = (!class_exists($registry) || $registry::is_enabled('audit'))
+    ? (new moodle_url('/local/elediaai_core/course_insights.php', ['courseid' => $course->id]))->out(false)
+    : '';
+
+$page = new evaluation_page((int) $course->id, $days, $OUTPUT->render($windowselect), $insightsurl);
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('copilot_page_title', 'block_elediaai_tutor'));
-
-echo html_writer::div(
-    html_writer::tag('p', get_string('copilot_page_intro', 'block_elediaai_tutor'))
-        . html_writer::link(
-            $insightsurl,
-            get_string('copilot_open_insights', 'block_elediaai_tutor'),
-            ['class' => 'btn btn-secondary']
-        ),
-    'eat-admin-intro'
-);
-
-echo $OUTPUT->render_from_template('block_elediaai_tutor/copilot_section', ['courseid' => $course->id]);
-$PAGE->requires->js_call_amd('block_elediaai_tutor/copilot_report', 'init', [$course->id]);
-
+shell::open_course((int) $course->id, get_string('evaluation_title', 'block_elediaai_tutor'));
+if (!shell::is_available()) {
+    echo $OUTPUT->heading(get_string('evaluation_title', 'block_elediaai_tutor'));
+}
+echo $OUTPUT->render_from_template('block_elediaai_tutor/evaluation_page', $page->export_for_template($OUTPUT));
+$PAGE->requires->js_call_amd('block_elediaai_tutor/copilot_report', 'init', [(int) $course->id]);
+shell::close();
 echo $OUTPUT->footer();

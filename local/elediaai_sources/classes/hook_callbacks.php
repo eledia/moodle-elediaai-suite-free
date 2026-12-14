@@ -38,7 +38,9 @@ class hook_callbacks {
      * @param \core_course\hook\after_form_definition $hook The hook.
      */
     public static function after_course_form_definition(\core_course\hook\after_form_definition $hook): void {
-        if (course_gate::marking_locked()) {
+        // Abgeschaltet verschwindet die Markierung wie in der Testphase; der
+        // gespeicherte Wert bleibt und gilt wieder, sobald die Funktion an ist.
+        if (local\suite_switch::is_off() || course_gate::marking_locked()) {
             self::strip_course_marking($hook->mform);
             return;
         }

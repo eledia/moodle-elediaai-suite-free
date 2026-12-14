@@ -25,20 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['aitransparency:viewreport'] = 'View the AI transparency provenance report';
-$string['guide_body'] = 'Art. 50 of the EU AI Act asks for two things: people must be able to tell that they are dealing with an AI, and AI-generated content must carry a machine-readable marking. The suite keeps a provenance record for every AI output for this purpose.
-
-The report under "AI transparency" lists these records, newest first: which plugin produced the output, with which service and model, when, and whether it carried its marking.
-
-What to look for:
-
-- **"Not marked" is the finding that matters.** Such a record means the output went out without its Art. 50 marking.
-- **Each record can be checked on its own.** "Open" shows the details of exactly that output.
-- **The person is removed after a while.** After the configured number of days the link to the person who triggered the output is removed; the record itself stays.
-
-The report is available to people with the capability "local/aitransparency:viewreport", by default managers and administrators.';
-$string['guide_summary'] = 'Which AI outputs the site keeps a record of, and whether they went out marked under Art. 50.';
-$string['guide_title'] = 'AI transparency: the provenance report';
-$string['pluginname'] = 'AI transparency';
+$string['pluginname'] = 'eLeDia.ai | AI transparency';
 $string['privacy:metadata:local_aitransparency_file'] = 'Links a provenance record to a stored file so the marking survives copying, moving and backup. Contains no personal identifier.';
 $string['privacy:metadata:local_aitransparency_file:filecontenthash'] = 'The content hash of the marked file.';
 $string['privacy:metadata:local_aitransparency_file:timecreated'] = 'The time the file link was created.';

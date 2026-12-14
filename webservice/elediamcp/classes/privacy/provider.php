@@ -59,6 +59,8 @@ class provider implements
     public static function get_metadata(collection $collection): collection {
         $collection->add_database_table('webservice_elediamcp_token', [
             'userid' => 'privacy:metadata:webservice_elediamcp_token:userid',
+            'tokenhash' => 'privacy:metadata:webservice_elediamcp_token:tokenhash',
+            'externaltokenid' => 'privacy:metadata:webservice_elediamcp_token:externaltokenid',
             'externalserviceid' => 'privacy:metadata:webservice_elediamcp_token:externalserviceid',
             'name' => 'privacy:metadata:webservice_elediamcp_token:name',
             'creatorid' => 'privacy:metadata:webservice_elediamcp_token:creatorid',
@@ -67,13 +69,20 @@ class provider implements
             'timecreated' => 'privacy:metadata:webservice_elediamcp_token:timecreated',
             'lastaccess' => 'privacy:metadata:webservice_elediamcp_token:lastaccess',
             'revoked' => 'privacy:metadata:webservice_elediamcp_token:revoked',
+            'timerevoked' => 'privacy:metadata:webservice_elediamcp_token:timerevoked',
             'revokedby' => 'privacy:metadata:webservice_elediamcp_token:revokedby',
             'scope' => 'privacy:metadata:webservice_elediamcp_token:scope',
+            'clientid' => 'privacy:metadata:webservice_elediamcp_token:clientid',
+            'familyid' => 'privacy:metadata:webservice_elediamcp_token:familyid',
         ], 'privacy:metadata:webservice_elediamcp_token');
 
         $collection->add_database_table('webservice_elediamcp_oauth_code', [
             'userid' => 'privacy:metadata:webservice_elediamcp_oauth_code:userid',
+            'codehash' => 'privacy:metadata:webservice_elediamcp_oauth_code:codehash',
             'clientid' => 'privacy:metadata:webservice_elediamcp_oauth_code:clientid',
+            'redirecturi' => 'privacy:metadata:webservice_elediamcp_oauth_code:redirecturi',
+            'codechallenge' => 'privacy:metadata:webservice_elediamcp_oauth_code:codechallenge',
+            'codechallengemethod' => 'privacy:metadata:webservice_elediamcp_oauth_code:codechallengemethod',
             'scope' => 'privacy:metadata:webservice_elediamcp_oauth_code:scope',
             'timecreated' => 'privacy:metadata:webservice_elediamcp_oauth_code:timecreated',
             'expires' => 'privacy:metadata:webservice_elediamcp_oauth_code:expires',
@@ -81,6 +90,8 @@ class provider implements
 
         $collection->add_database_table('webservice_elediamcp_refresh', [
             'userid' => 'privacy:metadata:webservice_elediamcp_refresh:userid',
+            'tokenhash' => 'privacy:metadata:webservice_elediamcp_refresh:tokenhash',
+            'familyid' => 'privacy:metadata:webservice_elediamcp_refresh:familyid',
             'clientid' => 'privacy:metadata:webservice_elediamcp_refresh:clientid',
             'scope' => 'privacy:metadata:webservice_elediamcp_refresh:scope',
             'timecreated' => 'privacy:metadata:webservice_elediamcp_refresh:timecreated',
@@ -171,6 +182,8 @@ class provider implements
                     'externalserviceid' => $record->externalserviceid,
                     'component' => $record->component,
                     'scope' => $record->scope,
+                    'clientid' => $record->clientid,
+                    'familyid' => $record->familyid,
                     'owner' => (int) $record->userid === (int) $userid,
                     'validuntil' => $record->validuntil ? transform::datetime($record->validuntil) : null,
                     'timecreated' => transform::datetime($record->timecreated),

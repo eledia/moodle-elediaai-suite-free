@@ -57,3 +57,97 @@ function block_elediaai_tutor_retire_analytics_retention(): bool {
     unset_config('analyticsretentiondays', 'block_elediaai_tutor');
     return $adopted;
 }
+
+
+/**
+ * Create the anonymous usage table (task33) unless it exists (as install.xml has it).
+ *
+ * Used by the upgrade step 2026112909 and, again, by 2026120103 for sites coming from
+ * 1.1.5 (2026120102), whose version lies above 2026112909 so the original step never runs.
+ *
+ * @return void
+ */
+function block_elediaai_tutor_create_usage_table(): void {
+    global $DB;
+
+    $dbman = $DB->get_manager();
+    $table = new xmldb_table('block_elediaai_tutor_usage');
+    $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $table->add_field('blockinstanceid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $table->add_field('eventname', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL);
+    $table->add_field('eventvalue', XMLDB_TYPE_CHAR, '32');
+    $table->add_field('askerkey', XMLDB_TYPE_CHAR, '64', null, XMLDB_NOTNULL);
+    $table->add_field('daystart', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $table->add_index('courseid-daystart', XMLDB_INDEX_NOTUNIQUE, ['courseid', 'daystart']);
+    $table->add_index('eventname-daystart', XMLDB_INDEX_NOTUNIQUE, ['eventname', 'daystart']);
+    if (!$dbman->table_exists($table)) {
+        $dbman->create_table($table);
+    }
+}
+
+/**
+ * Create the feedback table (task45) unless it exists (as install.xml has it).
+ *
+ * Used by the upgrade step 2026113014 and, again, by 2026120103 for sites coming from
+ * 1.1.5 (2026120102), whose version lies above 2026113014 so the original step never runs.
+ *
+ * @return void
+ */
+function block_elediaai_tutor_create_feedback_table(): void {
+    global $DB;
+
+    $dbman = $DB->get_manager();
+    $table = new xmldb_table('block_elediaai_tutor_feedback');
+    $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $table->add_field('contextid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $table->add_field('blockinstanceid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $table->add_field('threadid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('messageid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('rating', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL);
+    $table->add_field('reason', XMLDB_TYPE_CHAR, '20');
+    $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+    $table->add_index('userid-messageid', XMLDB_INDEX_UNIQUE, ['userid', 'messageid']);
+    $table->add_index('courseid-timemodified', XMLDB_INDEX_NOTUNIQUE, ['courseid', 'timemodified']);
+    $table->add_index('contextid', XMLDB_INDEX_NOTUNIQUE, ['contextid']);
+    if (!$dbman->table_exists($table)) {
+        $dbman->create_table($table);
+    }
+}
+
+/**
+ * Create the log of the pilot's hints (task58) unless it exists (as install.xml has it).
+ *
+ * Used by the upgrade step 2026113027 and, again, by 2026120103 for sites coming from
+ * 1.1.5 (2026120102), whose version lies above 2026113027 so the original step never runs.
+ *
+ * @return void
+ */
+function block_elediaai_tutor_create_nudgelog_table(): void {
+    global $DB;
+
+    $dbman = $DB->get_manager();
+    $table = new xmldb_table('block_elediaai_tutor_nudgelog');
+    $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE);
+    $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('courseid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('blockinstanceid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+    $table->add_field('occasion', XMLDB_TYPE_CHAR, '32', null, XMLDB_NOTNULL);
+    $table->add_field('objectid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL);
+    $table->add_field('clicked', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0');
+    $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+    $table->add_key('userid', XMLDB_KEY_FOREIGN, ['userid'], 'user', ['id']);
+    $table->add_index('userid-courseid-occasion-objectid', XMLDB_INDEX_UNIQUE, ['userid', 'courseid', 'occasion', 'objectid']);
+    $table->add_index('userid-timecreated', XMLDB_INDEX_NOTUNIQUE, ['userid', 'timecreated']);
+    $table->add_index('courseid-timecreated', XMLDB_INDEX_NOTUNIQUE, ['courseid', 'timecreated']);
+    if (!$dbman->table_exists($table)) {
+        $dbman->create_table($table);
+    }
+}

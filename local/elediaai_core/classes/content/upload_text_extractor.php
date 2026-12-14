@@ -35,8 +35,10 @@ namespace local_elediaai_core\content;
  *
  * docx is read with the means PHP brings along. PDFs go through a configured
  * `pdftotext`, the bundled smalot/pdfparser and a simple reader, in that
- * order (#196). That is enough for text documents and fails honestly on
- * scanned pages -- an OCR stack is a different decision.
+ * order (#196). A result that does not read like language, such as the image
+ * data of a scanned page, counts as no text (#156). That is enough for text
+ * documents and fails honestly on scanned pages -- an OCR stack is a different
+ * decision.
  */
 final class upload_text_extractor {
     /** @var int Largest PDF read, in bytes; a bigger one gives no text instead of a long request. */
@@ -47,6 +49,16 @@ final class upload_text_extractor {
 
     /** @var int Most bytes taken from the output of pdftotext. */
     private const BINARY_MAX_OUTPUT = 8388608;
+
+    /** @var float Smallest share of characters that are not control or unassigned bytes in a PDF text. */
+    private const MIN_READABLE_SHARE = 0.9;
+
+    /** @var float Smallest share of tokens that look like a word or a number in a PDF text. */
+    private const MIN_WORD_SHARE = 0.7;
+
+    /** @var string A word or number, with punctuation at its edges or inside after - ' . , / :. */
+    private const WORD_PATTERN = '/^[\\p{P}\\p{S}]{0,3}[\\p{L}\\p{M}\\p{N}]+'
+        . '(?:[-\\x{2010}\\x{2011}\\x{2013}\\x{2019}\'.,\\/:][\\p{L}\\p{M}\\p{N}]+)*[\\p{P}\\p{S}]{0,3}$/u';
 
     /**
      * Plain text from an uploaded file, chosen by its extension.
@@ -178,11 +190,44 @@ final class upload_text_extractor {
                 continue;
             }
             // The form feed pdftotext puts after every page does not count as text.
-            if (trim($text, " \t\n\r\0\x0B\x0C") !== '') {
+            // Text that is not readable language counts as no text either (#156): the
+            // simple reader takes the image data of a scanned page for text operators.
+            if (trim($text, " \t\n\r\0\x0B\x0C") !== '' && self::is_plausible_text($text)) {
                 return $text;
             }
         }
         return '';
+    }
+
+    /**
+     * Whether extracted text reads like language and not like binary data.
+     *
+     * Scanned pages have no text layer; the simple reader then returns bytes of
+     * the page image as "text". That is a stream of symbols, digits and letters
+     * without words, while real text of any script is made of words: tokens of
+     * letters or digits, with punctuation only at their edges or after a hyphen
+     * or apostrophe. So most whitespace separated tokens must look like that, and
+     * control characters must be rare.
+     *
+     * @param string $text Raw extracted text.
+     * @return bool
+     */
+    private static function is_plausible_text(string $text): bool {
+        $text = self::ensure_utf8($text);
+        $length = (int) preg_match_all('/\X/u', $text);
+        $tokens = preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+        if (!$length || !$tokens) {
+            return false;
+        }
+        $readable = (int) preg_match_all('/[\p{L}\p{N}\s\p{P}\p{S}]/u', $text);
+        $words = 0;
+        foreach ($tokens as $token) {
+            if (preg_match(self::WORD_PATTERN, $token)) {
+                $words++;
+            }
+        }
+        return $readable / $length >= self::MIN_READABLE_SHARE
+            && $words / count($tokens) >= self::MIN_WORD_SHARE;
     }
 
     /**

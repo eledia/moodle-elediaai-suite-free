@@ -111,7 +111,7 @@ Then, as a site administrator:
   workflows and hide prompts whose tools are unavailable to the token.
 - **Security hardening** — Origin validation, CORS allow-list, optional query-string
   token (off by default), rate limiting, request-size limits, emergency disable.
-- **OAuth Protected Resource discovery** (`/.well-known/oauth-protected-resource`)
+- **OAuth Protected Resource discovery** (`/.well-known/oauth-protected-resource.php`)
   and `WWW-Authenticate` on 401 for zero-config client onboarding.
 - **OAuth 2.1 Authorization Code + PKCE** (opt-in, off by default) — compliant
   MCP clients can obtain a token through a standard browser sign-in + consent
@@ -178,6 +178,7 @@ capability check.
 | **Allow token in query string** | Off | When off (recommended), only `Authorization: Bearer` is accepted. When on, `?wstoken=` is also accepted and a `Deprecation` header is emitted. |
 | **Expose raw Moodle Web Service functions** | Off | *Premium add-on only.* When off, only the curated AI-native tools are advertised. Recommended for production AI agents. Without the premium add-on the setting has no effect. |
 | **Rate limit per minute / per hour** | 60 / 600 | Per-token (or per-IP if unauthenticated). |
+| **Also count requests with a token per client address** | Off | When on, a request with a token is also counted against the address of the calling client (`getremoteaddr()`), with the same limits. A server that calls on behalf of many people, such as the chat engine, then shares one limit between all of them; so do people behind one proxy. Leave it off unless clients call the endpoint directly. |
 | **Maximum response size (characters)** | 12000 | Upper size of a tool response in characters (2000 to 100000). The list tools (`moodle_my_assignments`, `moodle_quiz_info`, `moodle_my_courses`, `moodle_get_announcements`) cut their pages to fit it and report `has_more` and `next_offset`. Set it to the limit of your client. |
 | **Maximum request body size** | 1 MiB | Larger requests are rejected with HTTP 413. |
 | **Default page size for tools/list** | 50 | Larger catalogues are paginated through `nextCursor`. |
@@ -205,6 +206,14 @@ Ensure users have `webservice/elediamcp:use` (granted by default to the `user`
 archetype) to access the MCP endpoint. Site administrators additionally hold
 `webservice/elediamcp:viewcaps`, required to use the `include_capabilities` argument
 of `moodle_verify_user_context`.
+
+The question tools (`moodle_questions_search`, `moodle_quiz_create`) additionally need
+`webservice/elediamcp:usequestiontools` in the course (granted by default to the `manager`
+archetype only; assign it to other roles if teachers should use these tools). The
+Moodle question and quiz capabilities keep deciding which questions a person may see and
+use. The site setting **Where the question tools search for questions** on the MCP
+configuration page limits the search to the question banks of the target course
+(default) or extends it to every question bank the person may view.
 
 ---
 
@@ -274,14 +283,14 @@ with your token pre-filled at creation time — copy it straight into the config
 Discovery for OAuth-aware clients:
 
 ```
-GET https://your-moodle-site.com/webservice/elediamcp/.well-known/oauth-protected-resource.php
+GET https://your-moodle-site.com/webservice/elediamcp/oauth/protected-resource.php
 ```
 
 When a request is unauthenticated, the server responds with:
 
 ```
 HTTP/1.1 401 Unauthorized
-WWW-Authenticate: Bearer realm="Moodle MCP", resource_metadata="https://.../webservice/elediamcp/.well-known/oauth-protected-resource.php"
+WWW-Authenticate: Bearer realm="Moodle MCP", resource_metadata="https://.../webservice/elediamcp/oauth/protected-resource.php"
 ```
 
 ---
@@ -306,6 +315,7 @@ Available without any add-on:
 |---|---|---|
 | `moodle_me` | read | Identity probe: who is the authenticated user, on which site, in which language. Cheap to call every turn. |
 | `moodle_verify_user_context` | read | Compact bootstrap: enumerates active enrolments with roles and groups, optionally the user's capability set (gated by `webservice/elediamcp:viewcaps`). |
+| `moodle_plugin_docs` | read | Reads the user documentation (`docs/02-user-doc.md`, in the person's language where a `02-user-doc.<language>.md` exists) of the installed plugins: without arguments the plugins with their main headings, with `query` a search with excerpts, with `plugin` its headings, with `plugin` and `section` one section. Never a whole document; the answer stays within `response_max_chars`. Without a version in the person's language it returns the base file and says so (setting `help_language_fallback`, default on). Available to everyone who may use MCP. |
 | `moodle_my_courses` | read | Lists the user's enrolled courses with progress classification and search. |
 | `moodle_search_courses` | read | Searches the visible course catalogue (respects course/category visibility). |
 | `moodle_list_course_categories` | read | Lists the course categories the user may create courses in, with id and path, so a named category can be turned into a `category_id`. |
@@ -321,7 +331,7 @@ Available without any add-on:
 | `moodle_quiz_info` | read | Quizzes with timing/attempt limits and the user's **own** attempt history and best grade — never other users' attempts. |
 | `moodle_create_user` | **write** | Creates a user account. Two-step confirmation; requires `moodle/user:create`. |
 | `moodle_quiz_start_attempt` | **write** | Starts an attempt at a normal quiz or continues the open one (a new attempt with a time limit or a limited number of attempts first returns a preview with `requires_confirmation` and a `preview` object (`quiz_name`, `attempt_number`, `attempts_allowed`, `time_limit_minutes`, `card_summary`); call again with `confirm=true` after the user agreed); returns `inline_supported=false` and a `fallback_url` when an access rule, sequential navigation or a question type needs the browser. Requires `mod/quiz:attempt`. |
-| `moodle_quiz_get_page` | **write** | One page of the user's **own** open attempt as plain text with structured inputs (`single`, `multi`, `text`, `number`, `match`, `unsupported`) and the saved answers — never the solutions. A page with many or long questions comes in parts that fit the response size (`offset`, `has_more`, `next_offset`). Opening a page remembers it as the current page and can close an attempt whose time is up, so it needs `mcp:tools.call`. Questions with images, audio or video carry `has_media` and a `fallback_url`; essay questions report their word limits. |
+| `moodle_quiz_get_page` | read | One page of the user's **own** open attempt as plain text with structured inputs (`single`, `multi`, `text`, `number`, `match`, `unsupported`) and the saved answers — never the solutions. A page with many or long questions comes in parts that fit the response size (`offset`, `has_more`, `next_offset`). Opening a page changes nothing in the attempt (it does not remember the page and does not close an attempt whose time is up; for such an attempt it answers `attempt_overdue`), so `mcp:tools.read` is enough. The first write tool (`moodle_quiz_save_answers`, `moodle_quiz_check_question`, `moodle_quiz_finish`) closes the attempt as the attempt page does. Questions with images, audio or video carry `has_media` and a `fallback_url`; essay questions report their word limits. |
 | `moodle_quiz_save_answers` | **write** | Saves answers in the user's own open attempt through the question engine. Idempotent. `answers_checked` shows the saved answer per slot as the user sees it; a value may be the label of an option. A question already checked in the browser (Check button) is refused with `question_finished`. Send the `sequence` of each question (from `moodle_quiz_get_page` or the previous save): an answer to a question that changed elsewhere is refused with `out_of_sequence`. |
 | `moodle_quiz_check_question` | **write** | Saves and checks one answer like the Check button (behaviours immediate feedback and interactive; others are refused with `not_checkable`). Returns `answer_checked` (the answer as the user sees it), `state`, `feedback` and `right_answer` only as far as the review options "during the attempt" show them; interactive questions with tries left return `finished: false` and `tries_left`. |
 | `moodle_quiz_finish` | **write** | Submits the user's own attempt for grading by Moodle. Two-step confirmation (`destructiveHint`); the preview is a `preview` object (`quiz_name`, `answered`, `unanswered`, `card_summary`). |
@@ -350,12 +360,14 @@ when the separate premium add-on (`local_elediaai_tutor_premium`, feature
 | `moodle_unanswered_forum_posts` | read | Unanswered forum discussions. |
 | `moodle_course_health` | read | Course health report. |
 | `moodle_read_submission` | read | Reads a student submission. |
+| `moodle_questions_search` | read | Finds **existing** questions in question banks (id, type, text, answers, correct answers) for teachers and managers. Needs `webservice/elediamcp:usequestiontools` and the Moodle question view rights. |
 | `moodle_send_message` | **write** | Sends a one-to-one message. Respects `can_send_message()`. |
 | `moodle_message_course_students` | **write** | Messages course students. |
 | `moodle_create_course` | **write** | Creates a course in a category; requires `moodle/course:create` in the category context. |
 | `moodle_update_course` | **write** | Updates course title, shortname, visibility, summary and dates; requires `moodle/course:update`. |
 | `moodle_enrol_user` | **write** | Enrols an existing user through manual enrolment; requires `enrol/manual:enrol`. |
 | `moodle_create_activity` | **write** | Creates a course activity. |
+| `moodle_quiz_create` | **write** | Creates a quiz in a course section and fills it with existing questions (ids from `moodle_questions_search`); preview first, then `confirm=true`. Needs `webservice/elediamcp:usequestiontools`, `moodle/course:manageactivities`, `mod/quiz:addinstance` and `moodle/question:useall` (or `usemine`) for each question. |
 | `moodle_update_activity` | **write** | Updates a course activity. |
 | `moodle_manage_sections` | **write** | Manages course sections. |
 | `moodle_grade_submission` | **write** | Grades a student submission. |
@@ -495,9 +507,10 @@ There they can:
   expiry, last-used date and status (active / expired / revoked);
 - **revoke** a token, which immediately deletes the backing credential.
 
-The full token value is shown **exactly once**, right after creation. It is never
-stored in clear text and never shown again — only a SHA-256 hash is retained for
-correlation.
+The full token value is shown **exactly once**, right after creation. The plugin's own
+table never stores it — only a SHA-256 hash is retained for correlation. While the token is
+valid, the value itself lives in Moodle core's `external_tokens` table (as for every
+Moodle web service token) and is deleted on revocation.
 
 ### Internal PHP API
 
@@ -546,9 +559,11 @@ task prunes revoked metadata older than the configured retention window.
 
 ## 🛂 Privacy / GDPR
 
-This plugin stores **token metadata only** — owner, service, label, timestamps and
-revocation state — in `webservice_elediamcp_token`. The token secret itself is never
-stored (only a SHA-256 hash for correlation). A full privacy provider declares this
+This plugin stores token metadata — owner, service, label, timestamps and revocation
+state — in `webservice_elediamcp_token`, and, when OAuth is switched on, short-lived
+authorization codes and refresh tokens bound to a person. Its own tables never hold a secret
+in clear text (only SHA-256 hashes); the token value itself lives in Moodle core's
+`external_tokens` table while the token is valid. A full privacy provider declares this
 data and implements export and erasure, including detaching deleted users from tokens
 they merely created or revoked. The protocol layer itself stores no personal data.
 
@@ -631,7 +646,8 @@ token. A client can then keep short-lived access tokens without a new sign-in.
   token is issued and the metadata lists only `authorization_code`.
 
 > The address announced in the `WWW-Authenticate` header (the Protected Resource
-> Metadata document, with `.php`) works without a web server rule. The
+> Metadata document, `oauth/protected-resource.php`, outside a dot directory) works without a
+> web server rule; the same document is still served at `.well-known/oauth-protected-resource.php`. The
 > extensionless `/.well-known/*` discovery URLs at the root of the site, such as
 > `/.well-known/oauth-authorization-server` (RFC 8414), still require the web
 > server to rewrite them to the matching `*.php` files.
@@ -642,7 +658,7 @@ Pull requests, issues, and security reports are welcome. Please consult
 [CONTRIBUTING.md](CONTRIBUTING.md) for branching conventions, commit message
 standards, and review expectations, and [SECURITY.md](SECURITY.md) for the private
 vulnerability-disclosure process. The release history lives in
-[CHANGELOG.md](CHANGELOG.md).
+[CHANGES.md](CHANGES.md).
 
 ## 📜 License
 
@@ -668,3 +684,8 @@ GPL v3 or later — see [LICENSE](LICENSE) for the full text.
 <p align="center">
   <sub>© 2025–2026 eLeDia GmbH, Berlin · Released under the GNU GPL v3 or later · Built with ❤️ in Berlin</sub>
 </p>
+
+
+## Dokumentation
+
+Projektstand und Entwicklungsdokumentation: [DevFlow](docs/00-master.md).

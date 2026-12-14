@@ -21,7 +21,9 @@ namespace block_elediaai_tutor\event;
 use core\event\base;
 
 /**
- * Event fired when a new conversation pointer is created locally.
+ * Event fired when a tutor turn began a new conversation.
+ *
+ * The object is the conversation in the chat engine's thread table.
  *
  * @package     block_elediaai_tutor
  * @author      Christopher Reimann <christopher.reimann@eledia.de>
@@ -30,6 +32,8 @@ use core\event\base;
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class conversation_created extends base {
+    use \block_elediaai_tutor\local\event_without_text;
+
     /**
      * Initialise event data.
      *
@@ -38,7 +42,7 @@ class conversation_created extends base {
     protected function init(): void {
         $this->data['crud'] = 'c';
         $this->data['edulevel'] = self::LEVEL_OTHER;
-        $this->data['objecttable'] = 'block_elediaai_tutor_conv';
+        $this->data['objecttable'] = 'local_elediaai_chateng_thread';
     }
 
     /**
@@ -67,6 +71,7 @@ class conversation_created extends base {
      */
     protected function validate_data(): void {
         parent::validate_data();
+        $this->refuse_text_in_other();
         if (empty($this->objectid)) {
             throw new \coding_exception('conversation_created event requires objectid');
         }

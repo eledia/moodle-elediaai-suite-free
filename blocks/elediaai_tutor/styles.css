@@ -25,10 +25,31 @@
  *
  * The design tokens read below are declared by the engine's stylesheet.
  *
+ * Moodle loads exactly one styles.css per block, so the file is split into
+ * fixed sections instead of files (adr11, task30). Each section starts with
+ * a marker line "== §N Name ==":
+ *
+ *   §0 Token und Schrift          §5 Datenschutz und Gedächtnis
+ *   §1 Chat-Fenster               §6 Verwaltung
+ *   §2 Darstellungen              §7 Dunkelmodus der Verwaltung
+ *   §3 Einstieg                   §8 lh-core (generated block + tutor additions)
+ *   §4 Dashboard-Hero             §9 Akzent als Text
+ *
+ * A new rule goes into its section. Rules of the management screens
+ * (.eat-admin, .eat-settings, .eat-report, .eat-manage, #page-admin-...)
+ * belong to §6/§7 only; tests/styles_sections_test.php enforces markers,
+ * order and that split. Where two rules of equal specificity can hit the
+ * same element, the later one wins: when moving a rule, keep its order
+ * relative to such rules (docs/03-dev-doc.md, "Stylesheet").
+ *
  * @package   block_elediaai_tutor
  * @copyright 2026 eLeDia GmbH, Berlin
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+/* == §0 Token und Schrift ============================================= */
+/* Schriftskala (aus dem Theme) und die Grundpalette, mit der ein Tutor ohne
+   eingestellte Farben hell wie dunkel der Seite folgt. */
 
 /* --- Schrift. -----------------------------------------------------------
    Die Skala steht im Theme (--font-size-*), nicht hier: eine Skala, die
@@ -39,6 +60,1440 @@
    und 15 Pixel. Beide sind entfallen: 13 gegen 14 war nie eine
    Unterscheidung, und 15 war Fliesstext, der sich nicht dazu bekannte. */
 
+/* --- Hell und dunkel ohne eingestellte Farben (#275, OPEN-T1). ---------
+ * Die Chat-Engine zeichnet mit einer festen hellen Grundpalette
+ * (--eac-default-* auf :root), damit der Chat unter jedem Theme gleich
+ * aussieht. Das bleibt so, solange die Seite keinen Farbmodus kennt (Boost
+ * setzt kein data-bs-theme).
+ *
+ * Kennt die Seite einen Farbmodus (data-bs-theme, etwa theme_elediaai) und
+ * hat niemand Farben fuer diesen Tutor eingestellt (widget::render() setzt
+ * dann .elediaai-tutor-follow, branding::follows_suite()), folgt er den
+ * Suite-Token und damit hell wie dunkel der Seite. Eingestellte Farben einer
+ * Website, Instanz oder eines Presets kommen als Inline-Style und gewinnen
+ * ohnehin -- und mit ihnen faellt die Klasse weg, der Tutor bleibt dann ganz
+ * so, wie er eingestellt ist.
+ *
+ * Die Grundpalette wird auf dem Element ueberschrieben, nicht die --eac-*
+ * selbst: so bleiben alle Ableitungen der Chat-Engine (Nutzerblase,
+ * Bot-Blase, Kopfzeile ...) in Kraft. Was die Engine fest schreibt (Wash,
+ * Code, Belegt-Marke, Abdunklung), steht hier mit eigenem Wert. */
+:root[data-bs-theme] .elediaai-tutor-follow {
+    --eac-default-accent: var(--eai-accent);
+    --eac-default-accent-dark: var(--eai-accent-hover);
+    --eac-default-brand: var(--eai-brand);
+    --eac-default-surface: var(--eai-surface);
+    --eac-default-bg: var(--eai-bg);
+    --eac-default-line: var(--eai-line);
+    --eac-default-ink: var(--eai-fg);
+    --eac-default-ink-soft: var(--eai-fg-dim);
+    --eac-default-muted: var(--eai-muted);
+    --eac-default-user-bg: var(--eai-accent-wash);
+    --eac-default-success: var(--eai-success);
+    --eac-default-danger: var(--eai-danger);
+    --eac-default-danger-wash: var(--eai-danger-wash);
+    /* Schrift auf dem Akzent: das Theme sagt, welche traegt (E-05: dunkel
+       auf Orange). Die tiefere Akzentstufe ist bei der Engine Schrift auf
+       heller Flaeche; hier der Linkton des Themes, der in beiden Modi traegt. */
+    --eac-accent-contrast: var(--eai-accent-ink);
+    --eac-accent-strong: var(--eai-accent-text);
+    --eac-assistant-bg: var(--eai-raised);
+    --eac-icon-hover: color-mix(in srgb, var(--eai-fg) 7%, transparent);
+    --eac-overlay: color-mix(in srgb, var(--eai-fg) 6%, transparent);
+    --eac-overlay-strong: color-mix(in srgb, var(--eai-fg) 4%, transparent);
+    --eac-code-bg: color-mix(in srgb, var(--eai-fg) 7%, transparent);
+    --eac-backdrop: var(--eai-scrim, rgba(16, 24, 40, 0.45));
+    --eac-grounded-bg: var(--eai-sunk);
+    --eac-grounded-line: var(--eai-line);
+    --eac-tint: var(--eai-sunk);
+}
+
+/* --- Feldrahmen (task40, feat13.AC09). ------------------------------------
+   Das Eingabefeld ist auch ohne Fokus als Feld erkennbar: sein Rahmen nimmt
+   die gedaempfte Schrift der Palette, nicht die Haarlinie (--eac-line traegt
+   auf Weiss nur 1,2:1). Gegen die Flaeche der Eingabe gemessen in
+   tests/colour_mode_test.php: Grundpalette hell 4,8:1, dunkel unter
+   theme_elediaai mindestens 3,7:1 (WCAG 1.4.11 verlangt 3:1). Eingestellte
+   Farben einer Instanz setzen --eac-muted mit und nehmen den Rahmen mit. */
+.elediaai-chat-panel {
+    --eac-input-border: var(--eac-muted);
+}
+
+/* == §1 Chat-Fenster ================================================== */
+/* Was im Chat-Fenster selbst liegt: Textmasse der Antworten, Eingabe,
+   Hinweis zum Modus, Antwortstil, Fusszeile, Verlauf, laufende Antwort,
+   das Zeichen im Dunkeln. */
+
+/* Zwei Klassen tief, damit die Regel unabhaengig von der Ladereihenfolge
+   ueber der Zeilenhoehe der Chat-Engine liegt -- deren Regel ist eine
+   Klasse tief, und welche Datei zuerst kommt, haengt am Ausspielweg. */
+.elediaai-chat-panel .elediaai-chat-bubble {
+    font-size: var(--eac-bubble-font-size, var(--font-size-body));
+    line-height: var(--eac-bubble-line-height, 1.55);
+}
+
+/* Die Rueckfallwerte sind Moodles Skala in em, also ohne Einstellung
+   unveraendert. Ist der Token gesetzt, fallen alle Stufen auf ein Mass
+   zusammen -- gewollt: in einer Antwort ist eine Ueberschrift eine Stufe,
+   und sechs Groessen sind eine Gliederung, die gesprochener Text nicht hat. */
+.elediaai-chat-panel .elediaai-chat-bubble h1 {
+    font-size: var(--eac-bubble-heading-size, var(--font-size-h3));
+}
+
+.elediaai-chat-panel .elediaai-chat-bubble h2 {
+    font-size: var(--eac-bubble-heading-size, var(--font-size-h4));
+}
+
+.elediaai-chat-panel .elediaai-chat-bubble h3 {
+    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
+}
+
+.elediaai-chat-panel .elediaai-chat-bubble h4 {
+    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
+}
+
+.elediaai-chat-panel .elediaai-chat-bubble h5 {
+    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
+}
+
+.elediaai-chat-panel .elediaai-chat-bubble h6 {
+    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
+}
+
+/* The placeholder stays on one line (1.0.32). The field is a one-row textarea
+   that grows with what is typed; a placeholder that wrapped on a phone showed
+   "Stellen Sie eine" and half of "Frage…" under it. Too long for the field, it
+   ends in an ellipsis instead. */
+.elediaai-chat-panel .elediaai-chat-input::placeholder {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Rahmen und Flaeche des Feldes (task40, feat13.AC09; Token in §0). Im Hero
+   ist die Eingabe selbst die gerahmte Pille (§4), das Feld darin bleibt
+   rahmenlos. */
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer .elediaai-chat-input {
+    border: 1px solid var(--eac-input-border);
+    background: var(--eac-surface);
+    padding-inline: 0.75rem;
+}
+
+/* --- Hinweis und Zeichenzaehler (task40, feat13.AC10). --------------------
+   Im Quelltext stehen sie am Ende der Eingabe (Slot composerendhtml); zu
+   sehen sind sie in der ersten Zeile rechts neben dem Modus-Umschalter, damit
+   die Eingabe nicht um eine Zeile waechst (feat13.AC02: >= 60 % fuer das
+   Gespraech). Ein leeres ::after mit voller Breite bricht danach um: Feld,
+   Stopp und Senden stehen darunter. Ueber der Grenze traegt der Zaehler die
+   Fehlerfarbe und den Grund. Im Hero ist die Eingabe eine Pille; dort steht
+   die Zeile am Ende (§4). */
+.elediaai-chat-composerhint {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0 0.75rem;
+    min-width: 0;
+    font-size: var(--font-size-caption);
+    line-height: 1.3;
+    color: var(--eac-muted);
+}
+
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer {
+    row-gap: 0.25rem;
+}
+
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer .elediaai-chat-modeswitch {
+    flex: 0 1 auto;
+}
+
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer .elediaai-chat-composerhint {
+    flex: 1 1 auto;
+}
+
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer::after {
+    content: "";
+    flex: 0 0 100%;
+    order: 1;
+}
+
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer .elediaai-chat-input,
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer .elediaai-chat-stop,
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-composer .elediaai-chat-send {
+    order: 2;
+}
+
+.elediaai-chat-counter {
+    margin-inline-start: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.elediaai-chat-counter.elediaai-chat-counter--over {
+    color: var(--eac-error-fg);
+    font-weight: 600;
+}
+
+/* --- Kontextzeile ueber der Eingabe (task46, feat14.AC10, feat20.AC05). ---
+   Eine leise Zeile „Bezieht sich auf: …“; zu lang endet sie mit Auslassung,
+   der volle Text steht im title. Sie gehoert zur Eingabe: die Trennlinie
+   wandert von der Eingabe an die Zeile. Zaehlt im Hoehenbudget von Kopf,
+   Status und Eingabe (feat13.AC02): damit das Gespraech bei 1280 x 800 seine
+   60 % behaelt, ruecken Zeile und Eingabe enger zusammen, und die Eingabe
+   gibt unten etwas Luft ab. Im Hero steht sie ohne Linie ueber der Pille
+   (§4). */
+.elediaai-chat-panel .elediaai-chat-contextline {
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0.3rem 1rem 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--font-size-caption);
+    line-height: 1.3;
+    color: var(--eac-muted);
+    background: var(--eac-surface);
+    border-top: 1px solid var(--eac-overlay);
+}
+
+.elediaai-chat-panel:not(.elediaai-chat-panel--hero) .elediaai-chat-contextline + .elediaai-chat-composer {
+    border-top: 0;
+    padding-top: 0.25rem;
+    padding-bottom: 0.5rem;
+}
+
+/* --- LLM-only mode banner. ---------------------------------------------- */
+.elediaai-chat-modenote {
+    flex: 0 0 auto;
+    padding: 0.4rem 1rem;
+    font-size: var(--font-size-small);
+    color: var(--eac-muted);
+    background: var(--eac-tint);
+    border-bottom: 1px solid var(--eac-line);
+}
+
+.elediaai-chat-modenote .fa {
+    color: var(--eac-accent);
+    margin-right: 0.35rem;
+}
+
+/* --- Modus-Umschalter in der Eingabezeile (task37, feat13.AC03, AC04). ---
+   Erste Zeile der Eingabe: der Knopf mit dem gewaehlten Antwortstil, sein
+   Menue oeffnet nach oben, je Stil ein erklaerender Satz. Ersetzt die Zeile
+   der Stil-Chips. Gesperrt: Knopf mit Schloss, daneben der Hinweis. */
+.elediaai-chat-panel .elediaai-chat-composer {
+    flex-wrap: wrap;
+}
+
+/* Breite aus dem Rest der Zeile, nicht aus der eigenen Spaltenzahl: sonst
+   koennte das Feld beim Umbrechen "Senden" in eine eigene Zeile schieben. */
+.elediaai-chat-panel .elediaai-chat-composer .elediaai-chat-input {
+    flex-basis: 0;
+    min-width: 0;
+}
+
+.elediaai-chat-modeswitch {
+    flex: 1 0 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    min-width: 0;
+}
+
+.elediaai-chat-modebtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid var(--eac-line);
+    background: var(--eac-surface);
+    color: var(--eac-ink);
+    border-radius: var(--eai-radius-pill);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    line-height: 1.4;
+    padding: 0.15rem 0.7rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease;
+}
+
+.elediaai-chat-modebtn:hover,
+.elediaai-chat-modebtn:focus-visible {
+    border-color: var(--eac-accent);
+}
+
+.elediaai-chat-modebtn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 0.18rem var(--eac-focus-ring);
+}
+
+.elediaai-chat-modebtn[aria-disabled="true"] {
+    cursor: default;
+    color: var(--eac-muted);
+    border-color: var(--eac-line);
+}
+
+.elediaai-chat-modelock {
+    font-size: var(--font-size-small);
+    color: var(--eac-muted);
+}
+
+/* Zwei Klassen tief: eine gleich spezifische Regel der Dropdown-Basis setzt
+   die Breite sonst auf die Mindestbreite (10rem) zurueck. Das fiel erst auf,
+   als der Umschalter nicht mehr die ganze Zeile fuellte (task40). */
+.elediaai-chat-modeswitch .elediaai-chat-modemenu {
+    inline-size: min(20rem, calc(100vw - 2rem)); /* stylelint-disable-line csstree/validator */
+}
+
+.elediaai-chat-modemenu .elediaai-chat-modeitem {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    white-space: normal;
+}
+
+.elediaai-chat-modeitem-check {
+    flex: 0 0 auto;
+    margin-top: 0.25rem;
+    visibility: hidden;
+}
+
+.elediaai-chat-modeitem[aria-checked="true"] .elediaai-chat-modeitem-check {
+    visibility: visible;
+}
+
+.elediaai-chat-modeitem-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.elediaai-chat-modeitem-label {
+    font-weight: 600;
+}
+
+.elediaai-chat-modeitem-desc {
+    font-size: var(--font-size-small);
+}
+
+/* --- Antwort: ein Herkunftssignal, Quellenkarten (task43, feat14.AC01-AC03).
+   Statt Marke, KI-Kasten und Quellenliste der Engine eine leise Zeile unter
+   der Antwort (templates/answer.mustache). Der Hinweis der KI-Transparenz im
+   Antworttext bleibt im DOM -- "Kopieren" liest ihn wie bisher --, ist aber
+   nicht zu sehen; zu sehen ist er hinter "Herkunft pruefen". */
+.elediaai-chat-answer .elediaai-chat-markdown > .aitransparency-notice {
+    display: none;
+}
+
+.elediaai-chat-answerfoot {
+    font-size: var(--font-size-caption);
+    line-height: 1.4;
+    color: var(--eac-muted);
+}
+
+.elediaai-chat-origin {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.25rem;
+    margin: 0;
+    min-block-size: 2.75rem;
+}
+
+.elediaai-chat-origin-ai {
+    font-weight: 600;
+}
+
+/* Ein Textknopf, kein Link-Look der Antwort: leise wie die Zeile, Ziel 44 px. */
+.elediaai-chat-origin-toggle {
+    min-block-size: 2.75rem;
+    padding: 0 0.25rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+
+.elediaai-chat-origin-toggle:hover {
+    color: var(--eac-ink);
+}
+
+.elediaai-chat-origin-toggle:focus {
+    outline: none;
+}
+
+.elediaai-chat-origin-toggle:focus-visible {
+    border-radius: var(--eai-radius-sm);
+    box-shadow: 0 0 0 0.18rem var(--eac-focus-ring);
+}
+
+.elediaai-chat-originpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-block: 0.25rem 0.5rem;
+}
+
+.elediaai-chat-originpanel[hidden] {
+    display: none;
+}
+
+.elediaai-chat-sourcecards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Ohne Auszug und ohne Adresse bleibt nur der Name: keine leere Zeile. */
+.elediaai-chat-sourcecard {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--eac-line);
+    border-radius: var(--eai-radius-sm);
+    background: var(--eac-surface);
+    color: var(--eac-ink);
+}
+
+.elediaai-chat-sourcecard-title {
+    font-weight: 600;
+    font-size: var(--font-size-small);
+}
+
+/* Art der Quelle ueber dem Namen (task69): "Kursquelle" oder "Moodle-Daten".
+   Ein Etikett als Text, kein Bedienelement. */
+.elediaai-chat-sourcecard-kind {
+    font-size: var(--font-size-caption);
+    color: var(--eac-muted);
+}
+
+/* Moodle-Daten haben keine Textstelle: ein Satz statt Zitat. */
+.elediaai-chat-sourcecard-desc {
+    font-size: var(--font-size-caption);
+    color: var(--eac-muted);
+}
+
+/* Das Zitat ist woertlich und serverseitig geprueft (03-dev-doc.md): als
+   Zitat gekennzeichnet (blockquote, q, Text fuer Screenreader), gekuerzt nur
+   durch die Zeilengrenze von drei Zeilen. */
+.elediaai-chat-sourcecard-quote {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin: 0;
+    padding-inline-start: 0.5rem;
+    border-inline-start: 2px solid var(--eac-line);
+    font-size: var(--font-size-caption);
+    font-style: italic;
+    color: var(--eac-muted-soft);
+}
+
+.elediaai-chat-sourcecard-open {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 2.75rem;
+    font-size: var(--font-size-small);
+}
+
+/* --- Aktionsleiste und feste Folgefragen (task44, feat14.AC04-AC06). -------
+   "Kopieren" an jeder Antwort, an der juengsten dazu fuenf Folge-Aktionen
+   und darunter bis zu drei Folgefragen des Antwortstils. Jedes Ziel
+   mindestens 44 x 44 px; Farben der Eingabezeile, kein Akzent als Flaeche.
+
+   Kompakte Vorschlagszone (task73, PO-Befund 2026-12-02): die Antwort bleibt
+   der Held. Die Woerter stehen in genau einer Zeile; was nicht passt, legt
+   chat/suggestions.js in der Reihenfolge hinter "Mehr Vorschlaege". Von den
+   Saetzen bleiben zwei sichtbar, als schlanke Zeilen mit Pfeil statt Pillen;
+   die uebrigen liegen hinter derselben Klappe. Schmal (unter 576 px) wird
+   aus der Wortzeile ein Band zum Wischen: die angeschnittene letzte Pille
+   zeigt, dass es weitergeht, ein Rollbalken ist nicht zu sehen. */
+.elediaai-chat-answeractions {
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.elediaai-chat-answeractions .elediaai-chat-iconbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+}
+
+.elediaai-chat-followupactions,
+.elediaai-chat-moreactions {
+    display: flex;
+    gap: 0.25rem;
+}
+
+/* Eine Zeile: kein Umbruch, keine Pille schrumpft (sonst misst
+   chat/suggestions.js falsch). Die Zone nimmt die Breite der Antwort an,
+   statt sie mit der Summe der Woerter aufzuweiten. */
+.elediaai-chat-followupactions {
+    flex-wrap: nowrap;
+    margin-block-start: 0.25rem;
+}
+
+.elediaai-chat-followupactions,
+.elediaai-chat-followups,
+.elediaai-chat-moresugg {
+    align-self: stretch;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+}
+
+.elediaai-chat-followupactions > *,
+.elediaai-chat-moreactions > * {
+    flex: 0 0 auto;
+}
+
+/* Hinter der Klappe duerfen die Woerter umbrechen. */
+.elediaai-chat-moreactions {
+    flex-wrap: wrap;
+}
+
+.elediaai-chat-followupactions[hidden],
+.elediaai-chat-followups[hidden],
+.elediaai-chat-moresugg[hidden],
+.elediaai-chat-morepanel[hidden],
+.elediaai-chat-moreactions[hidden] {
+    display: none;
+}
+
+/* Folgefragen: eine Liste schlanker Zeilen, jede nur so breit wie ihr Satz. */
+.elediaai-chat-followups {
+    display: block;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Unter der Herkunftszeile eine eigene Zeile mit "Kopieren" und der
+   Rueckmeldung, am Anfang ausgerichtet - in jeder Breite gleich, statt je
+   nach Laenge der Herkunft mal daneben, mal darunter zu stehen. */
+.elediaai-chat-answermeta .elediaai-chat-answeractions {
+    flex-basis: 100%;
+    margin-block-start: 0;
+    gap: 0.25rem;
+}
+
+.elediaai-chat-answermeta .elediaai-chat-answeractions .elediaai-chat-feedback {
+    margin-inline-start: 0;
+}
+
+.elediaai-chat-panel .elediaai-chat-actionbtn {
+    display: inline-flex;
+    align-items: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--eac-line);
+    border-radius: var(--eai-radius-pill);
+    background: var(--eac-surface);
+    color: var(--eac-ink);
+    font-size: var(--font-size-small);
+    line-height: 1.3;
+    text-align: start;
+    white-space: nowrap;
+}
+
+/* Satz als Zeile: kein Rahmen, keine Flaeche; der Pfeil zeigt, dass ein
+   Klick die Frage stellt. Ziel 44 px hoch wie jede Aktion. */
+.elediaai-chat-panel .elediaai-chat-followupbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-inline-size: 100%;
+    min-block-size: 2.75rem;
+    padding: 0.25rem 0.5rem;
+    margin-inline-start: -0.5rem;
+    border: 0;
+    border-radius: var(--eai-radius-sm, var(--lh-radius-sm, var(--bs-border-radius-sm, var(--border-radius-sm))));
+    background: transparent;
+    color: var(--eac-ink, var(--lh-text, var(--bs-body-color, var(--body-color))));
+    font-size: var(--font-size-small);
+    line-height: 1.3;
+    text-align: start;
+    white-space: normal;
+}
+
+.elediaai-chat-panel .elediaai-chat-followupbtn .elediaai-chat-followupicon {
+    flex: 0 0 auto;
+    color: var(--eac-muted, var(--lh-text-secondary, var(--bs-secondary-color, var(--secondary))));
+}
+
+/* "Mehr Vorschlaege": leise wie "Herkunft pruefen", mit Pfeil nach unten,
+   der sich beim Aufklappen dreht. */
+.elediaai-chat-panel .elediaai-chat-moretoggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-block-size: 2.75rem;
+    padding: 0 0.25rem;
+    margin-inline-start: -0.25rem;
+    border: 0;
+    border-radius: var(--eai-radius-sm, var(--lh-radius-sm, var(--bs-border-radius-sm, var(--border-radius-sm))));
+    background: transparent;
+    color: var(--eac-muted, var(--lh-text-secondary, var(--bs-secondary-color, var(--secondary))));
+    font-size: var(--font-size-small);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+
+.elediaai-chat-panel .elediaai-chat-moretoggle .elediaai-chat-moreicon {
+    transition: transform 0.15s ease-out;
+}
+
+.elediaai-chat-panel .elediaai-chat-moretoggle[aria-expanded="true"] .elediaai-chat-moreicon {
+    transform: rotate(180deg);
+}
+
+.elediaai-chat-morepanel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-block-end: 0.25rem;
+}
+
+.elediaai-chat-panel .elediaai-chat-actionbtn:hover {
+    border-color: var(--eac-accent);
+}
+
+.elediaai-chat-panel .elediaai-chat-followupbtn:hover,
+.elediaai-chat-panel .elediaai-chat-moretoggle:hover {
+    background: var(--eac-tint, var(--lh-bg-soft, var(--bs-tertiary-bg, var(--light))));
+    color: var(--eac-ink, var(--lh-text, var(--bs-body-color, var(--body-color))));
+}
+
+.elediaai-chat-panel .elediaai-chat-actionbtn:focus,
+.elediaai-chat-panel .elediaai-chat-followupbtn:focus,
+.elediaai-chat-panel .elediaai-chat-moretoggle:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+.elediaai-chat-panel .elediaai-chat-actionbtn:focus-visible {
+    border-color: var(--eac-accent);
+    box-shadow: 0 0 0 0.18rem var(--eac-focus-ring);
+}
+
+.elediaai-chat-panel .elediaai-chat-followupbtn:focus-visible,
+.elediaai-chat-panel .elediaai-chat-moretoggle:focus-visible {
+    box-shadow: 0 0 0 0.18rem var(--eac-focus-ring);
+}
+
+/* Schmal: die Wortzeile wird ein Band zum Wischen. Innenabstand, damit der
+   Fokusring nicht abgeschnitten wird; Rollbalken aus (das Band bleibt mit
+   Tastatur, Wischen und Trackpad bedienbar, fokussierte Pillen rollen
+   herein). */
+@media (max-width: 575.98px) {
+    .elediaai-chat-panel .elediaai-chat-followupactions--swipe {
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+        scrollbar-width: none;
+        padding: 0.25rem;
+        margin-inline: -0.25rem;
+        scroll-padding-inline: 0.25rem;
+    }
+
+    .elediaai-chat-panel .elediaai-chat-followupactions--swipe::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .elediaai-chat-panel .elediaai-chat-moretoggle .elediaai-chat-moreicon {
+        transition: none;
+    }
+}
+
+/* --- Rueckmeldung je Antwort (task45, feat14.AC07-AC09). ----------------
+   Rechts in der Herkunftszeile "Hilfreich" / "Nicht hilfreich" als
+   Umschaltknoepfe (aria-pressed), bei "Nicht hilfreich" darunter die Gruende
+   als Radiogruppe, danach die Bestaetigung. Gedrueckt: Rand und Tinte, kein
+   Akzent als Flaeche. */
+.elediaai-chat-answermeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+}
+
+.elediaai-chat-answermeta .elediaai-chat-origin {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+}
+
+.elediaai-chat-feedback {
+    display: inline-flex;
+    gap: 0.25rem;
+    margin-inline-start: auto;
+}
+
+.elediaai-chat-panel .elediaai-chat-feedback .elediaai-chat-feedbackbtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 2.75rem;
+    min-block-size: 2.75rem;
+    border: 1px solid transparent;
+    color: var(--eac-muted);
+}
+
+.elediaai-chat-panel .elediaai-chat-feedback .elediaai-chat-feedbackbtn[aria-pressed="true"] {
+    border-color: var(--eac-ink);
+    color: var(--eac-ink);
+    opacity: 1;
+}
+
+.elediaai-chat-feedbackreasons {
+    margin: 0.25rem 0 0;
+    padding: 0;
+    border: 0;
+    font-size: var(--font-size-small);
+    color: var(--eac-ink);
+}
+
+.elediaai-chat-feedbackreasons[hidden] {
+    display: none;
+}
+
+.elediaai-chat-feedbacklegend {
+    margin-block-end: 0.25rem;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+}
+
+.elediaai-chat-feedbackdone {
+    margin: 0.25rem 0 0;
+    font-size: var(--font-size-caption);
+    color: var(--eac-muted);
+}
+
+/* --- Lernablauf ueber der Eingabe (task55, feat15.AC01-AC03). ------------
+   Leer, bis ein Ablauf laeuft: die Statuszeile (role=status) steht von
+   Anfang an im Dokument und nimmt dann keinen Platz ein. Laeuft ein Ablauf,
+   zeigt die Leiste „Frage x von n“ mit Fortschrittsbalken und ihre Angebote
+   als dieselben Pillen wie die Aktionen einer Antwort. */
+.elediaai-chat-panel .elediaai-chat-flow {
+    flex: 0 0 auto;
+    padding: 0;
+    background: var(--eac-surface);
+}
+
+/* Ohne Ablauf ist die Leiste nicht im Layout: schon die leere Leiste
+   verschob im eingebetteten Fenster die Leselage („Neue Antwort“,
+   stage_b.feature). Damit die erste Zeile trotzdem angesagt wird, setzt
+   chat/flows.js sie erst einen Frame nach dem Einblenden. */
+.elediaai-chat-panel .elediaai-chat-flow:not(.elediaai-chat-flow--active) {
+    display: none;
+}
+
+.elediaai-chat-panel .elediaai-chat-flow--active {
+    padding: 0.4rem 1rem;
+    border-top: 1px solid var(--eac-overlay);
+}
+
+.elediaai-chat-flow-status {
+    margin: 0;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    color: var(--eac-ink);
+}
+
+.elediaai-chat-flow-progress {
+    display: block;
+    inline-size: 100%;
+    block-size: 0.375rem;
+    margin-block: 0.25rem;
+    accent-color: var(--eac-accent);
+}
+
+.elediaai-chat-flow-progress[hidden],
+.elediaai-chat-flow-setup[hidden],
+.elediaai-chat-flow-buttons[hidden] {
+    display: none;
+}
+
+.elediaai-chat-flow-sizes {
+    margin: 0 0 0.25rem;
+    padding: 0;
+    border: 0;
+    font-size: var(--font-size-small);
+    color: var(--eac-ink);
+}
+
+.elediaai-chat-flow-legend {
+    margin-block-end: 0.25rem;
+    font-size: var(--font-size-small);
+    font-weight: 600;
+}
+
+.elediaai-chat-flow-sizes .form-check-input {
+    margin-block-start: 0.15rem;
+}
+
+.elediaai-chat-flow-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+/* --- Footer. ----------------------------------------------------------- */
+.elediaai-chat-footer {
+    flex: 0 0 auto;
+    text-align: center;
+    padding: 0.45rem;
+    font-size: var(--font-size-caption);
+    color: var(--eac-muted);
+    background: var(--eac-surface);
+    border-top: 1px solid rgba(16, 24, 40, 0.04);
+}
+
+/* --- Verlauf als eigene Ansicht (task41, feat13.AC12, AC13). -------------
+   Offen traegt das Fenster .elediaai-chat-panel--history: ausser Kopf und
+   Ansicht ist dann nichts im Fenster sichtbar, die Ansicht fuellt es. Die
+   Regel blendet aus statt zu entfernen -- Gespraech, Eingabe und Entwurf
+   bleiben, wie sie waren, und "Zurueck" zeigt sie wieder. */
+.elediaai-chat-panel--history .elediaai-chat-window > :not(.elediaai-chat-header):not(.elediaai-chat-history) {
+    display: none;
+}
+
+/* Was die Suche ausblendet (Eintraege, leere Gruppen) und eine Vorschau
+   gleich dem Titel: [hidden] gilt auch gegen die display-Regeln unten. */
+.elediaai-chat-history [hidden] {
+    display: none;
+}
+
+.elediaai-chat-history {
+    flex: 0 0 auto;
+    max-height: 40%;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--eac-line);
+    background: var(--eac-surface);
+    color: var(--eac-ink);
+    padding: 0.4rem;
+}
+
+.elediaai-chat-panel--history .elediaai-chat-history {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    border-bottom: 0;
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+
+.elediaai-chat-history-head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-block-end: 0.5rem;
+}
+
+.elediaai-chat-history-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-inline: 0.25rem;
+    color: var(--eac-ink);
+}
+
+.elediaai-chat-history-heading {
+    margin: 0;
+    font-size: var(--font-size-body);
+    font-weight: 600;
+}
+
+.elediaai-chat-history-heading:focus {
+    outline: none;
+}
+
+.elediaai-chat-history-heading:focus-visible {
+    box-shadow: 0 0 0 2px var(--eac-focus-ring);
+}
+
+.elediaai-chat-history-search {
+    margin-block-end: 0.5rem;
+}
+
+.elediaai-chat-history-searchlabel {
+    display: block;
+    margin-block-end: 0.25rem;
+    font-size: var(--font-size-small);
+    color: var(--eac-muted);
+}
+
+.elediaai-chat-history-search .form-control {
+    border-color: var(--eac-input-border);
+}
+
+.elediaai-chat-history-empty {
+    padding: 0.6rem;
+    color: var(--eac-muted-soft);
+    font-size: var(--font-size-small);
+}
+
+.elediaai-chat-history-group + .elediaai-chat-history-group {
+    margin-block-start: 0.5rem;
+}
+
+.elediaai-chat-history-grouphead {
+    margin: 0;
+    padding: 0.35rem 0.4rem 0.2rem;
+    font-size: var(--font-size-caption);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--eac-muted);
+}
+
+.elediaai-chat-history-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.elediaai-chat-history-item {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 8px;
+    padding: 0.15rem 0.3rem;
+}
+
+.elediaai-chat-history-item:hover,
+.elediaai-chat-history-item[aria-current="true"] {
+    background: var(--eac-overlay-strong);
+}
+
+.elediaai-chat-history-open {
+    flex: 1 1 auto;
+    text-align: start;
+    background: transparent;
+    border: 0;
+    padding: 0.35rem 0.4rem;
+    cursor: pointer;
+    min-width: 0;
+    color: var(--eac-ink);
+}
+
+.elediaai-chat-history-open:focus {
+    outline: none;
+}
+
+.elediaai-chat-history-open:focus-visible {
+    box-shadow: 0 0 0 2px var(--eac-focus-ring);
+    outline: none;
+}
+
+.elediaai-chat-history-title {
+    display: block;
+    font-weight: 600;
+    font-size: var(--font-size-small);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
+}
+
+.elediaai-chat-history-preview,
+.elediaai-chat-history-date {
+    display: block;
+    font-size: var(--font-size-small);
+    color: var(--eac-muted-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
+}
+
+.elediaai-chat-history-date {
+    font-size: var(--font-size-caption);
+}
+
+.elediaai-chat-history-rename {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-block: 0.2rem;
+}
+
+.elediaai-chat-history-rename .form-control {
+    border-color: var(--eac-input-border);
+}
+
+/* While an answer is still arriving the bubble is the ordinary one — only a
+   soft caret marks it as unfinished, so nothing shifts when the final answer
+   replaces it. */
+.elediaai-chat-msg--live .elediaai-chat-markdown::after {
+    animation: elediaai-chat-caret 1s steps(2) infinite;
+    background: currentColor;
+    content: "";
+    display: inline-block;
+    height: 1em;
+    margin-left: 0.15em;
+    opacity: 0.6;
+    vertical-align: -0.15em;
+    width: 2px;
+}
+
+@keyframes elediaai-chat-caret {
+    0%, 49% { opacity: 0.6; }
+    50%, 100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .elediaai-chat-msg--live .elediaai-chat-markdown::after {
+        animation: none;
+    }
+}
+
+/* --- Das Zeichen im Dunkeln (ai_suite#270). --------------------------------
+ * Das mitgelieferte Zeichen (pix/logo.png) hat einen schwarzen neutralen
+ * Punkt; auf dunkler Flaeche verschwand er, der Bogen wirkte unvollstaendig.
+ * Regel der Marke: der neutrale Punkt traegt die Tinte der Flaeche, auf der
+ * er steht, wie „Dia“ in der Wortmarke. Im Dunkeln zeigt das Bild deshalb
+ * pix/logo-dark.png (heller Punkt, Orange unveraendert).
+ *
+ * Getroffen wird nur das mitgelieferte Zeichen: seine Adresse laeuft ueber
+ * theme/image.php und endet auf „logo“. Eigene Bilder der Betreiber kommen
+ * ueber pluginfile.php und bleiben, wie sie sind. `content: url()` ersetzt
+ * das Bild, ohne dass Vorlagen, Engine oder die Zeile des Kerns (die das
+ * Zeichen aus data-tutor-logo uebernimmt) etwas wissen muessen.
+ *
+ * Wo die Flaeche im Dunkeln nicht dunkel ist, bleibt der schwarze Punkt:
+ * auf dem gefuellten Knopf (Akzent, dunkle Schrift) und ueberall dort, wo
+ * ein Tutor eigene Farben traegt (ohne .elediaai-tutor-follow bleibt seine
+ * Flaeche hell). Die Scheiben der schwebenden und der kompakten Knoepfe
+ * stehen auf --eai-surface und sind im Dunkeln immer dunkel. */
+:root[data-bs-theme="dark"] img[src*="image.php"][src*="block_elediaai_tutor"][src$="logo"] {
+    content: url([[pix:block_elediaai_tutor|logo-dark]]);
+}
+
+:root[data-bs-theme="dark"] .elediaai-chat-launch--solid img[src*="image.php"][src*="block_elediaai_tutor"][src$="logo"],
+:root[data-bs-theme="dark"] .elediaai-chat-launch--pill:not(.elediaai-tutor-follow) img[src*="image.php"][src*="block_elediaai_tutor"][src$="logo"],
+:root[data-bs-theme="dark"] .elediaai-chat-panel:not(.elediaai-tutor-follow) img[src*="image.php"][src*="block_elediaai_tutor"][src$="logo"] {
+    content: normal;
+}
+
+/*
+ * Moodle 4.5 (Bootstrap 4) kennt die Klasse .visually-hidden nicht, dort
+ * hiesse sie .sr-only. Ohne diese Regel stuenden die Hilfstexte fuer
+ * Screenreader auf 4.5 sichtbar im Fenster. Die Werte sind die von
+ * Bootstrap 5 (helpers/_visually-hidden.scss); ab Moodle 5.0 aendert die
+ * Regel deshalb nichts. Beschraenkt auf die eigenen Bausteine.
+ */
+.elediaai-chat-root .visually-hidden {
+    /* !important wie im Original: Hilfstext muss jede Bausteinregel schlagen. */
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.elediaai-chat-root .visually-hidden:not(caption) {
+    /* !important wie im Original (Tabellenbeschriftungen bleiben im Fluss). */
+    position: absolute !important;
+}
+
+/* --- Die Karte des KI-Kursautors (ai_suite#205, feat21) --------------- */
+/* The card borrows the engine's confirmation card
+   (.elediaai-chat-bubble--confirmation and its parts), so the block's card and
+   an agent's card for a course read alike. State and progress are text; the
+   bar only repeats the number for the eye.
+   Since 1.4.1 the card is the last entry of the transcript and scrolls with
+   it: no height limit, no scroll area of its own. Between transcript and
+   composer with max-height and overflow it squeezed the conversation and hid
+   its own buttons behind a second scrollbar (Christopher, /test, 10.12.).
+   Outline and objectives are folded away; head, one sentence and the buttons
+   are what the card shows. The wrapper outside the transcript only holds the
+   announcement line. */
+.elediaai-tutor-coursejob__slot {
+    flex: none;
+    max-width: 100%;
+}
+
+.elediaai-tutor-coursejob__card {
+    max-width: 100%;
+    background: var(--eac-surface);
+    color: var(--eac-ink);
+}
+
+.elediaai-tutor-coursejob__state {
+    margin: 0.15rem 0 0;
+    font-size: var(--font-size-small);
+    color: var(--eac-ink);
+}
+
+.elediaai-tutor-coursejob__state:focus {
+    outline: none;
+}
+
+.elediaai-tutor-coursejob__state:focus-visible {
+    outline: 2px solid var(--eac-focus-ring);
+    outline-offset: 2px;
+}
+
+.elediaai-tutor-coursejob__progress,
+.elediaai-tutor-coursejob__note,
+.elediaai-tutor-coursejob__subhead {
+    margin: 0 0 0.35rem;
+    font-size: var(--font-size-small);
+    color: var(--eac-muted);
+}
+
+.elediaai-tutor-coursejob__subhead {
+    font-weight: 600;
+    color: var(--eac-ink);
+}
+
+.elediaai-tutor-coursejob__bar {
+    display: block;
+    height: 0.375rem;
+    margin: 0 0 0.5rem;
+    overflow: hidden;
+    border-radius: var(--eai-radius-pill);
+    background: var(--eac-line);
+}
+
+.elediaai-tutor-coursejob__barfill {
+    display: block;
+    height: 100%;
+    background: var(--eac-accent);
+    transition: width 0.4s ease;
+}
+
+.elediaai-tutor-coursejob__objectives {
+    margin: 0 0 0.5rem;
+    padding-left: 1.25rem;
+    font-size: var(--font-size-small);
+}
+
+.elediaai-tutor-coursejob__objectives li + li {
+    margin-top: 0.25rem;
+}
+
+.elediaai-tutor-coursejob__level {
+    display: block;
+    color: var(--eac-muted);
+}
+
+.elediaai-tutor-coursejob__error {
+    margin: 0.5rem 0 0;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--eac-error-line);
+    border-radius: var(--eai-radius-sm);
+    background: var(--eac-error-bg);
+    color: var(--eac-error-fg);
+    font-size: var(--font-size-small);
+}
+
+/* One calm row for every action of the card. The buttons keep the theme's
+   own .btn/.btn-sm measures; they only centre their label, because a
+   min-height on a block-level button leaves the text at the top (theme
+   eLeDia.ai, "Open course", 10.12.). */
+.elediaai-tutor-coursejob__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0;
+}
+
+.elediaai-tutor-coursejob__actions .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    text-align: center;
+}
+
+/* Outside the decision (open course, recheck, close) the buttons take the
+   same colours as the engine gives "Yes"/"Discard" on its confirmation card,
+   so every state of the card has the same two kinds of button. */
+.elediaai-tutor-coursejob__actions .btn-primary {
+    background: var(--eac-accent);
+    border-color: var(--eac-accent);
+}
+
+.elediaai-tutor-coursejob__actions .btn-outline-secondary {
+    background: var(--eac-surface);
+}
+
+/* The fold for outline and objectives: a quiet line, reachable and
+   operable by keyboard (summary), with a visible focus. */
+.elediaai-tutor-coursejob__details {
+    margin: 0.25rem 0 0;
+}
+
+/* list-item keeps the disclosure triangle; flex would drop it. */
+.elediaai-tutor-coursejob__card .elediaai-tutor-coursejob__details > summary {
+    display: list-item;
+    min-height: 2.75rem;
+    padding: 0.6rem 0;
+    color: var(--eac-ink);
+    border-radius: var(--eai-radius-sm);
+}
+
+.elediaai-tutor-coursejob__details > summary:focus {
+    outline: none;
+}
+
+.elediaai-tutor-coursejob__details > summary:focus-visible {
+    outline: 2px solid var(--eac-focus-ring);
+    outline-offset: 2px;
+}
+
+.elediaai-tutor-coursejob__details[open] > summary {
+    margin-bottom: 0.25rem;
+}
+
+.elediaai-tutor-coursejob__details .elediaai-chat-confirmation__outline-list {
+    margin-bottom: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .elediaai-tutor-coursejob__barfill {
+        transition: none;
+    }
+}
+
+/* == §2 Darstellungen ================================================= */
+/* Wie das Fenster auf der Seite steht: eingebettet und als eigene Seite
+   (view.php, App), angedockt, als Dialog und im Vollbild. */
+
+/* Fensterhoehe des Hero: nach Inhalt statt fester Hoehe. Steht vor der
+   Seitenregel weiter unten, die gleich spezifisch eine feste Hoehe setzt;
+   die Reihenfolge ist Absicht (Kaskade, task30). */
+.elediaai-chat-panel.elediaai-chat-panel--hero .elediaai-chat-window {
+    height: auto;
+    min-height: 0;
+}
+
+/* The page rule below pins a viewport height on embedded windows; the hero
+   sizes to content instead. */
+.elediaai-chat-page .elediaai-chat-panel--hero .elediaai-chat-window {
+    height: auto;
+    min-height: 0;
+}
+
+/* --- Standalone page (view.php; Moodle App embedding). ------------------ */
+.elediaai-chat-page {
+    max-width: 860px;
+    margin: 0 auto;
+}
+
+/* The Plugin Shell already owns the page width. Avoid applying the standalone
+   chat cap a second time when view.php renders inside that shell. */
+.lh-plugin-shell .elediaai-chat-page {
+    max-width: none;
+}
+
+.elediaai-chat-page .elediaai-chat-embedded .elediaai-chat-window {
+    height: clamp(420px, 72vh, 860px); /* stylelint-disable-line csstree/validator */
+}
+
+/* Inside the app/iframe (chrome-less embedded layout) fill the viewport. */
+.elediaai-chat-pagebody.pagelayout-embedded .elediaai-chat-page .elediaai-chat-embedded .elediaai-chat-window {
+    height: calc(100vh - 2rem);
+}
+
+/* Dashboard-Variante in der App (task62, feat19.AC05): im eingebetteten
+   Layout ohne Moodle-Rahmen reicht die Seite bis an die Geraeteraender; Feld
+   und Kacheln halten Abstand zu den sicheren Raendern (Notch, Home-Leiste). */
+.elediaai-chat-pagebody.pagelayout-embedded .elediaai-chat-page .elediaai-chat-panel--hero {
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+
+.elediaai-chat-pagebody.pagelayout-embedded .elediaai-chat-page .elediaai-chat-hero-footer {
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+}
+
+/* --- Overlay: docked = Seitenleiste am Rand (task38, feat13.AC05). -------
+   Volle Fensterhoehe an der Endkante statt eines schwebenden Kastens. Breite
+   --eat-sidebar-width: 420 px, "Breit"/"Sehr breit" ueber --eac-docked-width
+   (branding::window_widths()), nie breiter als das Fenster. Zwei Klassen
+   tief, weil die Engine fuer .elediaai-chat-docked eigene Regeln hat und im
+   gebuendelten Stylesheet hinter dem Block steht (siehe 03-dev-doc.md,
+   Stylesheet). Oben laesst die Leiste die Statusleiste des Themes frei
+   (theme_elediaai: Band "Testumgebung", --eai-banner-height, wie die
+   Moodle-Schubladen dort, task71). Unter Boost, Boost Union und jedem Theme
+   mit fester Navigationsleiste beginnt sie an deren Unterkante:
+   --eat-sidebar-top misst chat/overlay.js an den .navbar.fixed-top (#324);
+   ohne Leiste und unter theme_elediaai fehlt der Wert. */
+.elediaai-chat-panel.elediaai-chat-docked {
+    --eat-sidebar-width: var(--eac-docked-width, 420px);
+    position: fixed;
+    inset-block-start: var(--eat-sidebar-top, var(--eai-banner-height, 0px));
+    inset-block-end: 0;
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    /* 100 % statt 100vw: der Bezug einer festen Box ist das Fenster ohne
+       Bildlaufleiste; 100vw ragte bei 320 px um deren Breite links hinaus
+       (task39). */
+    width: min(var(--eat-sidebar-width), 100%); /* stylelint-disable-line csstree/validator */
+    max-width: 100%;
+    z-index: var(--eac-z);
+}
+
+.elediaai-chat-panel.elediaai-chat-docked .elediaai-chat-window {
+    height: 100%;
+    border-radius: 0;
+    border-block: 0;
+    border-inline-end: 0;
+}
+
+/* Ab 1200 px steht die Seitenleiste neben dem Inhalt: Seite und feste
+   Navigationsleiste ruecken um ihre Breite, nichts liegt darunter (wie die
+   Moodle-Schubladen). Darunter ueberlagert sie den Inhalt als Schublade in
+   der eingestellten Breite, bei 320 px in voller Breite; die Seite dahinter
+   ist inert (chat/overlay.js, task39). Die Breite setzt chat/overlay.js auf
+   body, gemessen an der offenen Leiste. */
+@media (min-width: 1200px) {
+    /* Auch gegen Boosts offene Block-Schublade (#page.drawers.show-drawer-right
+       setzt margin-right, die Kursindex-Schublade links setzt margin-right: 0
+       mit hoeherer Spezifitaet): der Inhalt rueckt einmal um die Leiste, nie um
+       Schublade und Leiste. chat/overlay.js schliesst die Schublade beim
+       Oeffnen und oeffnet sie beim Schliessen wieder (task39); die Regel
+       haelt den Inhalt auch waehrend Boosts Bewegung an seinem Platz. */
+    body.eat-sidebar-open #page,
+    body.eat-sidebar-open #page.drawers.show-drawer-left,
+    body.eat-sidebar-open #page.drawers.show-drawer-right {
+        margin-inline-end: var(--eat-sidebar-width, 420px);
+        transition: margin-inline-end 0.2s ease-in-out;
+    }
+
+    /* Liegt die Leiste ueber der Navigationsleiste (theme_elediaai, task71),
+       rueckt diese um ihre Breite. Beginnt sie darunter (#324), bleibt die
+       Navigationsleiste so breit wie das Fenster, wie ueber Boosts
+       Schubladen, und die Seitenleiste liegt unter ihr: zwischen
+       $zindex-sticky (1020, Boosts Schubladen darunter) und $zindex-fixed
+       (1030, Navigationsleiste). So oeffnen Benutzermenue, Suche und
+       Benachrichtigungen ueber der Seitenleiste statt unter ihr. Die grosse
+       Ansicht bleibt ueber allem (--eac-z). */
+    body.eat-sidebar-open:not(.eat-sidebar-below-navbar) .navbar.fixed-top {
+        inset-inline-end: var(--eat-sidebar-width, 420px);
+    }
+
+    body.eat-sidebar-open.eat-sidebar-below-navbar .elediaai-chat-panel.elediaai-chat-docked:not(.elediaai-chat-expanded) {
+        z-index: 1029;
+    }
+
+    /* Die festen Knoepfe am Fuss (Hilfe, Kommunikation, Prozesse) bleiben
+       neben der Leiste sichtbar, wie Boost sie neben der Schublade fuehrt. */
+    body.eat-sidebar-open #page .btn-footer-popover,
+    body.eat-sidebar-open #page .btn-footer-communication,
+    body.eat-sidebar-open #page .popover-process-monitor,
+    body.eat-sidebar-open #page.drawers.show-drawer-right .btn-footer-popover,
+    body.eat-sidebar-open #page.drawers.show-drawer-right .btn-footer-communication,
+    body.eat-sidebar-open #page.drawers.show-drawer-right .popover-process-monitor {
+        inset-inline-end: calc(var(--eat-sidebar-width, 420px) + 2rem);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.eat-sidebar-open #page {
+        transition: none;
+    }
+}
+
+/* Unter 768 px wird die Schublade mit dem Finger bedient: jedes Ziel
+   mindestens 44 x 44 px (task39, Vorgabe Reflow 320 px; 200 % Zoom bei
+   1280 px entspricht 640 px). Nur die Seitenleiste: Dialog, Vollbild und
+   eingebettet bleiben unveraendert (feat13.AC07). */
+@media (max-width: 767.98px) {
+    .elediaai-chat-panel.elediaai-chat-docked .elediaai-chat-avatar,
+    .elediaai-chat-panel.elediaai-chat-docked .elediaai-chat-iconbtn,
+    .elediaai-chat-panel.elediaai-chat-docked .elediaai-chat-modebtn,
+    .elediaai-chat-panel.elediaai-chat-docked .elediaai-chat-send,
+    .elediaai-chat-panel.elediaai-chat-docked .elediaai-chat-stop {
+        min-inline-size: 44px;
+        min-block-size: 44px;
+        justify-content: center;
+    }
+
+    .elediaai-chat-panel.elediaai-chat-docked .elediaai-chat-input,
+    .elediaai-chat-panel.elediaai-chat-docked .dropdown-item {
+        min-block-size: 44px;
+    }
+}
+
+/* --- Zeilenlaenge in grossen Ansichten (task40, feat13.AC08). -------------
+   Vollbild, grosse Ansicht und eigene Seite: eine Antwortzeile hoechstens
+   rund 80 Zeichen (gemessen in readability.feature). */
+.elediaai-chat-fullscreen .elediaai-chat-assistant .elediaai-chat-bubble,
+.elediaai-chat-panel.elediaai-chat-expanded .elediaai-chat-assistant .elediaai-chat-bubble,
+.elediaai-chat-page .elediaai-chat-assistant .elediaai-chat-bubble {
+    max-inline-size: 56ch;
+}
+
+/* --- Overlay: modal (centered + backdrop). ----------------------------- */
+.elediaai-chat-modal {
+    position: fixed;
+    inset: 0;
+    z-index: var(--eac-z);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.elediaai-chat-modal .elediaai-chat-window {
+    width: min(var(--eac-modal-width, 640px), 100%); /* stylelint-disable-line csstree/validator */
+    height: min(80vh, 720px); /* stylelint-disable-line csstree/validator */
+    position: relative;
+    z-index: 1;
+}
+
+/* --- Overlay: fullscreen. ---------------------------------------------- */
+.elediaai-chat-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: var(--eac-z);
+}
+
+.elediaai-chat-fullscreen .elediaai-chat-window {
+    width: 100%;
+    height: 100%;
+    border-radius: 0;
+    border: 0;
+}
+
+/* Full-bleed chrome, but keep the conversation in a readable centred column. */
+.elediaai-chat-fullscreen .elediaai-chat-log,
+.elediaai-chat-fullscreen .elediaai-chat-composer,
+.elediaai-chat-fullscreen .elediaai-chat-contextline,
+.elediaai-chat-fullscreen .elediaai-chat-status {
+    padding-left: max(1rem, calc(50% - 23rem)); /* stylelint-disable-line csstree/validator */
+    padding-right: max(1rem, calc(50% - 23rem)); /* stylelint-disable-line csstree/validator */
+}
+
+body.elediaai-chat-noscroll {
+    overflow: hidden;
+}
+
+/* == §3 Einstieg ====================================================== */
+/* Der Weg in den Tutor: Startschaltflaeche (Pille, kompakt, schwebend),
+   Vorgeschlagene Fragen, Hinweis statt Startschaltflaeche. */
 
 /* --- Launch button (overlay modes). ----------------------------------- */
 /*
@@ -46,17 +1501,24 @@
  * `.btn { display: inline-block }` (equal specificity would otherwise leave the
  * icon and label baseline-aligned instead of centred).
  */
+/* The label of the pill is text on the light surface: it takes the accent's
+   text tone (--eac-accent-strong; under the suite tokens --eai-accent-text),
+   not the fill, which stood at 2.6:1 on white (E-05). Line height 1.3, so
+   descenders are not cut (1.0.34). */
 .elediaai-chat-root .elediaai-chat-launch {
+    --bs-btn-color: var(--eac-accent-strong);
+    --bs-btn-hover-color: var(--eac-accent-strong);
+    --bs-btn-active-color: var(--eac-accent-strong);
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
     border-radius: var(--eai-radius-pill);
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.3;
     padding: 0.55rem 1.1rem;
     background: var(--eac-surface);
     border: 1px solid var(--eac-line);
-    color: var(--eac-accent);
+    color: var(--eac-accent-strong);
     box-shadow: var(--eac-shadow-md);
     transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
@@ -64,8 +1526,8 @@
 .elediaai-chat-root .elediaai-chat-launch:hover,
 .elediaai-chat-root .elediaai-chat-launch:focus-visible {
     background: var(--eac-surface);
-    border-color: var(--eac-accent);
-    color: var(--eac-accent);
+    border-color: var(--eac-accent-strong);
+    color: var(--eac-accent-strong);
     box-shadow: var(--eac-shadow-lg);
     transform: translateY(-1px);
 }
@@ -75,8 +1537,8 @@
 .elediaai-chat-root .elediaai-chat-launch:focus,
 .elediaai-chat-root .elediaai-chat-launch:active {
     background: var(--eac-surface);
-    border-color: var(--eac-accent);
-    color: var(--eac-accent);
+    border-color: var(--eac-accent-strong);
+    color: var(--eac-accent-strong);
     box-shadow: var(--eac-shadow-md);
     outline: none;
 }
@@ -156,6 +1618,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
 }
 
 .elediaai-chat-launch--compact .elediaai-chat-launch-text {
@@ -193,9 +1659,16 @@
    beats Bootstrap's `.btn-primary` (0,1,0) regardless of stylesheet order — otherwise
    it falls back to a blue inline-block square with an off-centre icon. */
 .elediaai-chat-launch.elediaai-chat-launch--fab {
+    /* Lage (task61, feat19.AC04): logische Abstaende mit den sicheren
+       Raendern des Geraets; die Fussknoepfe der Seite heben den Knopf ueber
+       --eat-fab-lift an, eine offene Block-Schublade rueckt ihn ueber
+       --eat-fab-aside zur Seite (Regeln unten). Die --eac-fab-*-Token des
+       Themes bleiben der Ausgangspunkt. */
+    --eat-fab-edge: var(--eac-fab-right, 2rem);
     position: fixed;
-    right: var(--eac-fab-right, 2rem);
-    bottom: var(--eac-fab-bottom, 5.5rem);
+    inset-inline-end: calc(var(--eat-fab-edge) + var(--eat-fab-aside, 0px) + env(safe-area-inset-right, 0px));
+    inset-block-end: calc(var(--eac-fab-bottom, 5.5rem) + var(--eat-fab-lift, 0px) + env(safe-area-inset-bottom, 0px));
+    max-inline-size: calc(100vw - 2 * var(--eat-fab-edge));
     z-index: var(--eac-z);
     display: inline-flex;
     align-items: center;
@@ -256,7 +1729,7 @@
    classes (0,3,0) so the shape wins over the round fab rules. */
 .elediaai-chat-launch.elediaai-chat-launch--fab.elediaai-chat-launch--fablabel {
     width: auto;
-    max-width: min(22rem, calc(100vw - 2rem));
+    max-inline-size: min(22rem, calc(100vw - 2 * var(--eat-fab-edge)));
     gap: 0.5rem;
     padding: 0 1.15rem 0 0.6rem;
     border-radius: var(--eai-radius-pill, 999px);
@@ -265,10 +1738,16 @@
 }
 
 .elediaai-chat-launch--fablabel .elediaai-chat-launch-text {
+    /* 1.3 instead of the button's 1: descenders were cut (1.0.34). */
+    line-height: 1.3;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
 }
 
 /* Below the md breakpoint there is no room for a label in the corner: the
@@ -303,6 +1782,33 @@
     }
 }
 
+/* Nichts verdecken (task61, feat19.AC04). Boost stellt Hilfe (2rem ueber
+   dem Rand) und Kommunikation (5rem) fest in dieselbe Ecke, bei klebender
+   Fusszeile um deren Hoehe hoeher, bei offener Block-Schublade um deren
+   Breite eingerueckt (theme_boost core.scss, layout.scss). Der schwebende
+   Tutor folgt ihnen um dieselben Masse, so bleibt er ueber ihnen und neben
+   der Schublade. Die Werte sind Boosts ($stickyfooter-height,
+   $drawer-right-width); ein Theme mit anderen Massen setzt die Token. */
+body.hasstickyfooter .elediaai-chat-launch.elediaai-chat-launch--fab {
+    --eat-fab-lift: var(--eat-stickyfooter-height, 80px);
+}
+
+@media (min-width: 576px) {
+    body:has(.btn-footer-communication) .elediaai-chat-launch.elediaai-chat-launch--fab {
+        --eat-fab-lift: 3rem;
+    }
+
+    body.hasstickyfooter:has(.btn-footer-communication) .elediaai-chat-launch.elediaai-chat-launch--fab {
+        --eat-fab-lift: calc(var(--eat-stickyfooter-height, 80px) + 3rem);
+    }
+}
+
+@media (min-width: 992px) {
+    body:has(#page.drawers.show-drawer-right) .elediaai-chat-launch.elediaai-chat-launch--fab {
+        --eat-fab-aside: var(--eat-drawer-right-width, 315px);
+    }
+}
+
 .elediaai-chat-launch-icon,
 .elediaai-chat-launch-text {
     vertical-align: middle;
@@ -323,6 +1829,85 @@
     height: 100%;
     object-fit: contain;
     display: block;
+}
+
+/* --- Block als Karte (task60, feat19.AC01, AC06). -------------------------
+   In einer Blockregion steht statt der Startschaltflaeche eine Karte: Bild
+   oder Symbol, Name, ein Satz, hoechstens zwei Fragen, „Frage stellen“
+   (templates/block_card.mustache). Der Block ist bereits Moodles Karte, also
+   kein zweiter Rahmen; Farben, Schrift und Schaltflaechenform kommen vom
+   Theme (Bootstrap-Schaltflaechen), hier steht nur die Anordnung. Jedes Ziel
+   mindestens 44 px hoch, Fragen brechen um statt abzuschneiden (320 px). */
+.elediaai-chat-root .eat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.elediaai-chat-root .eat-card-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.elediaai-chat-root .eat-card-picture {
+    flex: 0 0 auto;
+    inline-size: 3rem;
+    block-size: 3rem;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.elediaai-chat-root .eat-card-symbol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-h4, 1.5rem);
+    /* Letzter Ersatz --light fuer Moodle 4.5 (Bootstrap 4); ab 5.0 greift --bs-tertiary-bg. */
+    background: var(--bs-tertiary-bg, var(--bs-light, var(--light)));
+    color: var(--bs-emphasis-color, var(--bs-body-color));
+}
+
+.elediaai-chat-root .eat-card-text {
+    min-width: 0;
+}
+
+.elediaai-chat-root .eat-card-name {
+    margin: 0;
+    font-size: var(--font-size-body, 1rem);
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.elediaai-chat-root .eat-card-intro {
+    margin: 0.25rem 0 0;
+    font-size: var(--font-size-small, 0.875rem);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.elediaai-chat-root .eat-card-questions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.elediaai-chat-root .eat-card-ask,
+.elediaai-chat-root .eat-card-open {
+    inline-size: 100%;
+    min-block-size: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.elediaai-chat-root .eat-card-ask {
+    text-align: start;
 }
 
 /* --- Prompt starters (suggested questions under the welcome message). --- */
@@ -362,6 +1947,44 @@
     background: var(--eac-tint);
 }
 
+/* Unavailable notice in place of a floating launcher (portalled to <body>). */
+.elediaai-chat-unavailable.elediaai-chat-unavailable--floating {
+    position: fixed;
+    right: var(--eac-fab-right, 2rem);
+    bottom: var(--eac-fab-bottom, 5.5rem);
+    z-index: 1030;
+    max-width: min(20rem, calc(100vw - 2rem));
+    margin: 0;
+    padding: .75rem 1rem;
+    border: 1px solid var(--eai-line);
+    border-radius: var(--eai-radius);
+    background-color: var(--eai-surface);
+    box-shadow: var(--eai-shadow-raised);
+}
+
+/* --- „Erklär mir das“ an markiertem Text (task47, feat14.AC11, AC12). -----
+   Eine kleine schwebende Schaltflaeche dicht unter der Markierung im
+   Seiteninhalt; Lage per Skript (amd/src/explain.js), Aussehen von der
+   Bootstrap-Schaltflaeche des Themes. Zielflaeche mindestens 44 px hoch. */
+.elediaai-tutor-explain {
+    position: fixed;
+    z-index: 1040;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 0.85rem;
+    font-size: var(--font-size-small, 0.875rem);
+    white-space: nowrap;
+    box-shadow: var(--bs-box-shadow);
+}
+
+.elediaai-tutor-explain[hidden] {
+    display: none;
+}
+
+/* == §4 Dashboard-Hero ================================================ */
+/* Die Startflaeche auf dem Dashboard (/my/). */
+
 /* --- Dashboard hero (/my/): Claude-style start surface. -----------------
 
    Alle Regeln hier tragen beide Klassen des Elements, nicht nur den
@@ -369,9 +1992,9 @@
    Chat-Engine und sind gleich spezifisch, es entscheidet also die
    Ladereihenfolge -- und im gebuendelten Theme-Stylesheet steht die Engine
    HINTER dem Block. Der Hero sah nur deshalb richtig aus, weil
-   admin_launcher.js das Block-Stylesheet nachlaedt, und das laeuft nur fuer
-   Administratoren. Fuer alle anderen gewannen die Engine-Werte: weisse
-   Kopfzeile mit Trennlinie statt keiner, und 60vh feste Hoehe statt einer
+   admin_launcher.js (bis 1.0.27, seitdem entfernt) das Block-Stylesheet
+   nachlud, und das lief nur fuer Administratoren. Fuer alle anderen
+   gewannen die Engine-Werte: weisse Kopfzeile mit Trennlinie statt keiner, und 60vh feste Hoehe statt einer
    Hoehe nach Inhalt. Ein Modifier muss seine Basis durch Bau schlagen, nicht
    durch Dateireihenfolge. */
 .elediaai-chat-header.elediaai-chat-header--hero {
@@ -397,11 +2020,6 @@
     margin: 0 1.25rem;
     max-width: 58rem;
     padding: 1rem 1.25rem;
-}
-
-.elediaai-chat-panel.elediaai-chat-panel--hero .elediaai-chat-window {
-    height: auto;
-    min-height: 0;
 }
 
 .elediaai-chat-panel--hero .elediaai-chat-log {
@@ -459,47 +2077,13 @@
    Custom Properties auf dem Panel; setzt jemand den Token, kommt er als
    Inline-Style auf dasselbe Element und gewinnt. */
 .elediaai-chat-panel--hero {
-    // Die Groesse steht nicht mehr hier: ein Gespraech ist Fliesstext, und
-    // Fliesstext ist ueberall 1rem. Frueher 0.9375rem, also 15px -- eine
-    // Groesse, die sich weder zu Fliesstext noch zu Beilaeufigem bekannte.
-    // Was den Hero unterscheidet, ist die offenere Zeile.
+    /* Die Groesse steht nicht mehr hier: ein Gespraech ist Fliesstext, und
+       Fliesstext ist ueberall 1rem. Frueher 0.9375rem, also 15px -- eine
+       Groesse, die sich weder zu Fliesstext noch zu Beilaeufigem bekannte.
+       Was den Hero unterscheidet, ist die offenere Zeile. (Bis 1.0.31 standen
+       hier //-Kommentare, die es in CSS nicht gibt: der Browser las sie als
+       Teil der naechsten Deklaration und verwarf die Zeilenhoehe.) */
     --eac-bubble-line-height: 1.6;
-}
-
-/* Zwei Klassen tief, damit die Regel unabhaengig von der Ladereihenfolge
-   ueber der Zeilenhoehe der Chat-Engine liegt -- deren Regel ist eine
-   Klasse tief, und welche Datei zuerst kommt, haengt am Ausspielweg. */
-.elediaai-chat-panel .elediaai-chat-bubble {
-    font-size: var(--eac-bubble-font-size, var(--font-size-body));
-    line-height: var(--eac-bubble-line-height, 1.55);
-}
-
-/* Die Rueckfallwerte sind Moodles Skala in em, also ohne Einstellung
-   unveraendert. Ist der Token gesetzt, fallen alle Stufen auf ein Mass
-   zusammen -- gewollt: in einer Antwort ist eine Ueberschrift eine Stufe,
-   und sechs Groessen sind eine Gliederung, die gesprochener Text nicht hat. */
-.elediaai-chat-panel .elediaai-chat-bubble h1 {
-    font-size: var(--eac-bubble-heading-size, var(--font-size-h3));
-}
-
-.elediaai-chat-panel .elediaai-chat-bubble h2 {
-    font-size: var(--eac-bubble-heading-size, var(--font-size-h4));
-}
-
-.elediaai-chat-panel .elediaai-chat-bubble h3 {
-    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
-}
-
-.elediaai-chat-panel .elediaai-chat-bubble h4 {
-    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
-}
-
-.elediaai-chat-panel .elediaai-chat-bubble h5 {
-    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
-}
-
-.elediaai-chat-panel .elediaai-chat-bubble h6 {
-    font-size: var(--eac-bubble-heading-size, var(--font-size-body));
 }
 
 /* Zeilenhoehe und Abstaende der Ueberschrift bleiben eine Entscheidung des
@@ -629,8 +2213,11 @@
 }
 
 /* The name is the one warm word in the sentence. */
+/* The name is text, so it takes the accent's text tone, not the fill (E-05):
+   --eai-accent-text when the tutor follows the suite, otherwise the engine's
+   darker accent step. The fill stood at 2.6:1 on white (1.0.32). */
 .elediaai-chat-hero-name {
-    color: var(--eac-accent);
+    color: var(--eac-accent-strong);
 }
 
 /* The lockup when the hero carries no greeting. Height-bound rather than
@@ -698,14 +2285,31 @@
     margin-bottom: 0;
 }
 
-/* The composer becomes the central card (rounded, framed, floating). */
+/* The composer becomes the central card (rounded, framed, floating). Its
+   frame is the field's frame, so it carries the field border token (task40,
+   feat13.AC09). */
 .elediaai-chat-panel--hero .elediaai-chat-composer {
     border-top: 0;
-    border: 1px solid var(--eac-line);
+    border: 1px solid var(--eac-input-border);
     border-radius: 24px;
     margin: 0.25rem 1.25rem 0;
     padding: 0.7rem 0.7rem 0.7rem 1.15rem;
     box-shadow: var(--eac-shadow-sm);
+}
+
+/* Die Kontextzeile (task46) steht im Hero ohne Linie und Flaeche ueber der
+   Pille, eingerueckt wie deren Text. */
+.elediaai-chat-panel--hero .elediaai-chat-contextline {
+    padding: 0 1.25rem 0.25rem 2.4rem;
+    background: transparent;
+    border-top: 0;
+}
+
+/* The hero keeps its one line: the hint "Shift+Enter" stays with the field
+   for screen readers (aria-describedby reads hidden text too); the counter
+   still appears from 80 % of the limit (task40). */
+.elediaai-chat-panel--hero .elediaai-chat-newlinehint {
+    display: none;
 }
 
 /* Pills live under the composer, centred (Claude-style action row). */
@@ -737,6 +2341,28 @@
 @media (max-width: 560px) {
     .elediaai-chat-starters--hero {
         grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* The same steps against the width the tutor actually has (1.0.32). The
+   viewport rules above do not see a narrow column: in the block drawer of a
+   wide screen four tiles of 70px stood side by side and their names ran down
+   letter by letter. The footer around field and tiles is the container; it
+   stretches across the window, so its width never depends on its content. */
+.elediaai-chat-hero-footer {
+    container: eai-tutor-hero / inline-size;
+}
+
+@container eai-tutor-hero (max-width: 44rem) {
+    .elediaai-chat-starters--hero {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container eai-tutor-hero (max-width: 26rem) {
+    .elediaai-chat-starters--hero {
+        grid-template-columns: minmax(0, 1fr);
+        padding-inline: 0.75rem;
     }
 }
 
@@ -788,8 +2414,10 @@
     line-height: 1.3;
     /* Wraps rather than truncates. A name cut to "Plattform-R…" tells the
        reader nothing, and the tiles stretch to the tallest in the row anyway,
-       so a second line costs the layout nothing it was not already paying. */
-    overflow-wrap: anywhere;
+       so a second line costs the layout nothing it was not already paying.
+       At word boundaries: `anywhere` let a squeezed tile break every letter. */
+    hyphens: auto;
+    overflow-wrap: break-word;
 }
 
 .elediaai-chat-starter__sub {
@@ -800,7 +2428,8 @@
     /* Wraps to a second line rather than ending in an ellipsis: the subtitle
        is the half that explains, and half an explanation is worse than a
        taller tile. The row keeps equal heights because the tiles stretch. */
-    overflow-wrap: anywhere;
+    hyphens: auto;
+    overflow-wrap: break-word;
 }
 
 /* LernHive touch: tile icons pick up the brand orange. */
@@ -878,65 +2507,6 @@
     color: var(--eac-ink);
 }
 
-/* --- AI-Home full page (home.php). -------------------------------------- */
-.elediaai-chat-home {
-    max-width: 860px;
-    margin: 0 auto;
-    padding-top: clamp(0.25rem, 3vh, 2rem);
-}
-
-/* No block drawer on the home page: the page shows no blocks, so the
-   Boost drawer toggle would only open an empty drawer. */
-.elediaai-chat-homebody .drawer-toggler {
-    display: none;
-}
-
-/* The whole page adopts the conversation tint (the --eac-body-bg default;
-   the tokens are widget-scoped, hence the literal), so the sticky composer
-   footer blends seamlessly instead of sitting on a white page as a grey band.
-   Boost renders the content inside a white rounded card (#page.drawers
-   .main-inner) — that selector needs the id to win the specificity contest. */
-.elediaai-chat-homebody,
-.elediaai-chat-homebody #page,
-.elediaai-chat-homebody #page.drawers .main-inner,
-.elediaai-chat-homebody .main-inner,
-.elediaai-chat-homebody #page-content,
-.elediaai-chat-homebody #region-main,
-.elediaai-chat-homebody #page-footer {
-    background: #f4f6f8;
-    box-shadow: none;
-}
-
-/* The page rule below pins a viewport height on embedded windows; the hero
-   sizes to content instead (also on the home page). */
-.elediaai-chat-page .elediaai-chat-panel--hero .elediaai-chat-window {
-    height: auto;
-    min-height: 0;
-}
-
-/* On the home page the window frame disappears: the page IS the surface,
-   only the composer card and the bubbles keep their chrome (Claude-style). */
-.elediaai-chat-home .elediaai-chat-window {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    overflow: visible;
-}
-
-.elediaai-chat-home .elediaai-chat-hero-title {
-    font-size: var(--font-size-h1);
-}
-
-.elediaai-chat-home .elediaai-chat-hero-avatar {
-    width: 42px;
-    height: 42px;
-}
-
-.elediaai-chat-home .elediaai-chat-panel--hero .elediaai-chat-composer {
-    background: var(--eac-surface);
-}
-
 /* On the dashboard the panel is not a card. The window's own surface, border
    and radius draw a box around the whole hero, which makes the block the
    prominent thing; here the input field is meant to be, and nothing else. */
@@ -969,31 +2539,6 @@
 
 .elediaai-chat-embedded.elediaai-chat-panel--hero .elediaai-chat-input:focus-visible {
     outline: 0;
-}
-
-/* Full-page conversation: the page scrolls, not an inner box. Both axes must
-   be visible — a hidden x-axis would force the y-axis back to auto and
-   produce the double scrollbar. */
-.elediaai-chat-home .elediaai-chat-panel--hero .elediaai-chat-log {
-    max-height: none;
-    overflow: visible;
-}
-
-/* Composer + pills stick to the bottom of the viewport while the
-   conversation scrolls behind them (Claude-style). */
-.elediaai-chat-home .elediaai-chat-hero-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 10;
-    background: var(--eac-body-bg);
-    padding-top: 0.5rem;
-    /* Breathing room to the viewport edge (Claude-style); the footer's own
-       background fills the gap so nothing scrolls through underneath. */
-    padding-bottom: 1.25rem;
-}
-
-.elediaai-chat-home .elediaai-chat-starters--hero {
-    padding-bottom: 0;
 }
 
 /* The footer's quiet corner: conversation-level controls, right-aligned under
@@ -1034,236 +2579,133 @@
     color: var(--eac-ink);
 }
 
-/* New messages scrolled into view clear the sticky footer. */
-.elediaai-chat-home .elediaai-chat-message {
-    scroll-margin-bottom: 9rem;
-}
-
 /* The "powered by" line sits directly on the page surface — no white box. */
 .elediaai-chat-panel--hero .elediaai-chat-footer {
     background: transparent;
     border-top: 0;
 }
 
-/* Already a full page: the enlarge control is meaningless on the home page. */
-.elediaai-chat-home [data-action="expand"] {
-    display: none;
+/* No sentence to sit under, so the row supplies the distance the subline
+   would otherwise have carried. */
+.elediaai-chat-hero-sub--bare {
+    margin-top: 0.35rem;
 }
 
-.elediaai-chat-featuredock {
-    position: fixed;
-    top: 8rem;
-    right: 0;
-    z-index: 1031;
-}
+/* --- Das Gespraech hat Vorrang (task74, PO-Befund 2026-12-02). -----------
+   Gemessen in der Dashboard-Variante der eigenen Seite (view.php?hero=1, in
+   der App im eingebetteten Layout; feste Fensterhoehe): bei 320 x 640
+   nahmen Gruss, Feld und vier gestapelte Startkarten die ganze Hoehe, der
+   Verlauf bekam 0 bis 52 px. Drei Regeln:
 
-.elediaai-chat-featuredock__toggle {
-    align-items: center;
-    background: #172033;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 10px 0 0 10px;
-    box-shadow: 0 14px 32px rgba(20, 30, 48, 0.22);
-    color: var(--eai-accent-ink);
-    cursor: pointer;
-    display: inline-flex;
-    height: 3rem;
-    justify-content: center;
-    list-style: none;
-    position: fixed;
-    right: 0;
-    top: 8rem;
-    width: 2.75rem;
-}
+   1. Laeuft ein Gespraech (Klasse --underway, chat/starters.js: kommt mit
+      der ersten Frage oder dem wiederhergestellten Verlauf, geht mit dem
+      neuen Gespraech), werden die Karten dort, wo sie sonst stapeln (Fuss
+      schmaler als 44rem), zu einer Zeile zum Wischen: nur der Name, der
+      Untertitel bleibt im Namen des Knopfs fuer Screenreader. Breit bleibt
+      die Reihe aus vier Karten, wie sie ist.
+   2. In der festen Fensterhoehe der eigenen Seite bekommt der Verlauf den
+      Rest des Fensters, mindestens die Haelfte; die 55vh-Kappe gilt dort
+      nicht.
+   3. Was dort nicht passt, rollt im Fenster: zuerst die Karten in ihrem
+      eigenen Bereich, dann das Fenster selbst. Feld und Senden bleiben
+      stehen, nichts wird abgeschnitten.
 
-.elediaai-chat-featuredock__toggle::-webkit-details-marker,
-.elediaai-chat-featuredock__toggle::marker {
-    display: none;
-}
-
-.elediaai-chat-featuredock__toggle svg {
-    height: 1.25rem;
-    width: 1.25rem;
-}
-
-.elediaai-chat-featuredock[open] .elediaai-chat-featuredock__toggle {
-    right: min(22rem, calc(100vw - 3rem));
-}
-
-.elediaai-chat-featuredock__panel {
-    background: var(--eai-surface);
-    border-left: 1px solid rgba(15, 23, 42, 0.12);
-    bottom: 1.25rem;
-    box-shadow: -18px 0 44px rgba(20, 30, 48, 0.18);
-    display: none;
-    overflow: auto;
-    padding: 1.1rem;
-    position: fixed;
-    right: 0;
-    top: 5.5rem;
-    width: min(22rem, calc(100vw - 3rem));
-}
-
-.elediaai-chat-featuredock[open] .elediaai-chat-featuredock__panel {
-    display: block;
-}
-
-.elediaai-chat-featuredock__title {
-    color: #172033;
-    font-size: var(--font-size-body);
-    font-weight: 700;
-    line-height: 1.25;
-    margin: 0;
-}
-
-.elediaai-chat-featuredock__intro {
-    color: #5f6b7a;
-    font-size: var(--font-size-small);
-    line-height: 1.45;
-    margin: 0.35rem 0 0.9rem;
-}
-
-.elediaai-chat-featuredock__list {
-    display: grid;
-    gap: 0.45rem;
-}
-
-.elediaai-chat-featuredock__item {
-    align-items: flex-start;
-    border: 1px solid #d9e0e7;
-    border-radius: 8px;
-    color: #172033;
-    display: grid;
-    gap: 0.65rem;
-    grid-template-columns: 2.1rem 1fr;
-    min-height: 3.75rem;
-    padding: 0.7rem;
-    text-decoration: none;
-}
-
-.elediaai-chat-featuredock__item:hover,
-.elediaai-chat-featuredock__item:focus-visible {
-    background: #f7fafc;
-    border-color: #aab7c4;
-    color: #111827;
-    text-decoration: none;
-}
-
-.elediaai-chat-featuredock__icon {
-    align-items: center;
-    background: #eef3f8;
-    border-radius: 8px;
-    color: #285f7f;
-    display: inline-flex;
-    height: 2.1rem;
-    justify-content: center;
-    width: 2.1rem;
-}
-
-.elediaai-chat-featuredock__icon svg {
-    height: 1.1rem;
-    width: 1.1rem;
-}
-
-.elediaai-chat-featuredock__icon-dot {
-    background: currentColor;
-    border-radius: var(--eai-radius-pill);
-    display: inline-block;
-    height: 0.55rem;
-    width: 0.55rem;
-}
-
-.elediaai-chat-featuredock__text {
-    min-width: 0;
-}
-
-.elediaai-chat-featuredock__name,
-.elediaai-chat-featuredock__desc {
-    display: block;
-}
-
-.elediaai-chat-featuredock__name {
-    font-size: var(--font-size-body);
-    font-weight: 700;
-    line-height: 1.25;
-}
-
-.elediaai-chat-featuredock__desc {
-    color: #667381;
-    font-size: var(--font-size-small);
-    line-height: 1.35;
-    margin-top: 0.12rem;
-}
-
-@media (max-width: 640px) {
-    .elediaai-chat-featuredock__toggle {
-        top: 5rem;
+   DOM, Lese- und Tab-Reihenfolge bleiben unveraendert. */
+@container eai-tutor-hero (max-width: 44rem) {
+    .elediaai-chat-panel--underway .elediaai-chat-starters--hero {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        overscroll-behavior-inline: contain;
+        /* Innenabstand fuer den Fokusring, der sonst am Rand des Bands
+           abgeschnitten wuerde; fokussierte Karten rollen herein. */
+        padding: 0.5rem 1.25rem 0.25rem;
+        scroll-padding-inline: 1.25rem;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
     }
 
-    .elediaai-chat-featuredock[open] .elediaai-chat-featuredock__toggle {
-        right: calc(100vw - 3rem);
+    .elediaai-chat-panel--underway .elediaai-chat-starters--hero::-webkit-scrollbar {
+        display: none;
     }
 
-    .elediaai-chat-featuredock__panel {
-        bottom: 0.75rem;
-        top: 4.25rem;
-        width: calc(100vw - 3rem);
+    .elediaai-chat-panel--underway .elediaai-chat-starters--hero .elediaai-chat-starter {
+        flex: 0 0 auto;
+        min-height: 2.75rem;
+        padding: 0.4rem 0.85rem;
+        /* Haelt den unsichtbaren Untertitel im Band; ohne Bezug lag er
+           ausserhalb und machte die Seite seitlich rollbar. */
+        position: relative;
+        scroll-snap-align: start;
+        white-space: nowrap;
+    }
+
+    .elediaai-chat-panel--underway .elediaai-chat-starters--hero .elediaai-chat-starter__label {
+        white-space: nowrap;
+    }
+
+    /* Visuell weg, im Namen des Knopfs erhalten (wie .sr-only). */
+    .elediaai-chat-panel--underway .elediaai-chat-starters--hero .elediaai-chat-starter__sub {
+        block-size: 1px;
+        clip-path: inset(50%);
+        inline-size: 1px;
+        overflow: hidden;
+        position: absolute;
+        white-space: nowrap;
     }
 }
 
-/* --- Teacher-Copilot card on the analytics report. --------------------- */
-.eat-copilot .eat-copilot-intro {
-    color: var(--eac-muted);
-    margin: 0.25rem 0 0.75rem;
+/* Die feste Fensterhoehe der eigenen Seite (view.php, mit und ohne Moodle-
+   Rahmen, Regeln in §2). Mit .elediaai-chat-page davor, damit die Regeln die
+   Hero-Regeln oben und die des Fensters in der Engine sicher schlagen, ohne
+   !important. Im Block auf einer Kurs- oder Dashboardseite waechst das
+   Fenster mit dem Inhalt; dort gilt nur Regel 1. */
+.elediaai-chat-page .elediaai-chat-panel--hero .elediaai-chat-window {
+    /* Letzte Sicherung: passt selbst das Noetigste nicht (Zustimmung, Gruss
+       und Feld in einem sehr niedrigen Fenster), rollt das Fenster, statt
+       abzuschneiden. */
+    overflow-y: auto;
 }
 
-.eat-copilot .eat-copilot-status {
-    color: var(--eac-muted);
-    font-size: var(--font-size-body);
-    min-height: 1.2rem;
-    margin-top: 0.5rem;
+.elediaai-chat-page .elediaai-chat-panel--hero .elediaai-chat-hero-footer {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 0;
 }
 
-.eat-copilot .eat-copilot-result {
-    border-top: 1px solid var(--eac-line);
-    margin-top: 0.75rem;
-    padding-top: 0.75rem;
-}
-
-/* --- Standalone page (view.php; Moodle App embedding). ------------------ */
-.elediaai-chat-page {
-    max-width: 860px;
-    margin: 0 auto;
-}
-
-/* The Plugin Shell already owns the page width. Avoid applying the standalone
-   chat cap a second time when view.php renders inside that shell. */
-.lh-plugin-shell .elediaai-chat-page {
-    max-width: none;
-}
-
-.elediaai-chat-page .elediaai-chat-embedded .elediaai-chat-window {
-    height: clamp(420px, 72vh, 860px); /* stylelint-disable-line csstree/validator */
-}
-
-/* Inside the app/iframe (chrome-less embedded layout) fill the viewport. */
-.elediaai-chat-pagebody.pagelayout-embedded .elediaai-chat-page .elediaai-chat-embedded .elediaai-chat-window {
-    height: calc(100vh - 2rem);
-}
-
-/* --- LLM-only mode banner. ---------------------------------------------- */
-.elediaai-chat-modenote {
+.elediaai-chat-page .elediaai-chat-panel--hero .elediaai-chat-hero-footer > * {
     flex: 0 0 auto;
-    padding: 0.4rem 1rem;
-    font-size: var(--font-size-small);
-    color: var(--eac-muted);
-    background: var(--eac-tint);
-    border-bottom: 1px solid var(--eac-line);
 }
 
-.elediaai-chat-modenote .fa {
-    color: var(--eac-accent);
-    margin-right: 0.35rem;
+/* Vor der ersten Frage duerfen die Karten den Platz nutzen; reicht er nicht,
+   rollen sie in ihrem Bereich. Mindestens eine Karte und der Anschnitt der
+   naechsten bleiben zu sehen. */
+.elediaai-chat-page .elediaai-chat-panel--hero .elediaai-chat-hero-footer > .elediaai-chat-starters--hero {
+    flex: 0 1 auto;
+    min-height: 6.5rem;
+    overflow-y: auto;
+    padding-block-end: 0.25rem;
 }
+
+.elediaai-chat-page .elediaai-chat-panel--underway .elediaai-chat-hero-footer > .elediaai-chat-starters--hero {
+    min-height: 0;
+}
+
+.elediaai-chat-page .elediaai-chat-panel--underway .elediaai-chat-log {
+    /* Basis 0: der Verlauf nimmt, was Gruss und Fuss uebrig lassen, statt mit
+       dem Fuss um den Platz zu schrumpfen. */
+    flex: 1 1 0;
+    max-height: none;
+    min-height: 50%;
+}
+
+/* == §5 Datenschutz und Gedächtnis ==================================== */
+/* Zustimmung, Datenschutz-Link, Gedaechtnis des Tutors. Am Ende die
+   Zielgroessen auf Touch, die Regeln aus Paragraf 1 bis 5 anheben und deshalb
+   hinter ihnen stehen. */
 
 /* --- First-use privacy consent gate. ------------------------------------ */
 .elediaai-chat-consent {
@@ -1345,135 +2787,44 @@
     cursor: not-allowed;
 }
 
-/* --- Answer-style chips. ------------------------------------------------ */
-.elediaai-chat-styles {
-    display: flex;
-    gap: 0.4rem;
-    padding: 0.45rem 1rem 0;
-    background: var(--eac-surface);
-    border-top: 1px solid var(--eac-overlay);
-    flex: 0 0 auto;
-}
-
-.elediaai-chat-stylechip {
-    border: 1px solid var(--eac-line);
-    background: var(--eac-surface);
-    color: var(--eac-ink);
-    border-radius: var(--eai-radius-pill);
-    font-size: var(--font-size-small);
-    font-weight: 600;
-    padding: 0.25rem 0.8rem;
-    cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.elediaai-chat-stylechip:hover,
-.elediaai-chat-stylechip:focus-visible {
-    border-color: var(--eac-accent);
-}
-
-.elediaai-chat-stylechip:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 0.18rem var(--eac-focus-ring);
-}
-
-.elediaai-chat-stylechip-active {
-    /* The deeper accent: white on the accent itself is 3.0:1, short of the
-       4.5:1 a chip label needs (WCAG 1.4.3). */
-    background: var(--eac-accent-strong);
-    border-color: var(--eac-accent-strong);
-    color: var(--eac-accent-contrast);
-}
-
-.elediaai-chat-stylechip-locked {
-    cursor: default;
-    color: var(--eac-muted);
-}
-
-/* The chips sit visually with the composer: remove its doubled top border. */
-.elediaai-chat-styles + .elediaai-chat-composer {
-    border-top: 0;
-}
-
-/* --- Footer. ----------------------------------------------------------- */
-.elediaai-chat-footer {
-    flex: 0 0 auto;
-    text-align: center;
-    padding: 0.45rem;
-    font-size: var(--font-size-caption);
-    color: var(--eac-muted);
-    background: var(--eac-surface);
-    border-top: 1px solid rgba(16, 24, 40, 0.04);
-}
-
-/* --- History panel. ---------------------------------------------------- */
-.elediaai-chat-history {
-    flex: 0 0 auto;
-    max-height: 40%;
-    overflow-y: auto;
-    border-bottom: 1px solid var(--eac-line);
-    background: var(--eac-surface);
-    color: var(--eac-ink);
-    padding: 0.4rem;
-}
-
-.elediaai-chat-history-empty {
-    padding: 0.6rem;
-    color: var(--eac-muted-soft);
-    font-size: var(--font-size-small);
-}
-
-.elediaai-chat-history-list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-
-.elediaai-chat-history-item {
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    border-radius: 8px;
-    padding: 0.15rem 0.3rem;
-}
-
-.elediaai-chat-history-item:hover {
-    background: var(--eac-overlay-strong);
-}
-
-.elediaai-chat-history-open {
-    flex: 1 1 auto;
-    text-align: left;
-    background: transparent;
-    border: 0;
-    padding: 0.35rem 0.4rem;
-    cursor: pointer;
-    min-width: 0;
-    color: var(--eac-ink);
-}
-
-.elediaai-chat-history-open:focus {
-    outline: none;
-}
-
-.elediaai-chat-history-open:focus-visible {
-    box-shadow: 0 0 0 2px var(--eac-focus-ring);
-    outline: none;
-}
-
-.elediaai-chat-history-title {
-    display: block;
-    font-weight: 600;
-    font-size: var(--font-size-small);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 .elediaai-chat-privacy-heading {
     font-size: var(--font-size-body);
     font-weight: 700;
     margin: 1rem 0 0.35rem;
+}
+
+/* Datenschutzhinweis in zwei Stufen (task42, feat13.AC15): der kurze Hinweis
+   steht zuerst, "Mehr erfahren" ist ein natives <details>; Gedaechtnis und
+   Loeschen folgen darunter, immer offen. Der Ausloeser ist ein Link-Knopf mit
+   sichtbarem Fokus; der Pfeil kommt vom Browser. */
+.elediaai-chat-privacy-short {
+    margin-block-end: 0.5rem;
+}
+
+.elediaai-chat-privacy-more {
+    margin-block-end: 1rem;
+}
+
+.elediaai-chat-privacy-moretoggle {
+    display: list-item;
+    inline-size: fit-content;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--eac-accent-strong);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.elediaai-chat-privacy-moretoggle:focus {
+    outline: none;
+}
+
+.elediaai-chat-privacy-moretoggle:focus-visible {
+    box-shadow: 0 0 0 0.2rem var(--eac-focus-ring);
+}
+
+.elediaai-chat-privacy-full {
+    padding-block-start: 0.5rem;
 }
 
 /* What the tutor has remembered (#238): plain lists, the date set apart. */
@@ -1510,87 +2861,378 @@
     font-weight: 600;
 }
 
-.elediaai-chat-history-preview {
-    display: block;
+/* The privacy notice sits at the end of the line under the greeting: close to
+   what it is about, and out of the corner where a lone shield read as an
+   ornament. Only the symbol shows -- the name is its accessible label, because
+   a shield says nothing to a reader who cannot see it. */
+.elediaai-chat-privacylink {
+    align-items: center;
+    background: none;
+    border: 0;
+    color: var(--eac-muted);
+    display: inline-flex;
+    justify-content: center;
+    margin-inline-start: 0.4rem;
+    /* 24px is the smallest a target may be. */
+    min-height: 24px;
+    min-width: 24px;
+    padding: 0;
+    /* `middle` aligns to the baseline plus half the x-height, which sits a
+       little below the line's own middle -- measured, 1.4px at this size. The
+       nudge closes that and is written in em, so it scales with the text
+       instead of drifting the moment the size changes. */
+    position: relative;
+    top: -0.09em;
+    vertical-align: middle;
+}
+
+.elediaai-chat-privacylink:hover,
+.elediaai-chat-privacylink:focus-visible {
+    color: var(--eac-accent);
+}
+
+/* Standing alone -- no welcome message above it -- the shield carries its
+   name. Beside a sentence the symbol is enough, because the sentence gives it
+   its place; under a greeting, on its own, it would be an unexplained mark.
+   It is a quiet line, not a button: the primary action on this page is the
+   field below, and a second filled control beside it would compete. */
+.elediaai-chat-privacylink--named {
     font-size: var(--font-size-small);
-    color: var(--eac-muted-soft);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    gap: 0.35rem;
+    margin-inline-start: 0;
+    /* The vertical nudge above centres a lone symbol against its line. With a
+       label the symbol is a flex item and already centred, so the nudge would
+       push both off it. */
+    position: static;
+    top: auto;
 }
 
-/* --- Overlay: docked (bottom-right). ----------------------------------- */
-.elediaai-chat-docked {
-    position: fixed;
-    right: 1.25rem;
-    bottom: 1.25rem;
-    /* Set by the "Chat window width" setting (branding::window_widths()). */
-    width: var(--eac-docked-width, 380px);
-    max-width: calc(100vw - 2rem);
-    z-index: var(--eac-z);
-}
+/* --- Zielgroessen auf Touch (ai_suite-Ticket 305). ----------------------
+ * Die Chat-Engine hebt seit 1.6.7 ihre Bedienelemente auf Touch auf 44 px
+ * (Sendeknopf, Eingabe, Kopfknoepfe, Nachrichtenknoepfe). Was der Tutor
+ * selbst zeichnet, lag gemessen bei 360 px mit Touch darunter: die Chips
+ * des Antwortstils 31 px (seit task37 der Modus-Umschalter), die Starter 34 px, der benannte Datenschutz-Link
+ * auf dem Dashboard 24 px, Datenschutz und Loeschen am Fuss des Dashboards
+ * 28 x 28, das Haekchen der Zustimmung 14 x 14. Wie im Theme (`_touch.scss`)
+ * und in der Engine haengt das an `pointer: coarse`, nicht an der Breite:
+ * am Desktop bleibt alles, wie es ist. Ein Knopf ist ein Inline-Block, dort
+ * wirkt `min-height` direkt; der Text bleibt in ihm mittig. 2.75rem = 44 px. */
+@media (pointer: coarse) {
+    .elediaai-chat-modebtn,
+    .elediaai-chat-starter,
+    .elediaai-chat-history-open,
+    .elediaai-chat-history-back,
+    .elediaai-chat-menu .dropdown-item,
+    .elediaai-chat-modemenu .dropdown-item {
+        min-height: 2.75rem;
+    }
 
-.elediaai-chat-docked .elediaai-chat-window {
-    height: min(70vh, 560px); /* stylelint-disable-line csstree/validator */
-}
+    .elediaai-chat-herotool,
+    .elediaai-chat-privacylink {
+        min-height: 2.75rem;
+        min-width: 2.75rem;
+    }
 
-/* On a phone the docked panel is a sheet across the full width, as the chat
-   engine's stylesheet intends. Its rule comes first in the cascade, so the
-   fixed width above won: the panel kept its desktop width, clamped to the
-   screen, sat flush left and left a gap on the right -- whatever width step
-   was chosen. */
-@media (max-width: 576px) {
-    .elediaai-chat-docked {
-        right: 0;
-        bottom: 0;
-        left: 0;
-        width: auto;
-        max-width: 100%;
+    /* Das Haekchen selbst bleibt klein; die Zeile mit seiner Beschriftung ist
+       das Ziel, denn ein Tipp auf das Label schaltet es um. */
+    .elediaai-chat-consent-check {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.75rem;
+    }
+
+    .elediaai-chat-consent-check .form-check-input {
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-top: 0;
+        flex: 0 0 auto;
+    }
+
+    .elediaai-chat-consent-check .form-check-label {
+        display: flex;
+        align-items: center;
+        flex: 1 1 auto;
+        min-height: 2.75rem;
     }
 }
 
-/* --- Overlay: modal (centered + backdrop). ----------------------------- */
-.elediaai-chat-modal {
-    position: fixed;
-    inset: 0;
-    z-index: var(--eac-z);
-    display: flex;
+/* == §6 Verwaltung ==================================================== */
+/* Tutor-Verwaltung, Einstellungen (Website und Instanz), Bericht,
+   Copilot, Hilfeseite. Nur Seiten der Verwaltung; nichts hier trifft den Chat. */
+
+/* --- KI-Analyse on the evaluation page (1.5.1). ---------------------------
+   The analysis is read, not chatted: a lead sentence, three short sections
+   with h3 headings (the card title is the h2), real lists. All sizes and
+   spaces come from the suite tokens of local_elediaai_core, so Boost and
+   theme_elediaai (light and dark) get the same calm page; colours come from
+   the report palette (--eat-a-*), which follows the theme. The line length is
+   held at about 70 characters, as on every reading surface of the suite. */
+.eat-copilot .eat-copilot-intro {
+    color: var(--eat-a-muted);
+    margin: 0 0 var(--eai-space-2);
+    max-width: 70ch;
+}
+
+.eat-copilot .eat-copilot-actions {
     align-items: center;
-    justify-content: center;
-    padding: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--eai-space-1) var(--eai-space-2);
 }
 
-.elediaai-chat-modal .elediaai-chat-window {
-    width: min(var(--eac-modal-width, 640px), 100%); /* stylelint-disable-line csstree/validator */
-    height: min(80vh, 720px); /* stylelint-disable-line csstree/validator */
-    position: relative;
-    z-index: 1;
+.eat-copilot .eat-copilot-meta {
+    color: var(--eat-a-muted);
+    font-size: var(--font-size-small);
+    margin: 0;
 }
 
-/* --- Overlay: fullscreen. ---------------------------------------------- */
-.elediaai-chat-fullscreen {
-    position: fixed;
-    inset: 0;
-    z-index: var(--eac-z);
+.eat-copilot .eat-copilot-status {
+    color: var(--eat-a-muted);
+    font-size: var(--font-size-body);
+    margin-top: var(--eai-space-1);
+    min-height: 1.5rem;
 }
 
-.elediaai-chat-fullscreen .elediaai-chat-window {
-    width: 100%;
-    height: 100%;
-    border-radius: 0;
-    border: 0;
+.eat-copilot .eat-copilot-status:empty {
+    min-height: 0;
 }
 
-/* Full-bleed chrome, but keep the conversation in a readable centred column. */
-.elediaai-chat-fullscreen .elediaai-chat-log,
-.elediaai-chat-fullscreen .elediaai-chat-composer,
-.elediaai-chat-fullscreen .elediaai-chat-status {
-    padding-left: max(1rem, calc(50% - 23rem)); /* stylelint-disable-line csstree/validator */
-    padding-right: max(1rem, calc(50% - 23rem)); /* stylelint-disable-line csstree/validator */
+/* Waiting says so in words (the status line); the ring only accompanies it. */
+.eat-copilot--busy .eat-copilot-status::before {
+    animation: eat-copilot-spin 0.9s linear infinite;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    content: "";
+    display: inline-block;
+    height: 0.9em;
+    margin-inline-end: var(--eai-space-1);
+    vertical-align: -0.1em;
+    width: 0.9em;
 }
 
-body.elediaai-chat-noscroll {
-    overflow: hidden;
+@keyframes eat-copilot-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .eat-copilot--busy .eat-copilot-status::before {
+        animation: none;
+        border-inline-end-color: currentColor;
+        opacity: 0.6;
+    }
+}
+
+.eat-copilot .eat-copilot-result {
+    border-top: 1px solid var(--eat-a-line);
+    color: var(--eai-fg);
+    font-size: var(--font-size-body);
+    line-height: 1.6;
+    margin-top: var(--eai-space-2);
+    max-width: 70ch;
+    padding-top: var(--eai-space-3);
+}
+
+/* The provenance marking wraps the text in a span; it must not change the flow. */
+.eat-copilot .eat-copilot-result .aitransparency-marked {
+    display: block;
+}
+
+.eat-copilot .eat-copilot-result p {
+    margin: 0 0 var(--eai-space-2);
+}
+
+/* The lead sentence: the one thing to take away, set apart by the AI colour. */
+.eat-copilot .eat-copilot-result .aitransparency-marked > p:first-child,
+.eat-copilot .eat-copilot-result > p:first-child {
+    border-inline-start: 3px solid var(--eai-ai);
+    font-weight: 500;
+    padding-inline-start: var(--eai-space-2);
+}
+
+.eat-copilot .eat-copilot-result h3,
+.eat-copilot .eat-copilot-result h4 {
+    color: var(--eai-fg);
+    font-size: var(--font-size-body);
+    font-weight: 700;
+    line-height: 1.4;
+    margin: var(--eai-space-3) 0 var(--eai-space-1);
+}
+
+.eat-copilot .eat-copilot-result h4 {
+    font-weight: 600;
+}
+
+.eat-copilot .eat-copilot-result ul,
+.eat-copilot .eat-copilot-result ol {
+    margin: 0 0 var(--eai-space-2);
+    padding-inline-start: 1.25rem;
+}
+
+.eat-copilot .eat-copilot-result li {
+    margin-bottom: calc(var(--eai-space-1) / 2);
+}
+
+.eat-copilot .eat-copilot-result li:last-child {
+    margin-bottom: 0;
+}
+
+.eat-copilot .eat-copilot-result li::marker {
+    color: var(--eat-a-muted);
+}
+
+.eat-copilot .eat-copilot-result strong {
+    color: var(--eai-fg);
+    font-weight: 600;
+}
+
+.eat-copilot .eat-copilot-result .aitransparency-notice,
+.eat-copilot .eat-copilot-result .eat-copilot-ainote {
+    margin-top: var(--eai-space-3);
+}
+
+.eat-copilot .eat-copilot-ainote {
+    color: var(--eat-a-muted);
+    font-size: var(--font-size-small);
+}
+
+/* --- KI-Auswertung of a course (task53, feat18). -------------------------
+   Four cards (metrics, feedback, topics, AI interpretation) under the
+   period selector. Figures sit in a grid that drops to one column on a
+   phone; tables scroll inside their card, never the page (feat18.AC07). */
+.eat-report-evaluation-head {
+    margin-bottom: 1.25rem;
+}
+
+.eat-report-evaluation-intro {
+    color: var(--eat-a-muted);
+    margin: 0 0 0.75rem;
+}
+
+.eat-report-evaluation-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+.eat-report-evaluation-waypoint {
+    margin: 0.75rem 0 0;
+}
+
+.eat-report-evaluation-scope {
+    color: var(--eat-a-muted);
+    font-size: var(--font-size-small);
+    margin: -0.5rem 0 0.75rem;
+}
+
+.eat-report-evaluation-empty {
+    color: var(--eat-a-muted);
+    margin: 0;
+}
+
+.eat-report-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.75rem;
+    margin: 0;
+}
+
+.eat-report-figure {
+    background: var(--eat-a-surface);
+    border: 1px solid var(--eat-a-line);
+    border-radius: var(--eat-a-radius);
+    padding: 0.75rem 1rem;
+}
+
+.eat-report-figure dt {
+    color: var(--eat-a-muted);
+    font-size: var(--font-size-small);
+    font-weight: 400;
+}
+
+.eat-report-figure dd {
+    color: var(--eai-fg);
+    font-size: var(--font-size-h4);
+    font-weight: 700;
+    margin: 0;
+}
+
+.eat-report-evaluation-table {
+    margin-bottom: 0;
+}
+
+.eat-report-evaluation-table th,
+.eat-report-evaluation-table td {
+    padding-inline: 0.5rem;
+}
+
+.eat-report-evaluation-table .eat-report-evaluation-label {
+    min-width: 7rem;
+    overflow-wrap: break-word;
+}
+
+.eat-report-evaluation-table .eat-report-evaluation-day {
+    white-space: nowrap;
+}
+
+.eat-report-evaluation-num {
+    text-align: end;
+}
+
+.eat-report-evaluation-table td.eat-report-evaluation-num {
+    white-space: nowrap;
+}
+
+/* Rueckmeldungen und Themen (task54): Unterueberschriften, die Hinweise zu
+   Themenluecken und die Fragen ohne Namen. */
+.eat-report-evaluation-subtitle {
+    color: var(--eai-fg);
+    font-size: var(--font-size-body);
+    font-weight: 700;
+    margin: 1.25rem 0 0.5rem;
+}
+
+.eat-report-evaluation-gaps,
+.eat-report-evaluation-questions {
+    list-style: none;
+    margin: 0 0 1rem;
+    padding: 0;
+}
+
+.eat-report-evaluation-gap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    align-items: baseline;
+    background: var(--eat-a-surface);
+    border: 1px solid var(--eat-a-line);
+    border-inline-start: 4px solid var(--eat-a-accent);
+    border-radius: var(--eat-a-radius);
+    margin-bottom: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    overflow-wrap: anywhere;
+}
+
+.eat-report-evaluation-questions li {
+    border-bottom: 1px solid var(--eat-a-line);
+    padding: 0.5rem 0;
+    overflow-wrap: anywhere;
+}
+
+.eat-report-evaluation-reason {
+    color: var(--eat-a-muted);
+    font-size: var(--font-size-small);
+    margin-inline-start: 0.5rem;
+}
+
+.eat-report-evaluation-note {
+    color: var(--eat-a-muted);
+    font-size: var(--font-size-small);
+    margin: 0.75rem 0 0;
 }
 
 /* =======================================================================
@@ -1861,7 +3503,9 @@ body.elediaai-chat-noscroll {
 }
 .eat-badge-preset {
     background: var(--lh-primary-light);
-    color: var(--lh-primary);
+    /* Text in the accent takes the text tone, not the fill: orange on its own
+       wash was 2.6:1 (Ticket 305, lehren 29). */
+    color: var(--eai-accent-text);
 }
 .eat-badge-custom {
     background: var(--eai-success-wash);
@@ -2502,12 +4146,15 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
     margin: 0.2rem 0 0;
     padding: 0.15rem 0.55rem;
 }
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-text {
+/* .form-description: dieselbe Beschreibung unter Moodle 4.5 (adr12). */
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-text,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-description {
     color: var(--eac-settings-muted);
     font-size: var(--font-size-small);
     line-height: 1.45;
 }
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-text p:last-child {
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-text p:last-child,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-description p:last-child {
     margin-bottom: 0;
 }
 #page-admin-setting-blocksettingelediaai_tutor #adminsettings input[type="checkbox"] {
@@ -2534,6 +4181,908 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
     }
 }
 
+/* --- Einrichtungsuebersicht in der Plugin Shell (Konfiguration). ------- */
+.path-block-elediaai_tutor .eat-setup-wizard {
+    background: var(--lh-bg-white);
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-sm);
+    box-shadow: var(--lh-shadow-card);
+    margin-bottom: 1rem;
+    padding: 1rem;
+}
+.path-block-elediaai_tutor .eat-setup-wizard__head {
+    margin-bottom: 1rem;
+}
+.path-block-elediaai_tutor .eat-setup-wizard__title {
+    color: var(--lh-text);
+    font-size: var(--font-size-body);
+    font-weight: 800;
+    line-height: 1.25;
+    margin: 0;
+}
+.path-block-elediaai_tutor .eat-setup-wizard__intro {
+    color: var(--lh-muted);
+    font-size: var(--font-size-body);
+    font-weight: 500;
+    line-height: 1.45;
+    margin: 0.35rem 0 0;
+}
+.path-block-elediaai_tutor .eat-setup-callout {
+    align-items: center;
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-sm);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    margin-top: 1rem;
+    padding: 0.75rem;
+}
+.path-block-elediaai_tutor .eat-setup-callout--warning {
+    background: var(--eai-warning-wash);
+    border-color: var(--eai-warning);
+}
+.path-block-elediaai_tutor .eat-setup-callout strong {
+    color: var(--lh-text);
+    display: block;
+    font-size: var(--font-size-small);
+    font-weight: 800;
+}
+.path-block-elediaai_tutor .eat-setup-callout p {
+    color: var(--lh-muted);
+    flex: 1 1 18rem;
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    line-height: 1.35;
+    margin: 0;
+}
+.path-block-elediaai_tutor .eat-setup-callout .singlebutton {
+    margin: 0;
+}
+.path-block-elediaai_tutor .eat-setup-wizard__steps {
+    display: grid;
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+}
+.path-block-elediaai_tutor .eat-setup-step {
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.85rem;
+}
+.path-block-elediaai_tutor .eat-setup-step__top {
+    align-items: center;
+    display: flex;
+    gap: 0.45rem;
+}
+.path-block-elediaai_tutor .eat-setup-step__number,
+.path-block-elediaai_tutor .eat-setup-step__icon {
+    align-items: center;
+    border-radius: 50%;
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: 1.85rem;
+    justify-content: center;
+    width: 1.85rem;
+}
+.path-block-elediaai_tutor .eat-setup-step__number {
+    background: var(--lh-primary);
+    color: var(--eai-accent-ink);
+    font-size: var(--font-size-small);
+    font-weight: 800;
+}
+.path-block-elediaai_tutor .eat-setup-step__icon {
+    background: var(--lh-primary-light);
+    color: var(--lh-primary);
+}
+.path-block-elediaai_tutor .eat-setup-step__status {
+    border-radius: var(--eai-radius-pill);
+    font-size: var(--font-size-caption);
+    font-weight: 800;
+    margin-left: auto;
+    padding: 0.15rem 0.5rem;
+}
+.path-block-elediaai_tutor .eat-setup-step__status--ready {
+    background: var(--eai-success-wash);
+    color: var(--eai-success);
+}
+.path-block-elediaai_tutor .eat-setup-step__status--todo {
+    background: var(--lh-primary-light);
+    color: var(--lh-primary);
+}
+.path-block-elediaai_tutor .eat-setup-step__status--error {
+    background: var(--eai-danger-wash);
+    color: var(--eai-danger);
+}
+.path-block-elediaai_tutor .eat-setup-step__status--missing {
+    background: var(--eai-bg);
+    color: var(--eai-muted);
+}
+.path-block-elediaai_tutor .eat-setup-step--missing {
+    opacity: 0.72;
+}
+.path-block-elediaai_tutor .eat-setup-step__title {
+    color: var(--lh-text);
+    font-size: var(--font-size-body);
+    font-weight: 800;
+    line-height: 1.25;
+    margin: 0;
+}
+.path-block-elediaai_tutor .eat-setup-step__body {
+    color: var(--lh-muted);
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    line-height: 1.4;
+    margin: 0;
+}
+.path-block-elediaai_tutor .eat-setup-step__missing {
+    color: var(--lh-muted);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    line-height: 1.35;
+    margin: -0.15rem 0 0;
+}
+.path-block-elediaai_tutor .eat-setup-task-list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.45rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.path-block-elediaai_tutor .eat-setup-task {
+    align-items: flex-start;
+    background: var(--lh-primary-light);
+    border-radius: var(--lh-radius-sm);
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 0.55rem;
+}
+.path-block-elediaai_tutor .eat-setup-task__dot {
+    border-radius: 50%;
+    height: 0.6rem;
+    margin-top: 0.35rem;
+    width: 0.6rem;
+}
+.path-block-elediaai_tutor .eat-setup-task__state--ready {
+    background: var(--eai-success);
+}
+.path-block-elediaai_tutor .eat-setup-task__state--todo {
+    background: var(--lh-accent);
+}
+.path-block-elediaai_tutor .eat-setup-task__state--error {
+    background: var(--eai-danger);
+}
+.path-block-elediaai_tutor .eat-setup-task__state--missing {
+    background: var(--eai-faint);
+}
+.path-block-elediaai_tutor .eat-setup-task--disabled {
+    background: var(--eai-bg);
+}
+.path-block-elediaai_tutor .eat-setup-task__title {
+    color: var(--lh-text);
+    display: block;
+    font-size: var(--font-size-small);
+    font-weight: 800;
+    line-height: 1.25;
+}
+.path-block-elediaai_tutor .eat-setup-task__body {
+    color: var(--lh-muted);
+    display: block;
+    font-size: var(--font-size-caption);
+    font-weight: 500;
+    line-height: 1.3;
+    margin-top: 0.12rem;
+}
+.path-block-elediaai_tutor .eat-setup-task__action {
+    height: 1.75rem;
+    min-width: 1.75rem;
+}
+.path-block-elediaai_tutor .eat-setup-task__action .fa {
+    font-size: var(--font-size-small);
+}
+.path-block-elediaai_tutor .eat-setup-task__action--disabled {
+    cursor: default;
+    opacity: 0.65;
+    pointer-events: none;
+}
+.path-block-elediaai_tutor .eat-setup-step__action {
+    align-self: flex-start;
+    margin-top: 0.1rem;
+}
+
+/* Simple Moodle-like admin settings inside the Plugin Shell. */
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings {
+    margin: 1rem auto 0;
+    max-width: 58rem;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings fieldset {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    margin: 0;
+    overflow: visible;
+    padding: 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings h3.main {
+    background: var(--eac-settings-surface);
+    border: 0;
+    border-bottom: 1px solid var(--lh-border);
+    border-radius: 0;
+    color: var(--lh-text);
+    font-size: var(--font-size-h4);
+    font-weight: 700;
+    line-height: 1.3;
+    margin: 0 0 0.85rem;
+    padding: 1rem 0 0.45rem;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading:not([data-eat-info-hidden="1"]) {
+    background: var(--eac-settings-surface);
+    border: 0;
+    border-bottom: 1px solid var(--lh-border);
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--eac-settings-muted);
+    display: block !important; /* stylelint-disable-line declaration-no-important */
+    font-size: var(--font-size-small);
+    line-height: 1.45;
+    margin: 0;
+    padding: 1rem 1.25rem 1rem 15.25rem;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading[data-eat-info-hidden="1"] {
+    display: none !important; /* stylelint-disable-line declaration-no-important */
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .eat-settings-group {
+    background: var(--eac-settings-surface);
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-sm);
+    box-shadow: none;
+    margin: 0 0 0.65rem;
+    overflow: hidden;
+    padding: 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor .eat-settings-backnav {
+    margin: 0.55rem 0 1.35rem;
+    text-align: left;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor .eat-settings-backnav__button {
+    background: var(--eac-settings-surface);
+    border: 1px solid var(--lh-border);
+    border-radius: var(--lh-radius-sm);
+    color: var(--lh-primary);
+    font-size: var(--font-size-small);
+    font-weight: 600;
+    padding: 0.4rem 0.7rem;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item.eat-settings-item--has-expose {
+    align-items: start;
+    background: var(--eac-settings-surface);
+    border: 0;
+    border-bottom: 1px solid var(--lh-border);
+    border-radius: 0;
+    box-shadow: none;
+    column-gap: 1.25rem;
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    margin: 0;
+    padding: 1rem 1.25rem;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item.eat-settings-item--has-expose {
+    row-gap: 0.55rem;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings
+.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    display: flex;
+    grid-column: 2;
+    margin: 0;
+    padding: 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings
+.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .form-label {
+    display: none;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings
+.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .form-setting {
+    align-items: center;
+    display: inline-flex;
+    gap: 0;
+    max-width: none;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings
+.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .eat-settings-expose-label {
+    color: var(--eac-settings-text);
+    font-size: var(--font-size-small);
+    font-weight: 400;
+    line-height: 1.2;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings
+.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .form-defaultinfo {
+    background: transparent;
+    border-radius: 0;
+    color: var(--lh-text-secondary) !important; /* stylelint-disable-line declaration-no-important */
+    display: inline;
+    font-size: var(--font-size-body);
+    font-weight: 400;
+    line-height: 1.35;
+    margin-left: 1.25rem;
+    padding: 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item:last-child,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings fieldset > *:last-child {
+    border-bottom: 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-label {
+    grid-column: 1;
+    justify-self: stretch;
+    max-width: none;
+    padding: 0;
+    text-align: right !important; /* stylelint-disable-line declaration-no-important */
+    width: auto;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-label label {
+    color: var(--eac-settings-text);
+    display: block;
+    font-size: var(--font-size-body);
+    font-weight: 400;
+    line-height: 1.35;
+    margin: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-shortname {
+    color: var(--eai-muted) !important; /* stylelint-disable-line declaration-no-important */
+    display: block;
+    font-size: var(--font-size-caption);
+    font-weight: 400;
+    line-height: 1.35;
+    margin-top: 0.15rem;
+    overflow-wrap: normal !important; /* stylelint-disable-line declaration-no-important */
+    word-break: normal !important; /* stylelint-disable-line declaration-no-important */
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-setting {
+    grid-column: 2;
+    max-width: none;
+    min-width: 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-defaultinfo {
+    background: transparent;
+    border-radius: 0;
+    color: var(--eai-muted) !important; /* stylelint-disable-line declaration-no-important */
+    display: inline;
+    font-size: var(--font-size-body);
+    font-weight: 400;
+    margin: 0 0 0 0.25rem;
+    padding: 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-text,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-description {
+    color: var(--eac-settings-muted);
+    font-size: var(--font-size-small);
+    line-height: 1.45;
+    margin-top: 0.55rem;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-control,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .custom-select,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings select,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings textarea {
+    border-color: var(--eai-line);
+    border-radius: var(--eai-radius-sm);
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings input[type="checkbox"] {
+    accent-color: auto;
+    min-height: auto;
+    min-width: auto;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .eat-settings-expose-inline input[type="checkbox"] {
+    margin: 0 0.55rem 0 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-buttons,
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .settingsformbuttons {
+    background: transparent;
+    border: 0;
+    display: flex;
+    gap: 0.6rem;
+    justify-content: center;
+    margin: 0;
+    padding: 1rem 0 0;
+}
+
+#page-admin-setting-blocksettingelediaai_tutor #adminsettings .eat-settings-cancel {
+    margin-right: 0.6rem;
+}
+
+@media (max-width: 700px) {
+    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading,
+    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading:not([data-eat-info-hidden="1"]),
+    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item,
+    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item.eat-settings-item--has-expose {
+        display: block;
+        padding: 1rem;
+    }
+
+    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-label {
+        padding-bottom: 0.5rem;
+        text-align: left !important; /* stylelint-disable-line declaration-no-important */
+    }
+}
+
+/* --- Question-analytics report. --------------------------------------- */
+.eat-report .eat-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 1rem;
+    margin: 0.5rem 0 1.5rem;
+}
+.eat-stat {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    background: var(--eat-a-card);
+    border: 1px solid var(--eat-a-line);
+    border-radius: var(--eai-radius);
+    padding: 1rem 1.2rem;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+.eat-stat-icon {
+    width: 2.9rem;
+    height: 2.9rem;
+    border-radius: var(--eai-radius);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-h4);
+    flex: 0 0 auto;
+    background: var(--eai-accent-wash);
+    color: var(--eai-fg);
+}
+.eat-stat-num {
+    font-size: var(--font-size-h1);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--eai-fg);
+}
+.eat-stat-label {
+    font-size: var(--font-size-small);
+    color: var(--eat-a-muted);
+    margin-top: 0.25rem;
+}
+.eat-report-card {
+    background: var(--eat-a-card);
+    border: 1px solid var(--eat-a-line);
+    border-radius: var(--eai-radius);
+    padding: 1.1rem 1.3rem 1.3rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
+}
+.eat-report-card .eat-report-title {
+    margin: 0 0 0.9rem;
+    font-size: var(--font-size-h4);
+    font-weight: 700;
+    color: var(--eai-fg);
+}
+.eat-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+.eat-bar-row {
+    display: grid;
+    grid-template-columns: minmax(6rem, 11rem) 1fr;
+    align-items: center;
+    gap: 0.9rem;
+}
+.eat-bar-label {
+    font-size: var(--font-size-small);
+    color: var(--eai-fg-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
+}
+.eat-bar-label a {
+    color: var(--eat-a-accent);
+}
+.eat-bar-track {
+    background: var(--eai-bg);
+    border-radius: var(--eai-radius-pill);
+    height: 1.5rem;
+    overflow: hidden;
+}
+.eat-bar-fill {
+    height: 100%;
+    min-width: 1.9rem;
+    border-radius: var(--eai-radius-pill);
+    background: var(--eai-accent);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 0.55rem;
+    color: var(--eai-fg);
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+    box-sizing: border-box;
+}
+.eat-bar-fill.eat-bar-zero {
+    background: var(--eai-line);
+    color: var(--eai-muted);
+}
+.eat-report-card .generaltable {
+    margin-bottom: 0;
+}
+
+/* ----------------------------------------------------------------------------
+   Per-instance settings shell (edit_instance.php).
+   The instance editor reuses the shared settings-hub markup so it matches the
+   site settings page. Those shared classes (.eat-settings-hub*, -group, -topic)
+   read --eac-settings-* custom properties that are otherwise declared only on
+   the admin settings page id, so the cards/groups rendered no borders and the
+   icon chips no colour here. Redeclare the properties on the instance wrapper,
+   then restyle the moodleform's collapsible header sections as the same bordered
+   cards the admin page shows (chevrons removed, sections shown one at a time by
+   the hub JS).
+   ------------------------------------------------------------------------- */
+.eat-instance-shell {
+    --eac-settings-primary: var(--lh-primary);
+    --eac-settings-primary-light: var(--lh-primary-light);
+    --eac-settings-border: var(--lh-border);
+    --eac-settings-muted: var(--lh-text-secondary);
+    --eac-settings-text: var(--lh-text);
+    --eac-settings-radius: var(--lh-radius-sm);
+    --eac-settings-shadow: var(--lh-shadow-card);
+    /* The card surface. It was written as a literal #fff in a dozen rules,
+       which is why this skin had no way to be anything but light. */
+    --eac-settings-surface: var(--lh-surface);
+}
+.eat-instance-shell .eat-section-heading {
+    color: var(--eac-settings-text);
+    font-size: var(--font-size-h4);
+    font-weight: 800;
+    margin: 0 0 0.15rem;
+}
+.eat-instance-shell .eat-settings-hub {
+    margin-top: 0.4rem;
+}
+/* Each managed moodleform section becomes a bordered card, not a collapsible. */
+.eat-instance-shell form fieldset.eat-settings-group {
+    background: var(--eac-settings-surface);
+    border: 1px solid var(--eac-settings-border);
+    border-radius: var(--eac-settings-radius);
+    box-shadow: var(--eac-settings-shadow);
+    margin: 0 0 0.7rem;
+    overflow: visible;
+    padding: 0.7rem 1.1rem 0.45rem;
+}
+/* Hide the collapse chevron (the hub reveals one section at a time) and show the
+   section title as a plain group heading; keep the body open. */
+.eat-instance-shell form fieldset.eat-settings-group .ftoggler .fheader {
+    display: none;
+}
+.eat-instance-shell form fieldset.eat-settings-group .ftoggler > h3 {
+    color: var(--eac-settings-text);
+    font-size: var(--font-size-body);
+    font-weight: 700;
+    margin: 0;
+}
+.eat-instance-shell form fieldset.eat-settings-group > .fcontainer {
+    display: block;
+}
+
+/* ---- Form-row spacing + admin parity ----
+   The instance editor uses moodleform `.fitem` rows (the admin page uses `.form-item`).
+   Give them the admin page's roomy two-column layout + row separators so colour fields
+   (swatch + hex input) get clear breathing room before the next picker. */
+.eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem {
+    align-items: start;
+    border-bottom: 1px solid rgba(219, 231, 238, 0.6);
+    column-gap: 1.35rem;
+    display: grid;
+    grid-template-columns: 14.5rem minmax(0, 1fr);
+    margin: 0;
+    padding: 0.75rem 0.25rem;
+}
+.eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem:last-child {
+    border-bottom: 0;
+}
+.eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem + .fitem {
+    padding-top: 0.55rem;
+}
+.eat-instance-shell form fieldset.eat-settings-group .fitem > .col-form-label,
+.eat-instance-shell form fieldset.eat-settings-group .fitem > .fitemtitle {
+    flex: none;
+    grid-column: 1;
+    max-width: none;
+    padding-top: 0.2rem;
+    text-align: right;
+    width: 100%;
+}
+.eat-instance-shell form fieldset.eat-settings-group .fitem > .felement,
+.eat-instance-shell form fieldset.eat-settings-group .fitem > [data-fieldtype] {
+    flex: 1 1 auto;
+    grid-column: 2;
+    max-width: none;
+    min-width: 0;
+}
+.eat-instance-shell form fieldset.eat-settings-group .fitem.femptylabel > .felement {
+    grid-column: 1 / -1;
+}
+/* Colour picker: keep the swatch + hex field on one tidy line with breathing room. */
+.eat-instance-shell .form-colourpicker {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.15rem 0 0.35rem;
+}
+.eat-instance-shell .form-colourpicker input.form-control {
+    flex: 0 0 auto;
+    max-width: 9rem;
+    width: auto;
+}
+
+/* ---- Always-available Save ----
+   The real Save/Cancel buttonar (moodleform renders it after the section fieldsets) is
+   tagged `eat-instance-actions` by the hub JS and floated as a FIXED, full-width action
+   bar pinned to the bottom of the viewport (the conventional settings-page pattern), so
+   it is reachable without scrolling. position:fixed (not sticky) is used because Boost
+   page wrappers set overflow, which silently breaks sticky. */
+.eat-instance-shell .eat-instance-actions {
+    -webkit-backdrop-filter: blur(8px);
+    align-items: center;
+    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.97);
+    border-top: 1px solid var(--eac-settings-border);
+    bottom: 0;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.09);
+    display: flex;
+    gap: 0.6rem;
+    justify-content: flex-end;
+    left: 0;
+    margin: 0;
+    padding: 0.7rem 1.75rem;
+    position: fixed;
+    right: 0;
+    z-index: 1020;
+}
+.eat-instance-shell .eat-instance-actions.fitem {
+    grid-template-columns: none;
+}
+/* Flatten moodleform's group grid (empty label col + a 75%-wide felement that nests
+   each button in its own row) into a simple right-aligned button cluster. */
+.eat-instance-shell .eat-instance-actions > .col-md-3,
+.eat-instance-shell .eat-instance-actions > .col-form-label,
+.eat-instance-shell .eat-instance-actions > .fitemtitle {
+    display: none;
+}
+.eat-instance-shell .eat-instance-actions > .felement {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    margin: 0;
+    max-width: none;
+    padding: 0;
+    width: auto;
+}
+.eat-instance-shell .eat-instance-actions .felement > div {
+    margin: 0;
+    width: auto;
+}
+.eat-instance-shell .eat-instance-actions .felement .d-flex {
+    align-items: center;
+    gap: 0.6rem;
+}
+.eat-instance-shell .eat-instance-actions .felement .fitem {
+    margin: 0;
+}
+.eat-instance-shell .eat-instance-actions .form-control-feedback {
+    display: none;
+}
+/* Room so the fixed Save bar never hides the last settings. */
+.eat-instance-shell {
+    padding-bottom: 5.5rem;
+}
+
+/* ---- Live preview: floating, draggable panel ----
+   The form stays full-width; the preview overlays the page as a movable card (so it never
+   affects the form layout). Drag by the title bar; the chevron minimises it. The frame
+   inside shows preview.php: this instance's tutor as on the course page, posted anew
+   with the form's values whenever one changes (task51, see instance_preview.js). */
+.eat-instance-shell .eat-preview-float {
+    background: var(--eai-surface);
+    border: 1px solid var(--eac-settings-border);
+    border-radius: var(--eac-settings-radius);
+    bottom: 5rem;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
+    display: flex;
+    flex-direction: column;
+    max-width: calc(100vw - 2rem);
+    overflow: hidden;
+    position: fixed;
+    right: 1.5rem;
+    width: 22rem;
+    z-index: 1030;
+}
+.eat-instance-shell .eat-preview-float__bar {
+    align-items: center;
+    background: var(--eac-settings-primary);
+    color: var(--eai-accent-ink);
+    cursor: move;
+    display: flex;
+    gap: 0.5rem;
+    justify-content: space-between;
+    padding: 0.4rem 0.4rem 0.4rem 0.85rem;
+    touch-action: none;
+    user-select: none;
+}
+.eat-instance-shell .eat-preview-float__title {
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+.eat-instance-shell .eat-preview-float__toggle {
+    background: transparent;
+    border: 0;
+    border-radius: var(--eai-radius-sm);
+    color: var(--eai-accent-ink);
+    cursor: pointer;
+    line-height: 1;
+    padding: 0.3rem 0.5rem;
+}
+.eat-instance-shell .eat-preview-float__toggle:hover,
+.eat-instance-shell .eat-preview-float__toggle:focus-visible {
+    background: rgba(255, 255, 255, 0.2);
+}
+/* WCAG 2.4.7: focus must be distinguishable from hover. */
+.eat-instance-shell .eat-preview-float__toggle:focus-visible {
+    box-shadow: 0 0 0 2px var(--eac-focus-ring);
+    outline: none;
+}
+.eat-instance-shell .eat-preview-float--collapsed .eat-preview-float__body {
+    display: none;
+}
+/* The frame fills the panel. */
+.eat-instance-shell .eat-preview-float__frame {
+    border: 0;
+    display: block;
+    height: clamp(360px, 58vh, 560px); /* stylelint-disable-line csstree/validator */
+    width: 100%;
+}
+/* Inside the frame (preview.php, embedded layout): the tutor fills the page. */
+.eat-preview-page {
+    margin: 0;
+}
+.eat-preview-page .elediaai-chat-root,
+.eat-preview-page .elediaai-chat-panel,
+.eat-preview-page .elediaai-chat-window {
+    margin: 0;
+    max-width: 100%;
+    min-width: 0;
+    width: 100%;
+}
+.eat-preview-page .elediaai-chat-embedded .elediaai-chat-window {
+    border: 0;
+    border-radius: 0;
+    height: 100vh;
+}
+/* Never let the colour picker spill out of its row. */
+.eat-instance-shell .admin_colourpicker {
+    max-width: 100%;
+}
+
+@media (max-width: 60rem) {
+    .eat-instance-shell .eat-preview-float {
+        width: calc(100vw - 2rem);
+    }
+    .eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem {
+        grid-template-columns: 1fr;
+    }
+    .eat-instance-shell form fieldset.eat-settings-group .fitem > .col-form-label,
+    .eat-instance-shell form fieldset.eat-settings-group .fitem > .fitemtitle {
+        text-align: left;
+    }
+}
+
+/* Bildschirmfotos der Hilfeseite: mit doppelter Pixeldichte aufgenommen, also
+   nie breiter als der Text, und als Bild vom Text abgesetzt. */
+.path-block-elediaai_tutor .eat-help-doc img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1rem 0;
+    border: 1px solid var(--eai-line);
+    border-radius: var(--eai-radius-sm);
+}
+
+/* Kennzahlen-Ansicht (task34): Auswahl nebeneinander, Werte rechtsbündig in
+   gleicher Ziffernbreite, Hinweise gedämpft. */
+.eat-admin-metrics .eat-admin-metrics-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin-block-end: 1rem;
+}
+
+.eat-admin-metrics .eat-admin-metrics-table {
+    max-inline-size: 40rem;
+}
+
+.eat-admin-metrics .eat-admin-metrics-value {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.eat-admin-metrics .eat-admin-metrics-note {
+    color: var(--eat-a-muted);
+}
+
+/*
+ * Moodle 4.5 (Bootstrap 4) kennt die Klasse .visually-hidden nicht, dort
+ * hiesse sie .sr-only. Ohne diese Regel stuenden die Hilfstexte fuer
+ * Screenreader auf 4.5 sichtbar im Fenster. Die Werte sind die von
+ * Bootstrap 5 (helpers/_visually-hidden.scss); ab Moodle 5.0 aendert die
+ * Regel deshalb nichts. Beschraenkt auf die eigenen Bausteine.
+ */
+.eat-report-card .visually-hidden {
+    /* !important wie im Original: Hilfstext muss jede Bausteinregel schlagen. */
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.eat-report-card .visually-hidden:not(caption) {
+    /* !important wie im Original (Tabellenbeschriftungen bleiben im Fluss). */
+    position: absolute !important;
+}
+
+/* == §7 Dunkelmodus der Verwaltung ==================================== */
+/* Die Verwaltung in einem dunklen Farbmodus. */
+
 /* --- The admin skin in a dark colour mode. ------------------------------
    The settings pages are painted from the --eac-settings-* set above, which
    resolves from the shared --lh-* design tokens with light fallbacks. On a
@@ -2547,7 +5096,8 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
    back to a neutral dark palette so the page is readable under any dark theme
    that sets data-bs-theme without publishing tokens. */
 [data-bs-theme="dark"] #page-admin-setting-blocksettingelediaai_tutor,
-[data-bs-theme="dark"] .eat-instance-shell {
+[data-bs-theme="dark"] .eat-instance-shell,
+[data-bs-theme="dark"] .eat-report-evaluation {
     --eac-settings-surface: var(--eai-surface);
     --eac-settings-border: var(--eai-line);
     --eac-settings-muted: var(--eai-muted);
@@ -2580,6 +5130,11 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
     --lh-primary: var(--eai-accent);
     --lh-primary-light: var(--eai-accent-wash);
 }
+
+/* == §8 lh-core ======================================================= */
+/* Generierter Block aus design/lh-core.css (Marker unveraendert), danach die
+   Ergaenzungen des Tutors am Shell-Kern. Sie haben dieselbe Spezifitaet wie
+   die Kern-Regeln und muessen deshalb hinter dem generierten Block stehen. */
 
 /* === lh-core BEGIN (generated from design/lh-core.css - run php scripts/sync-design.php; do not edit inside this block) === */
 
@@ -2907,9 +5462,13 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
     outline-offset: -2px;
 }
 
-.lh-plugin-shell .lh-plugin-section-nav__item[aria-current=page] {
+/* Nur auf den Seiten des Tutors und im Textton des Akzents (1.0.34): die
+   Regel galt ueber .lh-plugin-shell auch auf den Seiten anderer Plugins und
+   faerbte den aktiven Reiter dort in der Fuellfarbe (2,8-3:1). Ausserhalb
+   gilt die Regel des Kerns (dunkle Schrift, Akzentlinie). */
+:is(.path-blocks-elediaai_tutor, .path-block-elediaai_tutor) .lh-plugin-shell .lh-plugin-section-nav__item[aria-current=page] {
     border-bottom-color: var(--lh-accent);
-    color: var(--lh-primary-dark);
+    color: var(--eai-accent-text);
 }
 
 .lh-plugin-shell .lh-plugin-infobar {
@@ -3247,67 +5806,7 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
 
 /* === lh-core END === */
 
-/* While an answer is still arriving the bubble is the ordinary one — only a
-   soft caret marks it as unfinished, so nothing shifts when the final answer
-   replaces it. */
-.elediaai-chat-msg--live .elediaai-chat-markdown::after {
-    animation: elediaai-chat-caret 1s steps(2) infinite;
-    background: currentColor;
-    content: "";
-    display: inline-block;
-    height: 1em;
-    margin-left: 0.15em;
-    opacity: 0.6;
-    vertical-align: -0.15em;
-    width: 2px;
-}
-
-@keyframes elediaai-chat-caret {
-    0%, 49% { opacity: 0.6; }
-    50%, 100% { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .elediaai-chat-msg--live .elediaai-chat-markdown::after {
-        animation: none;
-    }
-}
-
-/* Tutor-owned admin launcher styles stay outside the generated shell block. */
-.eat-admin-launcher-host {
-    align-items: center;
-    /* Centre in the navbar row: the surrounding flex container may align its
-       items on the baseline, which would drop the launcher below its
-       neighbours. */
-    align-self: center;
-    display: inline-flex;
-    margin: 0 0.15rem;
-    position: relative;
-    z-index: 1040;
-}
-
-.eat-admin-launcher-host[hidden] {
-    display: none !important; /* stylelint-disable-line declaration-no-important */
-}
-
-.eat-admin-launcher-host__link {
-    /* The link carries core's nav-link class, which supplies colour, padding and
-       hover. Only the round focus/hover shape is ours — everything the theme
-       already defines is deliberately left alone. */
-    border-radius: var(--eai-radius-pill);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    text-decoration: none;
-}
-
-/* WCAG 2.4.7: focus must be distinguishable from hover. */
-.eat-admin-launcher-host__link:focus-visible {
-    box-shadow: 0 0 0 2px var(--eac-focus-ring);
-    outline: none;
-}
-
-
+/* --- Ergaenzungen des Tutors am Shell-Kern (hinter dem generierten Block). */
 /* Tutor-owned button variants stay outside the generated shell block. */
 .lh-plugin-shell .lh-btn-primary,
 .lh-plugin-shell .lh-btn-secondary,
@@ -3360,219 +5859,7 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
 .path-block-elediaai_tutor .lh-plugin-grid--cols-3 {
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }
-.path-block-elediaai_tutor .eat-setup-wizard {
-    background: var(--lh-bg-white);
-    border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-sm);
-    box-shadow: var(--lh-shadow-card);
-    margin-bottom: 1rem;
-    padding: 1rem;
-}
-.path-block-elediaai_tutor .eat-setup-wizard__head {
-    margin-bottom: 1rem;
-}
-.path-block-elediaai_tutor .eat-setup-wizard__title {
-    color: var(--lh-text);
-    font-size: var(--font-size-body);
-    font-weight: 800;
-    line-height: 1.25;
-    margin: 0;
-}
-.path-block-elediaai_tutor .eat-setup-wizard__intro {
-    color: var(--lh-muted);
-    font-size: var(--font-size-body);
-    font-weight: 500;
-    line-height: 1.45;
-    margin: 0.35rem 0 0;
-}
-.path-block-elediaai_tutor .eat-setup-callout {
-    align-items: center;
-    border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-sm);
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    justify-content: space-between;
-    margin-top: 1rem;
-    padding: 0.75rem;
-}
-.path-block-elediaai_tutor .eat-setup-callout--warning {
-    background: var(--eai-warning-wash);
-    border-color: var(--eai-warning);
-}
-.path-block-elediaai_tutor .eat-setup-callout strong {
-    color: var(--lh-text);
-    display: block;
-    font-size: var(--font-size-small);
-    font-weight: 800;
-}
-.path-block-elediaai_tutor .eat-setup-callout p {
-    color: var(--lh-muted);
-    flex: 1 1 18rem;
-    font-size: var(--font-size-small);
-    font-weight: 500;
-    line-height: 1.35;
-    margin: 0;
-}
-.path-block-elediaai_tutor .eat-setup-callout .singlebutton {
-    margin: 0;
-}
-.path-block-elediaai_tutor .eat-setup-wizard__steps {
-    display: grid;
-    gap: 0.75rem;
-    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-}
-.path-block-elediaai_tutor .eat-setup-step {
-    border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-sm);
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-    min-width: 0;
-    padding: 0.85rem;
-}
-.path-block-elediaai_tutor .eat-setup-step__top {
-    align-items: center;
-    display: flex;
-    gap: 0.45rem;
-}
-.path-block-elediaai_tutor .eat-setup-step__number,
-.path-block-elediaai_tutor .eat-setup-step__icon {
-    align-items: center;
-    border-radius: 50%;
-    display: inline-flex;
-    flex: 0 0 auto;
-    height: 1.85rem;
-    justify-content: center;
-    width: 1.85rem;
-}
-.path-block-elediaai_tutor .eat-setup-step__number {
-    background: var(--lh-primary);
-    color: var(--eai-accent-ink);
-    font-size: var(--font-size-small);
-    font-weight: 800;
-}
-.path-block-elediaai_tutor .eat-setup-step__icon {
-    background: var(--lh-primary-light);
-    color: var(--lh-primary);
-}
-.path-block-elediaai_tutor .eat-setup-step__status {
-    border-radius: var(--eai-radius-pill);
-    font-size: var(--font-size-caption);
-    font-weight: 800;
-    margin-left: auto;
-    padding: 0.15rem 0.5rem;
-}
-.path-block-elediaai_tutor .eat-setup-step__status--ready {
-    background: var(--eai-success-wash);
-    color: var(--eai-success);
-}
-.path-block-elediaai_tutor .eat-setup-step__status--todo {
-    background: var(--lh-primary-light);
-    color: var(--lh-primary);
-}
-.path-block-elediaai_tutor .eat-setup-step__status--error {
-    background: var(--eai-danger-wash);
-    color: var(--eai-danger);
-}
-.path-block-elediaai_tutor .eat-setup-step__status--missing {
-    background: var(--eai-bg);
-    color: var(--eai-muted);
-}
-.path-block-elediaai_tutor .eat-setup-step--missing {
-    opacity: 0.72;
-}
-.path-block-elediaai_tutor .eat-setup-step__title {
-    color: var(--lh-text);
-    font-size: var(--font-size-body);
-    font-weight: 800;
-    line-height: 1.25;
-    margin: 0;
-}
-.path-block-elediaai_tutor .eat-setup-step__body {
-    color: var(--lh-muted);
-    font-size: var(--font-size-small);
-    font-weight: 500;
-    line-height: 1.4;
-    margin: 0;
-}
-.path-block-elediaai_tutor .eat-setup-step__missing {
-    color: var(--lh-muted);
-    font-size: var(--font-size-small);
-    font-weight: 600;
-    line-height: 1.35;
-    margin: -0.15rem 0 0;
-}
-.path-block-elediaai_tutor .eat-setup-task-list {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    gap: 0.45rem;
-    list-style: none;
-    margin: 0;
-    padding: 0;
-}
-.path-block-elediaai_tutor .eat-setup-task {
-    align-items: flex-start;
-    background: var(--lh-primary-light);
-    border-radius: var(--lh-radius-sm);
-    display: grid;
-    gap: 0.5rem;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    padding: 0.55rem;
-}
-.path-block-elediaai_tutor .eat-setup-task__dot {
-    border-radius: 50%;
-    height: 0.6rem;
-    margin-top: 0.35rem;
-    width: 0.6rem;
-}
-.path-block-elediaai_tutor .eat-setup-task__state--ready {
-    background: var(--eai-success);
-}
-.path-block-elediaai_tutor .eat-setup-task__state--todo {
-    background: var(--lh-accent);
-}
-.path-block-elediaai_tutor .eat-setup-task__state--error {
-    background: var(--eai-danger);
-}
-.path-block-elediaai_tutor .eat-setup-task__state--missing {
-    background: var(--eai-faint);
-}
-.path-block-elediaai_tutor .eat-setup-task--disabled {
-    background: var(--eai-bg);
-}
-.path-block-elediaai_tutor .eat-setup-task__title {
-    color: var(--lh-text);
-    display: block;
-    font-size: var(--font-size-small);
-    font-weight: 800;
-    line-height: 1.25;
-}
-.path-block-elediaai_tutor .eat-setup-task__body {
-    color: var(--lh-muted);
-    display: block;
-    font-size: var(--font-size-caption);
-    font-weight: 500;
-    line-height: 1.3;
-    margin-top: 0.12rem;
-}
-.path-block-elediaai_tutor .eat-setup-task__action {
-    height: 1.75rem;
-    min-width: 1.75rem;
-}
-.path-block-elediaai_tutor .eat-setup-task__action .fa {
-    font-size: var(--font-size-small);
-}
-.path-block-elediaai_tutor .eat-setup-task__action--disabled {
-    cursor: default;
-    opacity: 0.65;
-    pointer-events: none;
-}
-.path-block-elediaai_tutor .eat-setup-step__action {
-    align-self: flex-start;
-    margin-top: 0.1rem;
-}
+
 .path-block-elediaai_tutor .lh-plugin-card {
     background: var(--lh-bg-white);
     border: 1px solid var(--lh-border);
@@ -3711,691 +5998,31 @@ body#page-admin-setting-blocksettingelediaai_tutor.eat-admin-settings-shell-page
     }
 }
 
-/* Simple Moodle-like admin settings inside the Plugin Shell. */
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings {
-    margin: 1rem auto 0;
-    max-width: 58rem;
+/* == §9 Akzent als Text =============================================== */
+/* Text im Akzent nimmt den Textton des Akzents, nicht die Fuellung. */
+
+/* Links in a tutor answer -- the source titles under it and links in the
+   text -- are words on the bubble, so they take the accent's text tone as
+   well. The engine colours them with the fill (--eac-accent), which holds
+   3:1 on white, not the 4.5:1 text needs (axe, WCAG 1.4.3; bug32, task28).
+   The overlay modes portal the panel to <body>, out of .elediaai-chat-root;
+   there the block's display mode class carries the scope. */
+:is(.elediaai-chat-root, .elediaai-chat-docked, .elediaai-chat-modal, .elediaai-chat-fullscreen)
+.elediaai-chat-assistant:not(.elediaai-chat-failed) .elediaai-chat-bubble a {
+    color: var(--eac-accent-strong);
 }
 
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings fieldset {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    margin: 0;
-    overflow: visible;
-    padding: 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings h3.main {
-    background: var(--eac-settings-surface);
-    border: 0;
-    border-bottom: 1px solid var(--lh-border);
-    border-radius: 0;
-    color: var(--lh-text);
-    font-size: var(--font-size-h4);
-    font-weight: 700;
-    line-height: 1.3;
-    margin: 0 0 0.85rem;
-    padding: 1rem 0 0.45rem;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading,
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading:not([data-eat-info-hidden="1"]) {
-    background: var(--eac-settings-surface);
-    border: 0;
-    border-bottom: 1px solid var(--lh-border);
-    border-radius: 0;
-    box-shadow: none;
-    color: var(--eac-settings-muted);
-    display: block !important; /* stylelint-disable-line declaration-no-important */
-    font-size: var(--font-size-small);
-    line-height: 1.45;
-    margin: 0;
-    padding: 1rem 1.25rem 1rem 15.25rem;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading[data-eat-info-hidden="1"] {
-    display: none !important; /* stylelint-disable-line declaration-no-important */
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .eat-settings-group {
-    background: var(--eac-settings-surface);
-    border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-sm);
-    box-shadow: none;
-    margin: 0 0 0.65rem;
-    overflow: hidden;
-    padding: 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor .eat-settings-backnav {
-    margin: 0.55rem 0 1.35rem;
-    text-align: left;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor .eat-settings-backnav__button {
-    background: var(--eac-settings-surface);
-    border: 1px solid var(--lh-border);
-    border-radius: var(--lh-radius-sm);
-    color: var(--lh-primary);
-    font-size: var(--font-size-small);
-    font-weight: 600;
-    padding: 0.4rem 0.7rem;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item,
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item.eat-settings-item--has-expose {
-    align-items: start;
-    background: var(--eac-settings-surface);
-    border: 0;
-    border-bottom: 1px solid var(--lh-border);
-    border-radius: 0;
-    box-shadow: none;
-    column-gap: 1.25rem;
-    display: grid;
-    grid-template-columns: 13rem minmax(0, 1fr);
-    margin: 0;
-    padding: 1rem 1.25rem;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item.eat-settings-item--has-expose {
-    row-gap: 0.55rem;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings
-.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline {
-    align-items: center;
-    background: transparent;
-    border: 0;
-    display: flex;
-    grid-column: 2;
-    margin: 0;
-    padding: 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings
-.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .form-label {
-    display: none;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings
-.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .form-setting {
-    align-items: center;
-    display: inline-flex;
-    gap: 0;
-    max-width: none;
-    min-width: 0;
-    white-space: nowrap;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings
-.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .eat-settings-expose-label {
-    color: var(--eac-settings-text);
-    font-size: var(--font-size-small);
-    font-weight: 400;
-    line-height: 1.2;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings
-.form-item.eat-settings-item--has-expose > .eat-settings-expose-inline .form-defaultinfo {
-    background: transparent;
-    border-radius: 0;
-    color: var(--lh-text-secondary) !important; /* stylelint-disable-line declaration-no-important */
-    display: inline;
-    font-size: var(--font-size-body);
-    font-weight: 400;
-    line-height: 1.35;
-    margin-left: 1.25rem;
-    padding: 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item:last-child,
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings fieldset > *:last-child {
-    border-bottom: 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-label {
-    grid-column: 1;
-    justify-self: stretch;
-    max-width: none;
-    padding: 0;
-    text-align: right !important; /* stylelint-disable-line declaration-no-important */
-    width: auto;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-label label {
-    color: var(--eac-settings-text);
-    display: block;
-    font-size: var(--font-size-body);
-    font-weight: 400;
-    line-height: 1.35;
-    margin: 0;
-    overflow-wrap: normal;
-    word-break: normal;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-shortname {
-    color: var(--eai-muted) !important; /* stylelint-disable-line declaration-no-important */
-    display: block;
-    font-size: var(--font-size-caption);
-    font-weight: 400;
-    line-height: 1.35;
-    margin-top: 0.15rem;
-    overflow-wrap: normal !important; /* stylelint-disable-line declaration-no-important */
-    word-break: normal !important; /* stylelint-disable-line declaration-no-important */
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-setting {
-    grid-column: 2;
-    max-width: none;
-    min-width: 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-defaultinfo {
-    background: transparent;
-    border-radius: 0;
-    color: var(--eai-muted) !important; /* stylelint-disable-line declaration-no-important */
-    display: inline;
-    font-size: var(--font-size-body);
-    font-weight: 400;
-    margin: 0 0 0 0.25rem;
-    padding: 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-text {
-    color: var(--eac-settings-muted);
-    font-size: var(--font-size-small);
-    line-height: 1.45;
-    margin-top: 0.55rem;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-control,
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .custom-select,
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings select,
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings textarea {
-    border-color: var(--eai-line);
-    border-radius: var(--eai-radius-sm);
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings input[type="checkbox"] {
-    accent-color: auto;
-    min-height: auto;
-    min-width: auto;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .eat-settings-expose-inline input[type="checkbox"] {
-    margin: 0 0.55rem 0 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-buttons,
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .settingsformbuttons {
-    background: transparent;
-    border: 0;
-    display: flex;
-    gap: 0.6rem;
-    justify-content: center;
-    margin: 0;
-    padding: 1rem 0 0;
-}
-
-#page-admin-setting-blocksettingelediaai_tutor #adminsettings .eat-settings-cancel {
-    margin-right: 0.6rem;
-}
-
-@media (max-width: 700px) {
-    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading,
-    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .formsettingheading:not([data-eat-info-hidden="1"]),
-    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item,
-    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-item.eat-settings-item--has-expose {
-        display: block;
-        padding: 1rem;
-    }
-
-    #page-admin-setting-blocksettingelediaai_tutor #adminsettings .form-label {
-        padding-bottom: 0.5rem;
-        text-align: left !important; /* stylelint-disable-line declaration-no-important */
-    }
-}
-
-/* --- Question-analytics report. --------------------------------------- */
-.eat-report .eat-stat-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-    gap: 1rem;
-    margin: 0.5rem 0 1.5rem;
-}
-.eat-stat {
-    display: flex;
-    align-items: center;
-    gap: 0.9rem;
-    background: var(--eat-a-card);
-    border: 1px solid var(--eat-a-line);
-    border-radius: var(--eai-radius);
-    padding: 1rem 1.2rem;
-    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
-}
-.eat-stat-icon {
-    width: 2.9rem;
-    height: 2.9rem;
-    border-radius: var(--eai-radius);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: var(--font-size-h4);
-    flex: 0 0 auto;
-    background: var(--eai-accent-wash);
-    color: var(--eai-fg);
-}
-.eat-stat-num {
-    font-size: var(--font-size-h1);
-    font-weight: 700;
-    line-height: 1;
-    color: var(--eai-fg);
-}
-.eat-stat-label {
-    font-size: var(--font-size-small);
-    color: var(--eat-a-muted);
-    margin-top: 0.25rem;
-}
-.eat-report-card {
-    background: var(--eat-a-card);
-    border: 1px solid var(--eat-a-line);
-    border-radius: var(--eai-radius);
-    padding: 1.1rem 1.3rem 1.3rem;
-    margin-bottom: 1.25rem;
-    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
-}
-.eat-report-card .eat-report-title {
-    margin: 0 0 0.9rem;
-    font-size: var(--font-size-h4);
-    font-weight: 700;
-    color: var(--eai-fg);
-}
-.eat-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-}
-.eat-bar-row {
-    display: grid;
-    grid-template-columns: minmax(6rem, 11rem) 1fr;
-    align-items: center;
-    gap: 0.9rem;
-}
-.eat-bar-label {
-    font-size: var(--font-size-small);
-    color: var(--eai-fg-dim);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.eat-bar-label a {
-    color: var(--eat-a-accent);
-}
-.eat-bar-track {
-    background: var(--eai-bg);
-    border-radius: var(--eai-radius-pill);
-    height: 1.5rem;
-    overflow: hidden;
-}
-.eat-bar-fill {
-    height: 100%;
-    min-width: 1.9rem;
-    border-radius: var(--eai-radius-pill);
-    background: var(--eai-accent);
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0 0.55rem;
-    color: var(--eai-fg);
-    font-size: var(--font-size-caption);
-    font-weight: 700;
-    box-sizing: border-box;
-}
-.eat-bar-fill.eat-bar-zero {
-    background: var(--eai-line);
-    color: var(--eai-muted);
-}
-.eat-report-card .generaltable {
-    margin-bottom: 0;
-}
-
-/* ----------------------------------------------------------------------------
-   Per-instance settings shell (edit_instance.php).
-   The instance editor reuses the shared settings-hub markup so it matches the
-   site settings page. Those shared classes (.eat-settings-hub*, -group, -topic)
-   read --eac-settings-* custom properties that are otherwise declared only on
-   the admin settings page id, so the cards/groups rendered no borders and the
-   icon chips no colour here. Redeclare the properties on the instance wrapper,
-   then restyle the moodleform's collapsible header sections as the same bordered
-   cards the admin page shows (chevrons removed, sections shown one at a time by
-   the hub JS).
-   ------------------------------------------------------------------------- */
-.eat-instance-shell {
-    --eac-settings-primary: var(--lh-primary);
-    --eac-settings-primary-light: var(--lh-primary-light);
-    --eac-settings-border: var(--lh-border);
-    --eac-settings-muted: var(--lh-text-secondary);
-    --eac-settings-text: var(--lh-text);
-    --eac-settings-radius: var(--lh-radius-sm);
-    --eac-settings-shadow: var(--lh-shadow-card);
-    /* The card surface. It was written as a literal #fff in a dozen rules,
-       which is why this skin had no way to be anything but light. */
-    --eac-settings-surface: var(--lh-surface);
-}
-.eat-instance-shell .eat-section-heading {
-    color: var(--eac-settings-text);
-    font-size: var(--font-size-h4);
-    font-weight: 800;
-    margin: 0 0 0.15rem;
-}
-.eat-instance-shell .eat-settings-hub {
-    margin-top: 0.4rem;
-}
-/* Each managed moodleform section becomes a bordered card, not a collapsible. */
-.eat-instance-shell form fieldset.eat-settings-group {
-    background: var(--eac-settings-surface);
-    border: 1px solid var(--eac-settings-border);
-    border-radius: var(--eac-settings-radius);
-    box-shadow: var(--eac-settings-shadow);
-    margin: 0 0 0.7rem;
-    overflow: visible;
-    padding: 0.7rem 1.1rem 0.45rem;
-}
-/* Hide the collapse chevron (the hub reveals one section at a time) and show the
-   section title as a plain group heading; keep the body open. */
-.eat-instance-shell form fieldset.eat-settings-group .ftoggler .fheader {
-    display: none;
-}
-.eat-instance-shell form fieldset.eat-settings-group .ftoggler > h3 {
-    color: var(--eac-settings-text);
-    font-size: var(--font-size-body);
-    font-weight: 700;
-    margin: 0;
-}
-.eat-instance-shell form fieldset.eat-settings-group > .fcontainer {
-    display: block;
-}
-
-/* ---- Form-row spacing + admin parity ----
-   The instance editor uses moodleform `.fitem` rows (the admin page uses `.form-item`).
-   Give them the admin page's roomy two-column layout + row separators so colour fields
-   (swatch + hex input) get clear breathing room before the next picker. */
-.eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem {
-    align-items: start;
-    border-bottom: 1px solid rgba(219, 231, 238, 0.6);
-    column-gap: 1.35rem;
-    display: grid;
-    grid-template-columns: 14.5rem minmax(0, 1fr);
-    margin: 0;
-    padding: 0.75rem 0.25rem;
-}
-.eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem:last-child {
-    border-bottom: 0;
-}
-.eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem + .fitem {
-    padding-top: 0.55rem;
-}
-.eat-instance-shell form fieldset.eat-settings-group .fitem > .col-form-label,
-.eat-instance-shell form fieldset.eat-settings-group .fitem > .fitemtitle {
-    flex: none;
-    grid-column: 1;
-    max-width: none;
-    padding-top: 0.2rem;
-    text-align: right;
-    width: 100%;
-}
-.eat-instance-shell form fieldset.eat-settings-group .fitem > .felement,
-.eat-instance-shell form fieldset.eat-settings-group .fitem > [data-fieldtype] {
-    flex: 1 1 auto;
-    grid-column: 2;
-    max-width: none;
-    min-width: 0;
-}
-.eat-instance-shell form fieldset.eat-settings-group .fitem.femptylabel > .felement {
-    grid-column: 1 / -1;
-}
-/* Colour picker: keep the swatch + hex field on one tidy line with breathing room. */
-.eat-instance-shell .form-colourpicker {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 0.15rem 0 0.35rem;
-}
-.eat-instance-shell .form-colourpicker input.form-control {
-    flex: 0 0 auto;
-    max-width: 9rem;
-    width: auto;
-}
-
-/* ---- Always-available Save ----
-   The real Save/Cancel buttonar (moodleform renders it after the section fieldsets) is
-   tagged `eat-instance-actions` by the hub JS and floated as a FIXED, full-width action
-   bar pinned to the bottom of the viewport (the conventional settings-page pattern), so
-   it is reachable without scrolling. position:fixed (not sticky) is used because Boost
-   page wrappers set overflow, which silently breaks sticky. */
-.eat-instance-shell .eat-instance-actions {
-    -webkit-backdrop-filter: blur(8px);
-    align-items: center;
-    backdrop-filter: blur(8px);
-    background: rgba(255, 255, 255, 0.97);
-    border-top: 1px solid var(--eac-settings-border);
-    bottom: 0;
-    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.09);
-    display: flex;
-    gap: 0.6rem;
-    justify-content: flex-end;
-    left: 0;
-    margin: 0;
-    padding: 0.7rem 1.75rem;
-    position: fixed;
-    right: 0;
-    z-index: 1020;
-}
-.eat-instance-shell .eat-instance-actions.fitem {
-    grid-template-columns: none;
-}
-/* Flatten moodleform's group grid (empty label col + a 75%-wide felement that nests
-   each button in its own row) into a simple right-aligned button cluster. */
-.eat-instance-shell .eat-instance-actions > .col-md-3,
-.eat-instance-shell .eat-instance-actions > .col-form-label,
-.eat-instance-shell .eat-instance-actions > .fitemtitle {
-    display: none;
-}
-.eat-instance-shell .eat-instance-actions > .felement {
-    display: flex;
-    flex: 0 0 auto;
-    justify-content: flex-end;
-    margin: 0;
-    max-width: none;
-    padding: 0;
-    width: auto;
-}
-.eat-instance-shell .eat-instance-actions .felement > div {
-    margin: 0;
-    width: auto;
-}
-.eat-instance-shell .eat-instance-actions .felement .d-flex {
-    align-items: center;
-    gap: 0.6rem;
-}
-.eat-instance-shell .eat-instance-actions .felement .fitem {
-    margin: 0;
-}
-.eat-instance-shell .eat-instance-actions .form-control-feedback {
-    display: none;
-}
-/* Room so the fixed Save bar never hides the last settings. */
-.eat-instance-shell {
-    padding-bottom: 5.5rem;
-}
-
-/* ---- Live preview: floating, draggable panel ----
-   The form stays full-width; the preview overlays the page as a movable card (so it never
-   affects the form layout). Drag by the title bar; the chevron minimises it. The widget
-   inside is inert and re-themes instantly as design fields change (see instance_preview.js). */
-.eat-instance-shell .eat-preview-float {
-    background: var(--eai-surface);
-    border: 1px solid var(--eac-settings-border);
-    border-radius: var(--eac-settings-radius);
-    bottom: 5rem;
-    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
-    display: flex;
-    flex-direction: column;
-    max-width: calc(100vw - 2rem);
-    overflow: hidden;
-    position: fixed;
-    right: 1.5rem;
-    width: 22rem;
-    z-index: 1030;
-}
-.eat-instance-shell .eat-preview-float__bar {
-    align-items: center;
-    background: var(--eac-settings-primary);
-    color: var(--eai-accent-ink);
-    cursor: move;
-    display: flex;
-    gap: 0.5rem;
-    justify-content: space-between;
-    padding: 0.4rem 0.4rem 0.4rem 0.85rem;
-    touch-action: none;
-    user-select: none;
-}
-.eat-instance-shell .eat-preview-float__title {
-    font-size: var(--font-size-caption);
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-.eat-instance-shell .eat-preview-float__toggle {
-    background: transparent;
-    border: 0;
-    border-radius: var(--eai-radius-sm);
-    color: var(--eai-accent-ink);
-    cursor: pointer;
-    line-height: 1;
-    padding: 0.3rem 0.5rem;
-}
-.eat-instance-shell .eat-preview-float__toggle:hover,
-.eat-instance-shell .eat-preview-float__toggle:focus-visible {
-    background: rgba(255, 255, 255, 0.2);
-}
-/* WCAG 2.4.7: focus must be distinguishable from hover. */
-.eat-instance-shell .eat-preview-float__toggle:focus-visible {
-    box-shadow: 0 0 0 2px var(--eac-focus-ring);
-    outline: none;
-}
-.eat-instance-shell .eat-preview-float--collapsed .eat-preview-float__body {
-    display: none;
-}
-/* The embedded widget fills the panel. */
-.eat-instance-shell .eat-preview-float .eat-instance-preview,
-.eat-instance-shell .eat-preview-float .elediaai-chat-root,
-.eat-instance-shell .eat-preview-float .elediaai-chat-panel,
-.eat-instance-shell .eat-preview-float .elediaai-chat-window {
-    margin: 0;
-    max-width: 100%;
-    min-width: 0;
-    width: 100%;
-}
-.eat-instance-shell .eat-preview-float .elediaai-chat-embedded .elediaai-chat-window {
-    border: 0;
-    border-radius: 0;
-    height: clamp(360px, 58vh, 560px); /* stylelint-disable-line csstree/validator */
-}
-/* Never let the colour picker spill out of its row. */
-.eat-instance-shell .admin_colourpicker {
-    max-width: 100%;
-}
-
-@media (max-width: 60rem) {
-    .eat-instance-shell .eat-preview-float {
-        width: calc(100vw - 2rem);
-    }
-    .eat-instance-shell form fieldset.eat-settings-group .fcontainer .fitem {
-        grid-template-columns: 1fr;
-    }
-    .eat-instance-shell form fieldset.eat-settings-group .fitem > .col-form-label,
-    .eat-instance-shell form fieldset.eat-settings-group .fitem > .fitemtitle {
-        text-align: left;
-    }
-}
-
-/* The privacy notice sits at the end of the line under the greeting: close to
-   what it is about, and out of the corner where a lone shield read as an
-   ornament. Only the symbol shows -- the name is its accessible label, because
-   a shield says nothing to a reader who cannot see it. */
-.elediaai-chat-privacylink {
-    align-items: center;
-    background: none;
-    border: 0;
-    color: var(--eac-muted);
-    display: inline-flex;
-    justify-content: center;
-    margin-inline-start: 0.4rem;
-    /* 24px is the smallest a target may be. */
-    min-height: 24px;
-    min-width: 24px;
-    padding: 0;
-    /* `middle` aligns to the baseline plus half the x-height, which sits a
-       little below the line's own middle -- measured, 1.4px at this size. The
-       nudge closes that and is written in em, so it scales with the text
-       instead of drifting the moment the size changes. */
-    position: relative;
-    top: -0.09em;
-    vertical-align: middle;
-}
-
-.elediaai-chat-privacylink:hover,
-.elediaai-chat-privacylink:focus-visible {
-    color: var(--eac-accent);
-}
-
-/* Standing alone -- no welcome message above it -- the shield carries its
-   name. Beside a sentence the symbol is enough, because the sentence gives it
-   its place; under a greeting, on its own, it would be an unexplained mark.
-   It is a quiet line, not a button: the primary action on this page is the
-   field below, and a second filled control beside it would compete. */
-.elediaai-chat-privacylink--named {
-    font-size: var(--font-size-small);
-    gap: 0.35rem;
-    margin-inline-start: 0;
-    /* The vertical nudge above centres a lone symbol against its line. With a
-       label the symbol is a flex item and already centred, so the nudge would
-       push both off it. */
-    position: static;
-    top: auto;
-}
-
-/* No sentence to sit under, so the row supplies the distance the subline
-   would otherwise have carried. */
-.elediaai-chat-hero-sub--bare {
-    margin-top: 0.35rem;
-}
-
-/* Unavailable notice in place of a floating launcher (portalled to <body>). */
-.elediaai-chat-unavailable.elediaai-chat-unavailable--floating {
-    position: fixed;
-    right: var(--eac-fab-right, 2rem);
-    bottom: var(--eac-fab-bottom, 5.5rem);
-    z-index: 1030;
-    max-width: min(20rem, calc(100vw - 2rem));
-    margin: 0;
-    padding: .75rem 1rem;
-    border: 1px solid var(--eai-line);
-    border-radius: var(--eai-radius);
-    background-color: var(--eai-surface);
-    box-shadow: var(--eai-shadow-raised);
-}
-
-/* Bildschirmfotos der Hilfeseite: mit doppelter Pixeldichte aufgenommen, also
-   nie breiter als der Text, und als Bild vom Text abgesetzt. */
-.path-block-elediaai_tutor .eat-help-doc img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-    margin: 1rem 0;
-    border: 1px solid var(--eai-line);
-    border-radius: var(--eai-radius-sm);
+/* Accent as text (Ticket 305, lehren 29). The block above uses --lh-primary, the
+   accent *fill*, for text too: the shell title "Tutor" stood at 2.6:1 on
+   white, the current tab and the counters at 3:1. Text takes
+   --eai-accent-text, the suite's tone for accent text, measured for 4.5:1 in
+   both modes; fills, borders and the buttons on the fill stay as they are.
+   Same selectors as above, later in the file, so no extra weight is needed. */
+.lh-plugin-shell .lh-plugin-header__name,
+.lh-plugin-shell .lh-plugin-header__action,
+.lh-plugin-shell .lh-plugin-header__action--current,
+.lh-plugin-shell .lh-plugin-header__actionbar-item:hover,
+.lh-plugin-shell .lh-plugin-infobar__progress-count,
+.lh-plugin-shell .lh-btn-ghost {
+    color: var(--eai-accent-text);
 }

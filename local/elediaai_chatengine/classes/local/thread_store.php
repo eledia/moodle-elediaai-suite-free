@@ -192,6 +192,38 @@ class thread_store {
     }
 
     /**
+     * A thread of the owner, and only if it belongs to this placement and instance.
+     *
+     * {@see owned()} answers "is it yours?", which is enough where nothing
+     * depends on where the thread lives. A turn or a history read does: a
+     * thread named by id from another surface would carry that surface's
+     * conversation into this one -- an Elli conversation handed in for
+     * grading stayed writable through any other chat activity (#308).
+     *
+     * @param int $threadid The thread id.
+     * @param string $placement Frankenstyle component of the calling placement.
+     * @param int $instanceid The calling placement's instance id.
+     * @param int $userid The owner, or 0 for a guest.
+     * @param string|null $guestkey Guest identifier when userid is 0.
+     * @return \stdClass|null The thread, or null when it is not the owner's or not this placement's.
+     */
+    public static function owned_in(
+        int $threadid,
+        string $placement,
+        int $instanceid,
+        int $userid,
+        ?string $guestkey = null
+    ): ?\stdClass {
+        $thread = self::owned($threadid, $userid, $guestkey);
+        if ($thread === null) {
+            return null;
+        }
+        $here = (string) $thread->placement === $placement && (int) $thread->instanceid === $instanceid;
+
+        return $here ? $thread : null;
+    }
+
+    /**
      * An owner's threads in one placement, most recent first.
      *
      * @param string $placement Frankenstyle component of the placement.
@@ -276,7 +308,10 @@ class thread_store {
                 (string) $row->content,
                 $row->sources !== null ? (array) json_decode((string) $row->sources, true) : [],
                 (int) $row->timecreated,
-                $row->origin !== null ? (string) $row->origin : ''
+                $row->origin !== null ? (string) $row->origin : '',
+                (int) $row->id,
+                !empty($row->aborted),
+                isset($row->requestid) && $row->requestid !== '' ? (string) $row->requestid : null
             ),
             array_values($rows)
         );
@@ -296,6 +331,9 @@ class thread_store {
      * @param string $content The turn text.
      * @param array $sources Citations, for an assistant turn.
      * @param string $origin Where an assistant turn came from, '' for a user turn.
+     * @param bool $aborted Whether the person stopped this answer while it was produced (feat10).
+     * @param string|null $requestid The X-Request-ID of the request that produced an assistant
+     *        turn (ai_suite#192), so a rating can name the answer at the backend; null otherwise.
      * @return int The new message id.
      * @throws \coding_exception On an unknown role.
      */
@@ -304,7 +342,9 @@ class thread_store {
         string $role,
         string $content,
         array $sources = [],
-        string $origin = ''
+        string $origin = '',
+        bool $aborted = false,
+        ?string $requestid = null
     ): int {
         global $DB;
 
@@ -318,6 +358,8 @@ class thread_store {
             'content' => $content,
             'sources' => $sources === [] ? null : json_encode(array_values($sources)),
             'origin' => $origin === '' ? null : $origin,
+            'aborted' => $aborted ? 1 : 0,
+            'requestid' => $requestid === null || $requestid === '' ? null : $requestid,
             'timecreated' => time(),
         ]);
     }
@@ -333,6 +375,46 @@ class thread_store {
         global $DB;
 
         $DB->set_field(self::THREAD_TABLE, 'convkey', $convkey, ['id' => $threadid]);
+    }
+
+    /**
+     * Set or remove a thread's title.
+     *
+     * Stored as plain text: tags are removed, surrounding white space is
+     * trimmed and the result is cut to 255 characters (the column). What is
+     * left empty removes the title.
+     *
+     * @param int $threadid The thread id.
+     * @param string|null $title The title, or null/'' to remove it.
+     * @return void
+     */
+    public static function set_title(int $threadid, ?string $title): void {
+        global $DB;
+
+        $clean = trim(clean_param((string) $title, PARAM_TEXT));
+        $clean = $clean === '' ? null : \core_text::substr($clean, 0, 255);
+        $DB->set_field(self::THREAD_TABLE, 'title', $clean, ['id' => $threadid]);
+    }
+
+    /**
+     * The first question asked in a thread, '' when it has none.
+     *
+     * @param int $threadid The thread id.
+     * @return string The question as stored.
+     */
+    public static function first_question(int $threadid): string {
+        global $DB;
+
+        $rows = $DB->get_records(
+            self::MESSAGE_TABLE,
+            ['threadid' => $threadid, 'role' => message::ROLE_USER],
+            'timecreated ASC, id ASC',
+            'id, content',
+            0,
+            1
+        );
+
+        return $rows === [] ? '' : (string) reset($rows)->content;
     }
 
     /**

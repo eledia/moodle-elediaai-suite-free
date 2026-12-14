@@ -25,6 +25,7 @@ use core_external\external_single_structure;
 use core_external\external_value;
 use local_elediaai_chatengine\chat_service;
 use local_elediaai_chatengine\local\hints;
+use local_elediaai_chatengine\local\turn_abort;
 use local_elediaai_chatengine\placement\registry;
 
 /**
@@ -50,7 +51,8 @@ class send_message extends external_api {
      *
      * The order matters. Moodle hands the validated parameters to
      * {@see self::execute()} positionally, so every name declared here has to
-     * appear in that signature in this order.
+     * appear in that signature in this order. `turnkey` (feat10) comes after
+     * the hints and stays last; a parameter added later goes behind it.
      *
      * @return external_function_parameters
      */
@@ -66,7 +68,15 @@ class send_message extends external_api {
                 VALUE_DEFAULT,
                 false
             ),
-        ], hints::parameters()));
+        ], hints::parameters(), [
+            'turnkey' => new external_value(
+                PARAM_ALPHANUMEXT,
+                'Key the client chose for this turn, so the person can stop it through abort_turn; '
+                    . 'at most ' . turn_abort::MAX_LENGTH . ' characters, empty for a turn that cannot be stopped',
+                VALUE_DEFAULT,
+                ''
+            ),
+        ]));
     }
 
     /**
@@ -80,6 +90,10 @@ class send_message extends external_api {
      * @param string $answerstyle Pedagogical answer style asked for, or ''.
      * @param string $intent Routing hint asked for, or ''.
      * @param string $pendingdecision Answer to a confirmation card, or ''.
+     * @param int $activity Course module the turn is about, 0 for none; the placement checks it.
+     * @param string $followup Kind of follow-up from the answer actions, or ''.
+     * @param string $flow Step of a learning flow, or ''.
+     * @param string $turnkey Key the client chose for this turn so it can be stopped, or ''.
      * @return array The render-ready answer.
      */
     public static function execute(
@@ -90,7 +104,11 @@ class send_message extends external_api {
         bool $newthread = false,
         string $answerstyle = '',
         string $intent = '',
-        string $pendingdecision = ''
+        string $pendingdecision = '',
+        int $activity = 0,
+        string $followup = '',
+        string $flow = '',
+        string $turnkey = ''
     ): array {
         global $USER;
 
@@ -103,6 +121,10 @@ class send_message extends external_api {
             'answerstyle' => $answerstyle,
             'intent' => $intent,
             'pendingdecision' => $pendingdecision,
+            'activity' => $activity,
+            'followup' => $followup,
+            'flow' => $flow,
+            'turnkey' => $turnkey,
         ]);
 
         $placement = registry::require_placement((string) $params['component']);
@@ -113,7 +135,16 @@ class send_message extends external_api {
         // them against its vocabulary and the placement has the last word.
         $clienthints = [];
         foreach (hints::names() as $name) {
-            $clienthints[$name] = (string) $params[$name];
+            $clienthints[$name] = $params[$name];
+        }
+
+        // A turn the person can stop has to let the request that stops it in:
+        // with the session locked, abort_turn would wait for this very turn to
+        // end. Nothing below writes the session (the streamed path closes it
+        // the same way); a turn without a key keeps its lock as before.
+        $turnkey = turn_abort::normalise((string) $params['turnkey']);
+        if ($turnkey !== '') {
+            \core\session\manager::write_close();
         }
 
         $result = chat_service::send(
@@ -128,6 +159,7 @@ class send_message extends external_api {
             null,
             $clienthints,
             !empty($params['newthread']),
+            $turnkey,
         );
 
         return [
@@ -144,6 +176,8 @@ class send_message extends external_api {
             'origin' => $result['origin'],
             'iserror' => $result['iserror'],
             'aigenerated' => !empty($result['aigenerated']),
+            'messageid' => (int) ($result['messageid'] ?? 0),
+            'aborted' => !empty($result['aborted']),
         ];
     }
 
@@ -167,6 +201,18 @@ class send_message extends external_api {
             'origin' => new external_value(PARAM_ALPHA, 'grounded or general'),
             'iserror' => new external_value(PARAM_BOOL, 'Whether the backend reported a tool-level error'),
             'aigenerated' => new external_value(PARAM_BOOL, 'Whether the answer is the output of a generative model', VALUE_DEFAULT, false),
+            'messageid' => new external_value(
+                PARAM_INT,
+                'Stable id of the stored answer, the same load_history reports; 0 when no answer was stored',
+                VALUE_DEFAULT,
+                0
+            ),
+            'aborted' => new external_value(
+                PARAM_BOOL,
+                'Whether the person stopped the answer; it was stored with what had arrived',
+                VALUE_DEFAULT,
+                false
+            ),
         ]);
     }
 }

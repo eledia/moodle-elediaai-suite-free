@@ -23,6 +23,9 @@ use core\event\base;
 /**
  * Event fired when a conversation is cleared/deleted by its owner.
  *
+ * Triggered by block_elediaai_tutor_delete_conversation once the chat engine
+ * deleted (or emptied) the conversation; the object is its thread id.
+ *
  * @package     block_elediaai_tutor
  * @author      Christopher Reimann <christopher.reimann@eledia.de>
  * @copyright   2026 eLeDia GmbH, Berlin
@@ -30,6 +33,8 @@ use core\event\base;
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class conversation_cleared extends base {
+    use \block_elediaai_tutor\local\event_without_text;
+
     /**
      * Initialise event data.
      *
@@ -38,7 +43,7 @@ class conversation_cleared extends base {
     protected function init(): void {
         $this->data['crud'] = 'd';
         $this->data['edulevel'] = self::LEVEL_OTHER;
-        $this->data['objecttable'] = 'block_elediaai_tutor_conv';
+        $this->data['objecttable'] = 'local_elediaai_chateng_thread';
     }
 
     /**
@@ -67,6 +72,7 @@ class conversation_cleared extends base {
      */
     protected function validate_data(): void {
         parent::validate_data();
+        $this->refuse_text_in_other();
         if (empty($this->relateduserid)) {
             throw new \coding_exception('conversation_cleared event requires relateduserid');
         }

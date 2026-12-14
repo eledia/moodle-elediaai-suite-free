@@ -33,6 +33,7 @@
 function xmldb_block_elediaai_tutor_upgrade(int $oldversion): bool {
     global $DB;
     $dbman = $DB->get_manager();
+    require_once(__DIR__ . '/upgradelib.php');
 
     if ($oldversion < 2026061102) {
         // Question analytics log (opt-in; see classes/local/question_log.php).
@@ -377,10 +378,56 @@ function xmldb_block_elediaai_tutor_upgrade(int $oldversion): bool {
         // den Wert, geloescht wird nach local_elediaai_core/turn_retentiondays
         // (ai_suite#251). Ein abweichender Wert geht an den Kern, wenn er
         // kuerzer ist als dessen Frist; die Tutor-Einstellung entfaellt.
-        require_once(__DIR__ . '/upgradelib.php');
         block_elediaai_tutor_retire_analytics_retention();
 
         upgrade_block_savepoint(true, 2026112500, 'elediaai_tutor');
+    }
+
+    if ($oldversion < 2026112805) {
+        // Die Tutor-Startseite home.php ist entfernt (ai_suite#305). Wer sie
+        // als Startseite gewaehlt hatte -- die Website oder einzelne Nutzer --,
+        // kaeme nach dem Anmelden auf eine 404. Die Website faellt auf das
+        // Dashboard zurueck, die Nutzereinstellung wird geloescht.
+        \block_elediaai_tutor\local\homepage_cleanup::run();
+
+        upgrade_block_savepoint(true, 2026112805, 'elediaai_tutor');
+    }
+
+    if ($oldversion < 2026112909) {
+        // Pseudonyme Nutzungsmessung (task33, feat12.AC03/AC04): keine
+        // Nutzer-ID, keine Uhrzeit genauer als der Tag.
+        block_elediaai_tutor_create_usage_table();
+
+        upgrade_block_savepoint(true, 2026112909, 'elediaai_tutor');
+    }
+
+    if ($oldversion < 2026113014) {
+        // Rueckmeldung je Antwort (task45, feat14.AC07-AC09): eine je Person
+        // und Antwort, adressiert ueber die Nachrichten-Kennung der Engine.
+        block_elediaai_tutor_create_feedback_table();
+
+        upgrade_block_savepoint(true, 2026113014, 'elediaai_tutor');
+    }
+
+    if ($oldversion < 2026113027) {
+        // Pilot proaktive Hinweise (task58, feat16): ein Eintrag je
+        // verschickten Hinweis, ohne Mitteilungstext; Grundlage fuer
+        // "nie zweimal", die Wochen-Grenzen und die Auswertung je Anlass.
+        block_elediaai_tutor_create_nudgelog_table();
+
+        upgrade_block_savepoint(true, 2026113027, 'elediaai_tutor');
+    }
+
+    if ($oldversion < 2026120103) {
+        // Zusammenfuehrung der Linien 1.1.x (52) und 1.2.0: 1.1.5 traegt die
+        // Version 2026120102 und liegt damit ueber den Schritten 2026112909,
+        // 2026113014 und 2026113027. Auf einer Website mit 1.1.5 liefen sie nie;
+        // die Tabellen entstehen hier, falls sie fehlen (wiederholbar).
+        block_elediaai_tutor_create_usage_table();
+        block_elediaai_tutor_create_feedback_table();
+        block_elediaai_tutor_create_nudgelog_table();
+
+        upgrade_block_savepoint(true, 2026120103, 'elediaai_tutor');
     }
 
     return true;

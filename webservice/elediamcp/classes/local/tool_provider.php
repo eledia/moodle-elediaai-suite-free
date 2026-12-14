@@ -23,6 +23,7 @@ use core_external\external_description;
 use core_external\external_multiple_structure;
 use core_external\external_single_structure;
 use core_external\external_value;
+use webservice_elediamcp\local\ai\question_banks;
 use webservice_elediamcp\local\ai\registry;
 
 /**
@@ -60,6 +61,7 @@ class tool_provider {
         'moodle_create_user',
         'moodle_me',
         'moodle_verify_user_context',
+        'moodle_plugin_docs',
         'moodle_my_courses',
         'moodle_course_contents',
         'moodle_get_resource',
@@ -112,6 +114,8 @@ class tool_provider {
         'moodle_message_course_students' => [
             'anywhere' => ['moodle/course:bulkmessaging', 'moodle/course:viewparticipants'],
         ],
+        'moodle_quiz_create' => ['anywhere' => [question_banks::TOOL_CAPABILITY, 'moodle/course:manageactivities']],
+        'moodle_questions_search' => ['anywhere' => [question_banks::TOOL_CAPABILITY]],
         'moodle_generate_questions' => ['anywhere' => ['local/elediaai_questiongen:use', 'moodle/question:add']],
         'moodle_generate_h5p' => ['anywhere' => ['local/elediaai_h5pauthor:use']],
     ];

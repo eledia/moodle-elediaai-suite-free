@@ -48,6 +48,9 @@ class message {
      * @param array $sources Citations for an assistant turn, each with title/url.
      * @param int $timecreated When the turn was recorded, 0 when not persisted yet.
      * @param string $origin Where an assistant turn came from, '' when not recorded.
+     * @param int $id The stored row id (local_elediaai_chateng_msg.id), 0 when not persisted yet.
+     * @param bool $aborted Whether the person stopped this answer while it was being produced.
+     * @param string|null $requestid The X-Request-ID of the request that produced an assistant turn.
      */
     public function __construct(
         /** @var string One of the ROLE_* constants. */
@@ -66,6 +69,25 @@ class message {
          * rather than a wrong one.
          */
         public readonly string $origin = '',
+        /**
+         * @var int The row id in local_elediaai_chateng_msg, 0 for a turn not
+         * stored yet. This is the stable message id a client receives with a
+         * fresh, a streamed and a restored answer alike (feat10).
+         */
+        public readonly int $id = 0,
+        /**
+         * @var bool Whether the person stopped this answer while it was
+         * being produced (feat10); the content is then the text received up
+         * to that moment. False for every other turn.
+         */
+        public readonly bool $aborted = false,
+        /**
+         * @var string|null The X-Request-ID of the tutor_chat request that
+         * produced this answer (ai_suite#192): what a rating names at the
+         * agent. Null for user turns, for backends not asked over HTTP and
+         * for answers stored before the id was kept.
+         */
+        public readonly ?string $requestid = null,
     ) {
     }
 

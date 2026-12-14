@@ -72,6 +72,9 @@ class mcp_client {
     /** @var int Request timeout in seconds. */
     private int $timeout;
 
+    /** @var string|null The X-Request-ID of the last chat request sent, null before the first. */
+    private ?string $lastrequestid = null;
+
     /**
      * Constructor.
      *
@@ -159,10 +162,18 @@ class mcp_client {
      *                            'action' asks the server to skip knowledge-base
      *                            retrieval (Moodle tools + LLM only); null/empty
      *                            omits the argument (server default: auto).
+     * @param string|null $pendingdecision Answer to a confirmation card ('confirm'|'decline'), or null.
+     * @param callable|null $ondelta Streaming callback, or null for a buffered call.
+     * @param string|null $searchcourseids The search scope, comma-separated course ids.
+     * @param array $hintarguments Further optional hints, wire name => value, as
+     *                             {@see hints::backend_arguments()} builds them
+     *                             (feat10: activity_cmid, followup, flow).
      * @return array{
      *     answer: string, conversation_id: ?string, sources: array, topic: ?string,
      *     answer_origin: string, confirmation: ?array, iserror: bool,
-     *     prompttokens: ?int, completiontokens: ?int, modelname: string, modelprovider: string
+     *     prompttokens: ?int, completiontokens: ?int, modelname: string, modelprovider: string,
+     *     backgroundprompttokens: ?int, backgroundcompletiontokens: ?int, requestid: ?string,
+     *     embeddingtokens: ?int, backgroundembeddingtokens: ?int
      * }
      * @throws adapter_exception On transport or protocol failure.
      */
@@ -183,7 +194,8 @@ class mcp_client {
         ?string $intent = null,
         ?string $pendingdecision = null,
         ?callable $ondelta = null,
-        ?string $searchcourseids = null
+        ?string $searchcourseids = null,
+        array $hintarguments = []
     ): array {
         $arguments = [
             'system_url' => $systemurl,
@@ -241,9 +253,45 @@ class mcp_client {
         if ($intent !== null && $intent !== '' && $intent !== 'auto') {
             $arguments['intent'] = $intent;
         }
+        // The optional hints of feat10 (activity_cmid, followup, flow), already
+        // checked and named by hints::backend_arguments(). A server that does
+        // not read them answers as before (rag_server_spec A.1).
+        foreach ($hintarguments as $name => $value) {
+            if (!array_key_exists($name, $arguments)) {
+                $arguments[$name] = $value;
+            }
+        }
 
         $result = $this->call_tool($toolname, $arguments, $ondelta);
-        return self::normalise_tool_result($result);
+        // The id of exactly this request: a retry is a new request with a new
+        // id, and the answer that is kept has to carry the id it came with
+        // (rag_server_spec A.8, B.1).
+        return self::normalise_tool_result($result) + ['requestid' => $this->lastrequestid];
+    }
+
+    /**
+     * The X-Request-ID of the last chat request this client sent.
+     *
+     * Set before the request leaves, so it is also known when the request
+     * ends early: a turn the person stopped (feat10) is kept and can be rated
+     * like any other answer (ai_suite#192).
+     *
+     * @return string|null 32 lowercase hex characters, or null before the first chat request.
+     */
+    public function last_request_id(): ?string {
+        return $this->lastrequestid;
+    }
+
+    /**
+     * A fresh request id: 32 lowercase hex characters (rag_server_spec B.1).
+     *
+     * The agent uses an id in exactly this format verbatim as the trace id of
+     * the turn, which is what lets a rating find the answer it is about later.
+     *
+     * @return string
+     */
+    public static function new_request_id(): string {
+        return bin2hex(random_bytes(16));
     }
 
     /**
@@ -458,6 +506,7 @@ class mcp_client {
      *
      * @param string $toolname Tool name.
      * @param array $arguments Tool arguments.
+     * @param callable|null $ondelta Streaming callback, or null for a buffered call.
      * @return array The {@code result} member of the JSON-RPC response.
      * @throws adapter_exception On any transport or protocol error.
      */
@@ -480,6 +529,12 @@ class mcp_client {
             'Accept: ' . ($ondelta !== null ? 'application/json, text/event-stream' : 'application/json'),
             'MCP-Protocol-Version: ' . self::MCP_PROTOCOL_VERSION,
         ];
+        // Every tutor_chat request is named by an id of its own (ai_suite#192,
+        // rag_server_spec B.1), kept with the answer so a rating can name it.
+        if ($toolname === connection::TOOLS['chat']) {
+            $this->lastrequestid = self::new_request_id();
+            $headers[] = 'X-Request-ID: ' . $this->lastrequestid;
+        }
         $headers = array_merge($headers, $this->authheaders);
 
         $body = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
@@ -726,7 +781,9 @@ class mcp_client {
      * @return array{
      *     answer: string, conversation_id: ?string, sources: array, topic: ?string,
      *     answer_origin: string, confirmation: ?array, iserror: bool,
-     *     prompttokens: ?int, completiontokens: ?int, modelname: string, modelprovider: string
+     *     prompttokens: ?int, completiontokens: ?int, modelname: string, modelprovider: string,
+     *     backgroundprompttokens: ?int, backgroundcompletiontokens: ?int,
+     *     embeddingtokens: ?int, backgroundembeddingtokens: ?int
      * }
      */
     public static function normalise_tool_result(array $result): array {
@@ -750,6 +807,10 @@ class mcp_client {
         $confirmation = null;
         $prompttokens = null;
         $completiontokens = null;
+        $backgroundprompttokens = null;
+        $backgroundcompletiontokens = null;
+        $embeddingtokens = null;
+        $backgroundembeddingtokens = null;
         $model = ['name' => '', 'provider' => ''];
 
         if (is_array($payload)) {
@@ -805,7 +866,18 @@ class mcp_client {
             $usage = is_array($payload['usage'] ?? null) ? $payload['usage'] : $payload;
             $prompttokens = self::first_int($usage, ['prompt_tokens', 'prompttokens', 'input_tokens', 'inputtokens']);
             $completiontokens = self::first_int($usage, ['completion_tokens', 'completiontokens', 'output_tokens', 'outputtokens']);
+            // Tokens sent to an embedding model, reported apart from the prompt
+            // (ai_suite#225, rag_server_spec A.1): the fields do not overlap.
+            $embeddingtokens = self::first_int($usage, ['embedding_tokens']);
             $model = self::normalise_model($payload['model'] ?? null);
+            // Tokens of model calls the server made after earlier answers
+            // (ai_suite#225, rag_server_spec A.1 "Reporting background token
+            // usage"). Its own field, never mixed into the turn's usage.
+            if (is_array($payload['background_usage'] ?? null)) {
+                $backgroundprompttokens = self::first_int($payload['background_usage'], ['prompt_tokens']);
+                $backgroundcompletiontokens = self::first_int($payload['background_usage'], ['completion_tokens']);
+                $backgroundembeddingtokens = self::first_int($payload['background_usage'], ['embedding_tokens']);
+            }
         }
 
         if ($answer === '') {
@@ -834,6 +906,10 @@ class mcp_client {
             'completiontokens' => $completiontokens,
             'modelname' => $model['name'],
             'modelprovider' => $model['provider'],
+            'backgroundprompttokens' => $backgroundprompttokens,
+            'backgroundcompletiontokens' => $backgroundcompletiontokens,
+            'embeddingtokens' => $embeddingtokens,
+            'backgroundembeddingtokens' => $backgroundembeddingtokens,
         ];
     }
 

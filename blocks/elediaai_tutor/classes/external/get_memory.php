@@ -66,6 +66,7 @@ class get_memory extends external_api {
         require_login();
         self::validate_context($context);
         require_capability('block/elediaai_tutor:use', $context);
+        \block_elediaai_tutor\local\suite_switch::require_on();
 
         return ltm::fetch((int) $USER->id, $context);
     }

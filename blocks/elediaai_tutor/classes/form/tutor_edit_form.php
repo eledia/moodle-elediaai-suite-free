@@ -106,6 +106,7 @@ class tutor_edit_form extends moodleform {
             $keys = array_filter(
                 registry::group_keys($group),
                 static fn(string $k): bool => registry::is_available($k) && registry::get($k)['type'] !== 'file'
+                    && registry::in_profile($k)
             );
             if (empty($keys)) {
                 continue;

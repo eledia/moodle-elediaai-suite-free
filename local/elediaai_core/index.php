@@ -29,8 +29,8 @@
 require_once(__DIR__ . '/../../config.php');
 
 use local_elediaai_core\feature\registry;
+use local_elediaai_core\local\feature_switch;
 use local_elediaai_core\local\launcher_access;
-use local_elediaai_core\output\component_overview;
 use local_elediaai_core\output\feature_grid;
 use local_elediaai_core\output\plugin_page;
 use local_elediaai_core\output\plugin_shell;
@@ -45,23 +45,38 @@ if (!launcher_access::can_use()) {
     throw new required_capability_exception($context, launcher_access::CAPABILITY, 'nopermissions', '');
 }
 
-// Suche und Zielgruppe reisen ueber GET, damit ein gefilterter Blick sich
-// verschicken und mit einem Lesezeichen versehen laesst -- und damit die Seite
-// ohne JavaScript vollstaendig bedienbar bleibt.
+// Die Suche reist ueber GET, damit ein gefilterter Blick sich verschicken und
+// mit einem Lesezeichen versehen laesst -- und damit die Seite ohne
+// JavaScript vollstaendig bedienbar bleibt. Den Zielgruppenfilter gibt es seit
+// 27.11.2026 nicht mehr; ein alter Link mit ?audience= zeigt einfach alles.
 $query = trim(optional_param('q', '', PARAM_TEXT));
-$audience = optional_param('audience', '', PARAM_ALPHA);
 
 $urlparams = [];
 if ($query !== '') {
     $urlparams['q'] = $query;
 }
-if ($audience !== '') {
-    $urlparams['audience'] = $audience;
-}
 $url = new moodle_url('/local/elediaai_core/index.php', $urlparams);
 
 $PAGE->set_url($url);
 $PAGE->set_context($context);
+
+// Der Schalter auf der Kachel, ohne JavaScript: ein Formular postet die
+// Funktion und den Zustand, auf den sie gehen soll. Nur ueber POST -- ein
+// Link, der etwas abschaltet, liesse sich unterschieben. Die Pruefungen selbst
+// stehen in feature_switch::set(), dieselben wie fuer die External Function.
+$switchfeature = optional_param('feature', '', PARAM_ALPHANUMEXT);
+if ($switchfeature !== '' && data_submitted()) {
+    require_sesskey();
+    require_capability(feature_switch::CAPABILITY, $context);
+    $now = feature_switch::set($switchfeature, required_param('enabled', PARAM_BOOL));
+    $name = registry::all()[$switchfeature]->name;
+    redirect(
+        $url,
+        get_string($now ? 'feature_switched_on' : 'feature_switched_off', 'local_elediaai_core', $name),
+        null,
+        \core\output\notification::NOTIFY_SUCCESS
+    );
+}
 // The dashboard is a full-width suite entry point, matching the tutor home
 // layout so the wide shell can use the available viewport.
 $PAGE->set_pagelayout('report');
@@ -70,8 +85,10 @@ $PAGE->set_heading('');
 
 $PAGE->requires->css('/local/elediaai_core/styles.css');
 
-// Mit den gesperrten Premium-Kacheln (#29); alle anderen Leser fragen visible().
-$features = registry::launcher();
+// Mit den gesperrten Premium-Kacheln (#29) und, fuer die Administration, mit
+// den abgeschalteten Funktionen -- ihr Schalter steht auf der Kachel. Alle
+// anderen Leser fragen visible().
+$features = registry::dashboard();
 
 $actions = plugin_shell::action_slots(
     'local_elediaai_core',
@@ -79,19 +96,6 @@ $actions = plugin_shell::action_slots(
     null,
     get_string('shell_help_label', 'local_elediaai_core')
 );
-
-// Zone-A action icon linking to the AI Tutor home, rendered next to Help.
-// Guarded so it only appears when the eLeDia.ai Tutor block is installed.
-if (file_exists($CFG->dirroot . '/blocks/elediaai_tutor/home.php')) {
-    $actions['headeractionicons'] = [
-        [
-            'url' => (new moodle_url('/blocks/elediaai_tutor/home.php'))->out(false),
-            'label' => get_string('shell_aitutor_label', 'local_elediaai_core'),
-            'faicon' => 'fa-comments',
-            'modifierclass' => 'lh-plugin-header__action--aitutor',
-        ],
-    ];
-}
 
 $shell = [
     'name' => get_string('shell_name', 'local_elediaai_core'),
@@ -117,9 +121,9 @@ if (empty($features)) {
     // Die Bedienelemente stehen auch dann da, wenn gerade nichts durchkommt --
     // sonst waere die Suche, die zu null Treffern gefuehrt hat, verschwunden
     // und niemand koennte sie zuruecknehmen.
-    echo feature_grid::render_controls($url, $query, $audience);
+    echo feature_grid::render_controls($url, $query);
 
-    $gezeigt = registry::narrow($features, $query, $audience);
+    $gezeigt = registry::narrow($features, $query);
 
     // Der Hinweis steht immer im Dokument und ist nur versteckt, solange etwas
     // durchkommt. Das Modul soll ihn ein- und ausblenden koennen, ohne HTML zu
@@ -142,7 +146,7 @@ if (empty($features)) {
 
     // Jede Kachel wird ausgeliefert; welche sichtbar ist, entscheidet der
     // Server fuer den ersten Aufschlag und danach der Browser.
-    echo feature_grid::render($features, ['matching' => array_keys($gezeigt)]);
+    echo feature_grid::render($features, ['matching' => array_keys($gezeigt), 'switchurl' => $url]);
 
     // Was sich ohne Seitenwechsel aendert, muss angesagt werden: eine
     // Trefferzahl, die lautlos von einundzwanzig auf drei faellt, ist fuer
@@ -155,12 +159,14 @@ if (empty($features)) {
     ]);
 
     $PAGE->requires->js_call_amd('local_elediaai_core/feature_filter', 'init');
+    if (feature_switch::can_switch()) {
+        $PAGE->requires->js_call_amd('local_elediaai_core/feature_switch', 'init');
+    }
 }
 
-// Versionen und Schalter je Plugin -- nur fuer die Administration, und als
-// Tabelle statt als Kacheln: eine Kachel steht fuer eine Funktion, die jemand
-// oeffnet oder benutzt, nicht fuer ein Plugin (siehe component_overview).
-echo component_overview::render();
+// Die Tabelle der installierten Komponenten stand bis 1.4.6 hier. Release und
+// Version stehen jetzt auf der Kachel, die Tabelle auf der Entwicklerseite
+// (developer.php).
 
 plugin_shell::content_close();
 plugin_page::close();

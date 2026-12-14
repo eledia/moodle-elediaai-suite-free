@@ -46,6 +46,8 @@ $message = required_param('message', PARAM_RAW);
 $instanceid = optional_param('instanceid', 0, PARAM_INT);
 $threadid = optional_param('threadid', 0, PARAM_INT);
 $newthread = optional_param('newthread', 0, PARAM_BOOL);
+// The key the panel chose for this turn, so the person can stop it (feat10).
+$turnkey = optional_param('turnkey', '', PARAM_ALPHANUMEXT);
 
 // The hints come from the engine's own vocabulary rather than from a list kept
 // here, so this path and the buffered endpoint cannot drift into accepting
@@ -73,5 +75,6 @@ stream_runner::run(
     $threadid > 0 ? $threadid : null,
     $clienthints,
     [],
-    $newthread
+    $newthread,
+    $turnkey
 );

@@ -205,7 +205,7 @@ final class audit_page {
 .lh-ai-audit__quickfilter.is-active {
     background: var(--eai-accent);
     border-color: var(--eai-accent);
-    color: var(--eai-fg);
+    color: var(--eai-accent-ink);
 }
 .lh-ai-audit table {
     border-collapse: collapse;

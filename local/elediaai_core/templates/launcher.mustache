@@ -2,21 +2,28 @@
     @template local_elediaai_core/launcher
 
     AI-Suite launcher trigger. Visual shape mirrors the LernHive
-    launcher. The icon opens the AI Suite overview; individual AI
-    plugins are selected on that overview page.
+    launcher. The robot opens the AI Suite overview; individual AI
+    plugins are selected on that overview page. It is the only suite
+    icon on the navigation bar (since 1.5.0).
 
     Context keys:
       title      - SR-only launcher label
       subtitle   - SR-only tagline
       url        - AI Suite overview URL
+      icon       - Inline Lucide SVG (robot), from lucide_icon::render()
+
+    Example context (json):
+    {
+        "title": "AI Suite",
+        "subtitle": "Bundled AI tools, one click away.",
+        "url": "https://example.com/local/elediaai_core/index.php",
+        "icon": "<svg viewBox=\"0 0 24 24\"></svg>"
+    }
 }}
 <section class="lh-ai-launcher" aria-labelledby="lh-ai-launcher-title">
     <a class="lh-ai-launcher__link" href="{{url}}" title="{{title}}" aria-label="{{title}}">
         <span class="lh-ai-launcher__summary-icon" aria-hidden="true">
-            {{! Lucide astroid — 4-cusp hypocycloid }}
-            <svg viewBox="0 0 24 24" focusable="false">
-                <path d="M12 22c0-5-5-10-10-10 5 0 10-5 10-10 0 5 5 10 10 10-5 0-10 5-10 10"/>
-            </svg>
+            {{{icon}}}
         </span>
         <span id="lh-ai-launcher-title" class="lh-ai-launcher__title">{{title}}</span>
         <span class="lh-ai-launcher__subtitle">{{subtitle}}</span>

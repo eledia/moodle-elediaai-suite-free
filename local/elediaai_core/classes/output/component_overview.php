@@ -33,7 +33,11 @@ use local_elediaai_core\feature\registry;
 use moodle_url;
 
 /**
- * The administrator's inventory below the dashboard tiles.
+ * The administrator's inventory of suite components, on the developer page.
+ *
+ * Until 1.4.6 it stood below the dashboard tiles. Since 1.5.0 each tile shows
+ * the release and version of its plugin to administrators, and the full
+ * inventory moved to `developer.php` ({@see developer_page::components()}).
  *
  * Deliberately not a tile per component. A tile stands for a feature -- a
  * place somebody opens or a capability somebody uses in a course -- and
@@ -201,17 +205,19 @@ final class component_overview {
 
         $switches = new moodle_url('/admin/settings.php', ['section' => 'local_elediaai_core_audit']);
 
+        // Gestaltet als Abschnitt der Entwicklerseite (lh-dev__*), auf der die
+        // Tabelle seit 1.5.0 steht.
         return html_writer::tag(
             'section',
             html_writer::tag('h2', get_string('components_heading', 'local_elediaai_core'), [
                 'id' => 'lh-ai-suite-components-heading',
-                'class' => 'h4 mt-5',
+                'class' => 'lh-dev__heading',
             ]) .
-            html_writer::tag('p', get_string('components_intro', 'local_elediaai_core')) .
+            html_writer::tag('p', get_string('components_intro', 'local_elediaai_core'), ['class' => 'lh-dev__intro']) .
             html_writer::table($table) .
             html_writer::link($switches, get_string('components_switches', 'local_elediaai_core')),
             [
-                'class' => 'lh-ai-suite-components',
+                'class' => 'lh-dev__section lh-ai-suite-components',
                 'aria-labelledby' => 'lh-ai-suite-components-heading',
                 'data-region' => 'suite-components',
             ]

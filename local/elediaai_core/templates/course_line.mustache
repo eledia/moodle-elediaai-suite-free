@@ -1,0 +1,117 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_elediaai_core/course_line
+
+    The line: every step of the course as a dot, grouped by chapter, the
+    groups joined by dotted connectors. Each dot is a link with an accessible
+    name; steps without a target (a text and media area) are dots without a
+    link. Optional chapter names below the dots, optional halo on the step
+    whose page is open (isviewing, announced as the current page). Since 1.6.2
+    a chapter can be marked as the one whose page is open (chapter isviewing):
+    class eai-line__chapter--viewing, its name announced as the current page.
+    Since 1.8.4 the labelled line always stands in one row. Three states,
+    chosen by container queries against widths the server estimates
+    (modeclasses, eai-line--full-NN and eai-line--focus-NN, NN in rem):
+    full (every chapter with its dots and its name below), focus (the focus
+    chapter in full, every other chapter one dot) and, below both, compact
+    (every chapter one dot, the focus chapter with its name below). The name
+    link carries the chapter name and state as aria-label and title
+    (chapterlabel), so a chapter shown as a dot stays named. Since 1.8.5 the
+    focus chapter carries its place in the line (at, 0 to 1, as the custom
+    property --eai-line-at) and the alignment of its name (align: start,
+    center or end), so the name stands below its dots without leaving the
+    line. A chapter without
+    steps shows an empty dot in the row of dots, its name below. Since 1.8.6
+    this empty dot stands in the line without labels (showlabels false) too,
+    and below 30rem that line shows one dot per chapter (one of its steps:
+    the open one, else the one to continue with, else the first).
+
+    Context variables required for this template:
+    * label - accessible name of the navigation
+    * showlabels - show chapter names
+    * istracked - whether states are shown
+    * modeclasses - the width classes of the labelled line, '' without labels
+    * chapters - list of {positionlabel, name, chapterlabel, url, haslink, state, iscurrent, isviewing, isfocus, at, align,
+      isintro, hidden, restricted, hassteps, steps: [{cmid, name, label, url, haslink, state, isviewing, i}]}
+      i is the stagger step of the dot when the line appears, plainname the step name as plain text for
+      local_elediaai_core/line, which fills a dot when its step is completed (since 1.12.0)
+      name is formatted HTML from format_string() and printed unescaped; label is plain text, escaped once (#298)
+
+    Example context (json):
+    {
+        "label": "Path through the course",
+        "showlabels": true,
+        "istracked": true,
+        "haschapters": true,
+        "modeclasses": "eai-line--focus-24 eai-line--full-36",
+        "chapters": [
+            {"positionlabel": "01", "name": "Basics", "url": "#", "haslink": true, "state": "done", "chapterlabel": "01 Basics, completed", "iscurrent": false,
+             "isviewing": true, "isfocus": true, "at": "0", "align": "start", "isintro": false, "hidden": false, "restricted": false, "hassteps": true,
+             "steps": [{"cmid": 1, "name": "Greenhouse effect", "label": "Greenhouse effect, completed", "url": "#",
+                        "haslink": true, "state": "done", "isviewing": true, "i": 0}]},
+            {"positionlabel": "02", "name": "Consequences", "url": "#", "haslink": true, "state": "here", "chapterlabel": "02 Consequences, continue here", "iscurrent": true,
+             "isviewing": false, "isfocus": false, "isintro": false, "hidden": false, "restricted": false, "hassteps": true,
+             "steps": [{"cmid": 2, "name": "People and nature", "label": "People and nature, continue here", "url": "#",
+                        "haslink": true, "state": "here", "isviewing": false, "i": 1},
+                       {"cmid": 3, "name": "Glossary", "label": "Glossary, open", "url": "#",
+                        "haslink": true, "state": "open", "isviewing": false, "i": 2}]}
+        ]
+    }
+}}
+{{#haschapters}}
+<nav class="eai-line{{#showlabels}} eai-line--labelled{{/showlabels}}{{^istracked}} eai-line--untracked{{/istracked}}{{#modeclasses}} {{modeclasses}}{{/modeclasses}}" aria-label="{{label}}">
+    <ol class="eai-line__chapters">
+        {{#chapters}}
+        <li class="eai-line__chapter eai-line__chapter--{{state}}{{#isintro}} eai-line__chapter--intro{{/isintro}}{{#hidden}} eai-line__chapter--hidden{{/hidden}}{{#restricted}} eai-line__chapter--restricted{{/restricted}}{{#isviewing}} eai-line__chapter--viewing{{/isviewing}}{{#isfocus}} eai-line__chapter--focus eai-line__chapter--align-{{align}}{{/isfocus}}{{^hassteps}} eai-line__chapter--empty{{/hassteps}}"{{#isfocus}} style="--eai-line-at: {{at}}"{{/isfocus}}>
+            <div class="eai-line__group">
+                {{#hassteps}}
+                <ol class="eai-line__steps">
+                    {{#steps}}
+                    <li class="eai-line__item">
+                        {{#haslink}}
+                        <a class="eai-line__step eai-line__step--{{state}}{{#isviewing}} eai-line__step--viewing{{/isviewing}}" href="{{url}}" aria-label="{{label}}"{{#isviewing}} aria-current="page"{{/isviewing}} data-cmid="{{cmid}}"{{#plainname}} data-stepname="{{plainname}}"{{/plainname}}><span class="eai-line__dot" aria-hidden="true" style="--i: {{i}}"></span></a>
+                        {{/haslink}}
+                        {{^haslink}}
+                        <span class="eai-line__step eai-line__step--{{state}}{{#isviewing}} eai-line__step--viewing{{/isviewing}}" role="img" aria-label="{{label}}" data-cmid="{{cmid}}"{{#plainname}} data-stepname="{{plainname}}"{{/plainname}}><span class="eai-line__dot" aria-hidden="true" style="--i: {{i}}"></span></span>
+                        {{/haslink}}
+                    </li>
+                    {{/steps}}
+                </ol>
+                {{/hassteps}}
+                {{^hassteps}}
+                <span class="eai-line__steps eai-line__steps--empty" aria-hidden="true"><span class="eai-line__step"><span class="eai-line__dot"></span></span></span>
+                {{/hassteps}}
+                {{#showlabels}}
+                {{#haslink}}
+                <a class="eai-line__name" href="{{url}}" aria-label="{{chapterlabel}}" title="{{chapterlabel}}"{{#isviewing}} aria-current="page"{{/isviewing}}{{^isviewing}}{{#iscurrent}} aria-current="step"{{/iscurrent}}{{/isviewing}}><span class="eai-line__label">{{#positionlabel}}<span class="eai-line__position">{{positionlabel}}</span> {{/positionlabel}}<span class="eai-line__text">{{{name}}}</span></span></a>
+                {{/haslink}}
+                {{^haslink}}
+                <span class="eai-line__name" role="img" aria-label="{{chapterlabel}}" title="{{chapterlabel}}"><span class="eai-line__label">{{#positionlabel}}<span class="eai-line__position">{{positionlabel}}</span> {{/positionlabel}}<span class="eai-line__text">{{{name}}}</span></span></span>
+                {{/haslink}}
+                {{/showlabels}}
+            </div>
+        </li>
+        {{/chapters}}
+    </ol>
+</nav>
+{{#js}}
+require(['local_elediaai_core/line'], function(Line) {
+    Line.init();
+});
+{{/js}}
+{{/haschapters}}

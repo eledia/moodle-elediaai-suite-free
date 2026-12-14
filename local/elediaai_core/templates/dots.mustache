@@ -1,0 +1,40 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_elediaai_core/dots
+
+    A plain row of states, for chapter cards and chapter heads: filled for
+    done, ring for here, grey for open. One accessible name for the row.
+
+    Context variables required for this template:
+    * size - small | medium
+    * label - accessible name of the row
+    * dots - list of {state}
+
+    Example context (json):
+    {
+        "size": "small",
+        "label": "2 of 6 steps completed",
+        "hasdots": true,
+        "dots": [{"state": "done"}, {"state": "done"}, {"state": "here"}, {"state": "open"}, {"state": "open"}, {"state": "open"}]
+    }
+}}
+{{#hasdots}}
+<span class="eai-dots eai-dots--{{size}}" role="img" aria-label="{{label}}">
+    {{#dots}}<span class="eai-dots__dot eai-dots__dot--{{state}}"></span>{{/dots}}
+</span>
+{{/hasdots}}

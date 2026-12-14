@@ -54,7 +54,10 @@ Out of scope:
   used to bypass the role/capability model.
 - Defaults are conservative: query-string tokens off, rate limiting on,
   emergency kill switch available, Origin allow-list enforced.
-- Secrets are never stored in plaintext (only a SHA-256 correlation hash) and are
-  never written to logs or audit events.
+- The plugin's own tables never store a token, authorization code or refresh token
+  in plaintext (only a SHA-256 hash for correlation); the token value itself lives in
+  Moodle core's `external_tokens` table while the token is valid, as for every
+  Moodle web service token, and is removed on revocation. Secrets are never written
+  to logs or audit events.
 
 See [`README.md`](README.md#security-model) for the full description.

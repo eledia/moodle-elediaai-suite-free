@@ -50,12 +50,17 @@ final class feature_provider implements feature_provider_contract {
                 component: 'local_literag',
                 name: get_string('suite_feature_name', 'local_literag'),
                 description: get_string('suite_feature_desc', 'local_literag'),
-                launchurl: new moodle_url('/local/literag/help.php'),
+                // Keine eigene Werkzeugseite: LiteRAG arbeitet im Hintergrund.
+                // Bis 1.1.8 stand hier die Hilfeseite -- die Kachel oeffnete
+                // dann ein Handbuch, als waere es das Werkzeug. Die Hilfe
+                // bekommt ein eigenes Doku-Symbol auf der Kachel.
+                launchurl: null,
                 icon: 'server',
-                audience: registry::AUDIENCE_ADMIN,
+                purpose: registry::PURPOSE_MATERIAL,
                 imagename: 'feature_literag',
                 capability: 'local/literag:manage',
                 configurl: new moodle_url('/admin/settings.php', ['section' => 'local_literag']),
+                usagehint: get_string('suite_feature_usage', 'local_literag'),
                 detaildescription: get_string('suite_feature_detail', 'local_literag'),
                 keyfeatures: [
                     get_string('suite_feature_key_1', 'local_literag'),

@@ -142,6 +142,55 @@
     --eac-fab-right: 2rem;
 }
 
+/* --- Hell und dunkel ohne eingestellte Farben (ai_suite-Ticket 305). -----------
+ * Die feste Grundpalette oben bleibt, solange die Seite keinen Farbmodus
+ * kennt (Boost setzt kein data-bs-theme) oder jemand Farben eingestellt hat.
+ * Kennt die Seite einen Farbmodus (data-bs-theme, etwa theme_elediaai) und
+ * setzt weder die Website noch die Instanz eine Farbe, bekommt die Flaeche
+ * .elediaai-chat-follow (chat_panel, design::sets_colour()) und folgt den
+ * Suite-Token -- hell wie dunkel. Eingestellte Farben kommen als Inline-Stil,
+ * und mit ihnen faellt die Klasse weg: die Flaeche bleibt dann ganz so, wie
+ * sie eingestellt ist.
+ *
+ * Ueberschrieben wird die Grundpalette, nicht die --eac-* selbst; so bleiben
+ * alle Ableitungen (Blasen, Kopf, Eingabe) in Kraft. Was die Engine fest
+ * schreibt (Washes, Code, Belegt-Marke, Abdunklung, Fokus), steht hier mit
+ * eigenem Wert. Dieselbe Abbildung wie .elediaai-tutor-follow im Tutor-Block
+ * (#275); die Klasse sitzt auf Wurzel und Panel, weil das Panel beim
+ * Vergroessern nach <body> wandert. */
+:root[data-bs-theme] .elediaai-chat-follow {
+    --eac-default-accent: var(--eai-accent);
+    --eac-default-accent-dark: var(--eai-accent-hover);
+    --eac-default-brand: var(--eai-brand);
+    --eac-default-surface: var(--eai-surface);
+    --eac-default-bg: var(--eai-bg);
+    --eac-default-line: var(--eai-line);
+    --eac-default-ink: var(--eai-fg);
+    --eac-default-ink-soft: var(--eai-fg-dim);
+    --eac-default-muted: var(--eai-muted);
+    --eac-default-user-bg: var(--eai-accent-wash);
+    --eac-default-success: var(--eai-success);
+    --eac-default-danger: var(--eai-danger);
+    --eac-default-danger-wash: var(--eai-danger-wash);
+    /* Schrift auf dem Akzent sagt das Theme (E-05: dunkel auf Orange); die
+       tiefere Stufe fuer Schrift und Rahmen ist der Linkton, der in beiden
+       Modi traegt. */
+    --eac-accent-contrast: var(--eai-accent-ink);
+    --eac-accent-strong: var(--eai-accent-text);
+    --eac-assistant-bg: var(--eai-raised);
+    --eac-icon-hover: color-mix(in srgb, var(--eai-fg) 7%, transparent);
+    --eac-overlay: color-mix(in srgb, var(--eai-fg) 6%, transparent);
+    --eac-overlay-strong: color-mix(in srgb, var(--eai-fg) 4%, transparent);
+    --eac-code-bg: color-mix(in srgb, var(--eai-fg) 7%, transparent);
+    --eac-backdrop: var(--eai-scrim);
+    --eac-grounded-bg: var(--eai-sunk);
+    --eac-grounded-line: var(--eai-line);
+    --eac-tint: var(--eai-sunk);
+    /* Der abgeleitete Ring (35 % Akzent) stand im Dunkeln bei 2,58:1; der
+       Linkton haelt in beiden Modi mehr als 3:1 (WCAG 1.4.11). */
+    --eac-focus-ring: var(--eai-accent-text);
+}
+
 .elediaai-chat-root,
 .elediaai-chat-panel {
     font-family: var(--eac-font);
@@ -358,6 +407,10 @@ a.elediaai-chat-avatar:focus-visible {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
 }
 
 .elediaai-chat-presence {
@@ -468,7 +521,7 @@ a.elediaai-chat-avatar:focus-visible {
     flex-direction: column;
     max-width: 90%;
     min-width: 0;
-    animation: elediaai-chat-msg-in 0.22s ease-out both;
+    animation: elediaai-chat-msg-in var(--eai-motion-medium, 0.22s) var(--eai-ease-out, ease-out) both;
 }
 
 @keyframes elediaai-chat-msg-in {
@@ -823,17 +876,33 @@ a.elediaai-chat-avatar:focus-visible {
     font-size: var(--font-size-caption);
 }
 
+/* --- An answer the person stopped (feat10). ------------------------------ */
+.elediaai-chat-aborted {
+    margin: 0.35rem 0 0;
+    font-size: var(--font-size-caption);
+    font-style: italic;
+    color: var(--eac-muted);
+}
+
 .elediaai-chat-message-actions {
     margin-top: 0.2rem;
     display: flex;
     gap: 0.25rem;
 }
 
-/* --- Typing indicator. ------------------------------------------------- */
+/* --- Typing indicator: the tutor thinks (#270). ------------------------- */
+/* Three dots on the arc of the brand mark instead of a row that bounces
+   (mockup Bewegung.dc.html, building block 6, `eai-think`): they light up one
+   after the other, in the colour where the AI speaks. Placed on a small grid
+   (top right, middle left, bottom right) so the animation only has to scale
+   and fade them. */
 .elediaai-chat-typing .elediaai-chat-bubble {
-    display: inline-flex;
-    gap: 0.25rem;
+    display: inline-grid;
+    grid-template-columns: repeat(2, 7px);
+    grid-template-rows: repeat(3, 7px);
+    gap: 2px 3px;
     align-items: center;
+    color: var(--eai-ai, currentColor);
 }
 
 .elediaai-chat-dot {
@@ -841,29 +910,41 @@ a.elediaai-chat-avatar:focus-visible {
     height: 7px;
     border-radius: 50%;
     background: currentColor;
-    opacity: 0.4;
-    animation: elediaai-chat-bounce 1.2s infinite ease-in-out;
+    opacity: 0.25;
+    transform: scale(0.8);
+    animation: elediaai-chat-think 1.5s ease-in-out infinite;
+}
+
+.elediaai-chat-dot:nth-child(1) {
+    grid-area: 1 / 2;
 }
 
 .elediaai-chat-dot:nth-child(2) {
-    animation-delay: 0.15s;
+    grid-area: 2 / 1;
+    animation-delay: 0.2s;
 }
 
 .elediaai-chat-dot:nth-child(3) {
-    animation-delay: 0.3s;
+    grid-area: 3 / 2;
+    animation-delay: 0.4s;
 }
 
-@keyframes elediaai-chat-bounce {
+@keyframes elediaai-chat-think {
     0%,
-    60%,
     100% {
-        transform: translateY(0);
-        opacity: 0.4;
+        opacity: 0.25;
+        transform: scale(0.8);
     }
-    30% {
-        transform: translateY(-4px);
-        opacity: 0.9;
+    40% {
+        opacity: 1;
+        transform: scale(1.2);
     }
+}
+
+/* The finished answer replaces the streamed bubble in place: no second
+   arrival (chat_panel.js replaceLive). */
+.elediaai-chat-msg--settled {
+    animation: none;
 }
 
 /* --- Status live region. ----------------------------------------------- */
@@ -954,6 +1035,83 @@ a.elediaai-chat-avatar:focus-visible {
     transform: scale(0.92);
 }
 
+/* --- Stop button, shown while an answer is produced (feat10). ---------- */
+.elediaai-chat-stop {
+    flex: 0 0 auto;
+    border: 2px solid var(--eac-accent);
+    background: var(--eac-surface);
+    color: var(--eac-accent);
+    border-radius: 50%;
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.elediaai-chat-stop[hidden] {
+    display: none;
+}
+
+.elediaai-chat-stop:hover,
+.elediaai-chat-stop:focus-visible {
+    background: var(--eac-overlay);
+}
+
+.elediaai-chat-stop:focus {
+    outline: none;
+}
+
+.elediaai-chat-stop:focus-visible {
+    outline: 2px solid var(--eac-focus-ring);
+    outline-offset: 2px;
+}
+
+/* --- "New answer": the way down while the reader holds their place (feat10). */
+.elediaai-chat-jumplatest {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 1;
+    align-self: center;
+    /* Laid over the lower edge of the transcript rather than below it, so
+       showing it does not shift the composer. */
+    margin-top: -2.75rem;
+    margin-bottom: 0.75rem;
+    border: 0;
+    border-radius: var(--eai-radius-pill);
+    padding: 0.35rem 0.9rem;
+    background: var(--eac-accent);
+    color: var(--eac-accent-contrast);
+    box-shadow: var(--eac-shadow-md);
+}
+
+.elediaai-chat-jumplatest[hidden] {
+    display: none;
+}
+
+/* A transcript that grows with the page: the button stays in the view. */
+.elediaai-chat-jumplatest--page {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    z-index: var(--eac-z);
+}
+
+.elediaai-chat-jumplatest:hover,
+.elediaai-chat-jumplatest:focus-visible {
+    background: var(--eac-accent-dark);
+    color: var(--eac-accent-contrast);
+}
+
+.elediaai-chat-jumplatest:focus-visible {
+    outline: 2px solid var(--eac-focus-ring);
+    outline-offset: 2px;
+}
+
 /* --- Grounding badge (in the message meta row). ------------------------ */
 .elediaai-chat-grounding {
     display: inline-flex;
@@ -1020,6 +1178,58 @@ a.elediaai-chat-avatar:focus-visible {
 /* --- Unavailable notice. ----------------------------------------------- */
 .elediaai-chat-unavailable {
     font-size: var(--font-size-body);
+}
+
+/* --- Zielgroessen auf Touch (ai_suite-Ticket 305). ----------------------
+ * Gemessen bei 360 px auf einem Touch-Geraet: Sendeknopf 40 x 40, Eingabe
+ * 42 px hoch. Ziel sind 44 px. Wie im Theme (`_touch.scss`) haengt das an
+ * `pointer: coarse`, nicht an der Breite: ein Telefon bekommt die groesseren
+ * Ziele, ein schmales Fenster am Desktop nicht -- dort bleibt die Chatflaeche,
+ * wie sie ist. Die Kopf- und Nachrichtenknoepfe hebt das Theme ueber `.btn`
+ * schon an; hier stehen sie trotzdem, damit die Flaeche auch unter Boost oder
+ * einem anderen Theme traegt. 2.75rem = 44 px. */
+@media (pointer: coarse) {
+    .elediaai-chat-send,
+    .elediaai-chat-stop {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .elediaai-chat-jumplatest {
+        min-height: 2.75rem;
+    }
+
+    .elediaai-chat-input {
+        min-height: 2.75rem;
+    }
+
+    .elediaai-chat-iconbtn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+
+    .elediaai-chat-message-actions .btn,
+    .elediaai-chat-confirmation .btn {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+    }
+
+    /* Das Zeichen im Kopf ist ein Link, wo eine Flaeche es verlinkt (Tutor). */
+    a.elediaai-chat-avatar {
+        width: 2.75rem;
+        height: 2.75rem;
+    }
+
+    .elediaai-chat-confirmation summary,
+    .elediaai-chat-source a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+    }
 }
 
 /* --- Responsive. ------------------------------------------------------- */
@@ -1126,6 +1336,12 @@ a.elediaai-chat-avatar:focus-visible {
         animation: none;
     }
 
+    /* Standing still, the arc still says "thinking": all three dots lit. */
+    .elediaai-chat-dot {
+        opacity: 0.7;
+        transform: none;
+    }
+
     .elediaai-chat-log {
         scroll-behavior: auto;
     }
@@ -1184,4 +1400,50 @@ a.elediaai-chat-avatar:focus-visible {
  */
 .elediaai-chat-bubble p:has(.filter_mathjaxloader_equation) {
     line-height: 1.9;
+}
+
+/* --- Das Zeichen im Dunkeln (ai_suite#270). --------------------------------
+ * Das mitgelieferte Zeichen (pix/logo.png, Avatar im Kopf und an jeder
+ * Antwort, wenn eine Einbindung keinen eigenen Avatar mitgibt) hat einen
+ * schwarzen neutralen Punkt. Auf der dunklen Flaeche von
+ * .elediaai-chat-follow verschwand er (gemessen 1,2:1 in mod_aichat). Regel
+ * der Marke: der neutrale Punkt traegt die Tinte der Flaeche; im Dunkeln
+ * deshalb pix/logo-dark.png (heller Punkt, Orange unveraendert).
+ *
+ * Nur das mitgelieferte Zeichen (Adresse ueber theme/image.php, endet auf
+ * „logo“); eigene Avatare kommen ueber pluginfile.php und bleiben. Nur unter
+ * .elediaai-chat-follow: mit eingestellten Farben bleibt die Flaeche, wie sie
+ * eingestellt ist, und mit ihr das Zeichen. */
+:root[data-bs-theme="dark"] .elediaai-chat-follow img[src*="image.php"][src*="local_elediaai_chatengine"][src$="logo"] {
+    content: url([[pix:local_elediaai_chatengine|logo-dark]]);
+}
+
+/*
+ * Moodle 4.5 (Bootstrap 4) kennt die Klasse .visually-hidden nicht, dort
+ * hiesse sie .sr-only. Ohne diese Regel stuenden die Hilfstexte fuer
+ * Screenreader auf 4.5 sichtbar im Fenster. Die Werte sind die von
+ * Bootstrap 5 (helpers/_visually-hidden.scss); ab Moodle 5.0 aendert die
+ * Regel deshalb nichts. Beschraenkt auf die eigenen Bausteine.
+ */
+.elediaai-chat-root .visually-hidden,
+.elediaai-chat-panel .visually-hidden,
+.elediaai-chat-modal .visually-hidden,
+.elediaai-chat-message .visually-hidden {
+    /* !important wie im Original: Hilfstext muss jede Bausteinregel schlagen. */
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.elediaai-chat-root .visually-hidden:not(caption),
+.elediaai-chat-panel .visually-hidden:not(caption),
+.elediaai-chat-modal .visually-hidden:not(caption),
+.elediaai-chat-message .visually-hidden:not(caption) {
+    /* !important wie im Original (Tabellenbeschriftungen bleiben im Fluss). */
+    position: absolute !important;
 }

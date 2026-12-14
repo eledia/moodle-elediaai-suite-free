@@ -19,6 +19,7 @@ declare(strict_types=1);
 namespace block_elediaai_tutor\external;
 
 use block_elediaai_tutor\chatengine\placement;
+use block_elediaai_tutor\local\turn_events;
 use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_multiple_structure;
@@ -58,7 +59,7 @@ class send_message extends external_api {
      * The hints come from the engine's vocabulary rather than a list kept here,
      * so this endpoint accepts exactly what the shared one does. The order
      * matters: Moodle hands the validated parameters to {@see self::execute()}
-     * positionally.
+     * positionally, so `turnkey` comes after the hints (task35, feat10).
      *
      * @return external_function_parameters
      */
@@ -82,7 +83,14 @@ class send_message extends external_api {
                 VALUE_DEFAULT,
                 false
             ),
-        ], hints::parameters()));
+        ], hints::parameters(), [
+            'turnkey' => new external_value(
+                PARAM_ALPHANUMEXT,
+                'Key the panel sent the turn with, so the person can stop it; empty for a turn that cannot be stopped',
+                VALUE_DEFAULT,
+                ''
+            ),
+        ]));
     }
 
     /**
@@ -96,6 +104,10 @@ class send_message extends external_api {
      * @param string $answerstyle Pedagogical answer style asked for, or ''.
      * @param string $intent Routing hint asked for, or ''.
      * @param string $pendingdecision Answer to a confirmation card, or ''.
+     * @param int $activity Course module the turn is about, 0 for none; the placement checks it.
+     * @param string $followup Kind of follow-up asked for, or ''.
+     * @param string $flow Step of a learning flow, or ''.
+     * @param string $turnkey Key to stop the turn with (feat10), or ''.
      * @return array The render-ready answer.
      */
     public static function execute(
@@ -106,7 +118,11 @@ class send_message extends external_api {
         bool $newthread = false,
         string $answerstyle = '',
         string $intent = '',
-        string $pendingdecision = ''
+        string $pendingdecision = '',
+        int $activity = 0,
+        string $followup = '',
+        string $flow = '',
+        string $turnkey = ''
     ): array {
         global $USER;
 
@@ -119,6 +135,10 @@ class send_message extends external_api {
             'answerstyle' => $answerstyle,
             'intent' => $intent,
             'pendingdecision' => $pendingdecision,
+            'activity' => $activity,
+            'followup' => $followup,
+            'flow' => $flow,
+            'turnkey' => $turnkey,
         ]);
 
         $courseid = max(0, (int) $params['courseid']);
@@ -135,7 +155,7 @@ class send_message extends external_api {
         // Proven before it is believed, and given back afterwards: a static
         // that outlived the turn would configure the next one.
         try {
-            placement::use_surface((int) $params['contextid'], $courseid);
+            $surface = placement::use_surface((int) $params['contextid'], $courseid);
         } catch (\moodle_exception $e) {
             // Refused before the engine saw the turn, so the engine cannot log
             // it. Without this the customer's "Ungueltiger Kontext" of #37 had
@@ -151,6 +171,11 @@ class send_message extends external_api {
             );
             throw $e;
         }
+        // Accepted at the door: logged now, so a turn the engine refuses or the
+        // backend fails still shows as sent (feat12.AC02).
+        $blockinstanceid = turn_events::blockinstanceid($surface);
+        turn_events::message_sent($surface, $courseid, $blockinstanceid);
+        $startedat = time();
         try {
             $result = chat_service::send(
                 placement::component(),
@@ -164,10 +189,12 @@ class send_message extends external_api {
                 null,
                 $clienthints,
                 !empty($params['newthread']),
+                (string) $params['turnkey'],
             );
         } finally {
             placement::forget_surface();
         }
+        turn_events::after_turn($surface, $courseid, $blockinstanceid, (int) $USER->id, $startedat, $result);
 
         return [
             'threadid' => $result['threadid'],
@@ -183,6 +210,8 @@ class send_message extends external_api {
             'origin' => $result['origin'],
             'iserror' => $result['iserror'],
             'aigenerated' => !empty($result['aigenerated']),
+            'messageid' => (int) ($result['messageid'] ?? 0),
+            'aborted' => !empty($result['aborted']),
         ];
     }
 
@@ -209,6 +238,18 @@ class send_message extends external_api {
             'origin' => new external_value(PARAM_ALPHA, 'grounded, general or mcp'),
             'iserror' => new external_value(PARAM_BOOL, 'Whether the backend reported a tool-level error'),
             'aigenerated' => new external_value(PARAM_BOOL, 'Whether the answer is the output of a generative model', VALUE_DEFAULT, false),
+            'messageid' => new external_value(
+                PARAM_INT,
+                'Stable id of the stored answer, the same load_history reports; 0 when no answer was stored',
+                VALUE_DEFAULT,
+                0
+            ),
+            'aborted' => new external_value(
+                PARAM_BOOL,
+                'Whether the person stopped the answer; it was stored with what had arrived',
+                VALUE_DEFAULT,
+                false
+            ),
         ]);
     }
 }

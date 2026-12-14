@@ -63,7 +63,7 @@ final class shell {
     }
 
     /**
-     * Whether the user may read the plugin's help page.
+     * Whether the user may read the plugin's help (on the suite's help page).
      *
      * The help explains tokens, clients and OAuth consent, so it is written
      * for everyone who issues tokens, not only for administrators (G-05).
@@ -129,7 +129,12 @@ final class shell {
                 get_string('shell_settings_label', 'webservice_elediamcp'),
                 true
             );
-            $actions['helpurl'] = (new moodle_url('/webservice/elediamcp/help.php'))->out(false);
+            // Die Hilfe liegt auf der Hilfeseite des Kerns; der Knopf nur fuer
+            // wen sie dort lesbar ist.
+            $docs = \local_elediaai_core\local\feature_docs::class;
+            $actions['helpurl'] = $docs::can_read('webservice_elediamcp')
+                ? $docs::help_url('webservice_elediamcp')->out(false)
+                : '';
 
             $headerdata = [
                 'name' => get_string('shell_name', 'local_elediaai_core'),

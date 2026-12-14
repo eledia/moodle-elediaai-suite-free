@@ -27,8 +27,8 @@ The conversation itself is run by `local_elediaai_chatengine` (also a hard
 dependency), which in turn requires `local_elediaai_core`; core supplies the
 shared suite shell and the hourly/daily token quota.
 
-- **Release:** `1.0.22` (stable)
-- **Moodle support:** 4.5–5.2 (minimum Moodle version: 4.5)
+- **Release:** `1.2.1` (stable)
+- **Moodle support:** 4.5 to 5.2 (minimum Moodle version: 4.5)
 - **PHP support:** 8.3+
 - **Required plugins:** `local_elediaai_core`, `local_elediaai_chatengine`,
   `webservice_elediamcp` (supplies the user-scoped Moodle MCP token that every
@@ -69,9 +69,13 @@ See the consolidated documentation:
 
 ## Installation
 
-Release 1.0.22 supports Moodle 4.5 through 5.2 and PHP 8.3 or newer. Moodle
-4.2–4.4 are not supported because the block uses Moodle's Hooks API without
-legacy callback fallbacks; upgrade Moodle to 4.5 or newer before installing.
+The block runs on Moodle 4.5 to 5.2 with PHP 8.3 or newer
+(`requires 2024100700`, `supported [405, 502]`, adr12), like the rest of the
+tutor package. Release 1.2.0 required Moodle 5.2 (adr09, replaced by adr12).
+The optional premium add-on
+`local_elediaai_tutor_premium` is unchanged: it depends only on
+`local_elediaai_core`, not on the block, and the block asks for it softly
+(`classes/local/premium.php`), so it keeps its own 4.5+ metadata.
 
 1. Copy this directory to `blocks/elediaai_tutor` in your Moodle tree (the path
    must be exactly `elediaai_tutor`).
@@ -194,10 +198,10 @@ again.
 
 ## Quick test commands
 
-Paths below use the Moodle 5.1+ layout where the code lives under `public/`; on
-Moodle 4.5 and 5.0, omit that prefix. The PHPUnit suite passes on Moodle 5.2 /
-PHP 8.4 / PHPUnit 11; test metadata uses PHP attributes (`#[CoversClass]`), the
-Moodle 5.x convention.
+Paths below use the Moodle 5.2 layout where the code lives under `public/`. The PHPUnit suite passes on Moodle 5.2 /
+PHP 8.4 / PHPUnit 11 and on Moodle 4.5 / PHPUnit 9; test metadata uses PHP
+attributes (`#[CoversClass]`), the Moodle 5.x convention, and data providers
+carry the `@dataProvider` annotation as well, which is what PHPUnit 9 reads.
 
 ```bash
 # PHPUnit — initialise once (re-run after any version bump), then run the component suite.

@@ -716,21 +716,67 @@ class tutor_chat implements tool {
             'nomessage' => get_string('confirm_no', 'local_literag'),
             // Generic-card payload: what would run, its preview summary, and
             // whether the tool is annotated destructive (danger styling).
-            'summary' => self::user_facing_summary((string) ($pending['summary'] ?? '')),
+            'summary' => self::card_summary($pending),
             'destructive' => !empty($pending['destructive']),
             'tooltitle' => $tooltitles[$toolname] ?? $toolname,
         ] + (is_array($pending['outline'] ?? null) ? ['outline' => $pending['outline']] : []);
     }
 
     /**
+     * The text for the confirmation card of a pending action.
+     *
+     * The tool's `preview.card_summary` is written for the person, in their
+     * language (#198). Only without it, for example for a pending action
+     * stored before 1.1.14 or a tool that does not provide one yet, the
+     * English `summary` is shown with its agent-facing part removed (#367).
+     *
+     * @param array $pending The pending action.
+     * @return string Plain text, possibly empty.
+     */
+    private static function card_summary(array $pending): string {
+        $cardsummary = trim(clean_param((string) ($pending['cardsummary'] ?? ''), PARAM_TEXT));
+        if ($cardsummary !== '') {
+            return $cardsummary;
+        }
+        return self::user_facing_summary((string) ($pending['summary'] ?? ''));
+    }
+
+    /**
      * Strip agent-facing protocol phrases from a tool preview summary so it
      * can be shown on the learner's confirmation card.
+     *
+     * The sentence that tells the model to call again with confirm=true ends
+     * the summary in every tool, and it may quote what the user wrote
+     * (moodle_send_message: `Set confirm=true to send "<message>" to <name>.`).
+     * So the summary is cut at the start of that sentence, and quoted text is
+     * never searched for sentence ends: a full stop inside the user's message
+     * must not leave a fragment like `.." to <name>` behind (#367).
      *
      * @param string $summary Raw preview summary.
      * @return string
      */
     private static function user_facing_summary(string $summary): string {
-        $summary = (string) preg_replace('/[^.!?]*confirm\s*=\s*true[^.!?]*[.!?]/i', '', $summary);
+        // Hide quoted text behind placeholders while looking for sentences.
+        $quotes = [];
+        $masked = (string) preg_replace_callback(
+            '/"[^"]*"|\x{201C}[^\x{201D}]*\x{201D}|\x{201E}[^\x{201C}\x{201D}]*[\x{201C}\x{201D}]/u',
+            static function (array $match) use (&$quotes): string {
+                $quotes[] = $match[0];
+                return "\x01" . (count($quotes) - 1) . "\x02";
+            },
+            $summary
+        );
+        if (preg_match('/confirm\s*=\s*true/i', $masked, $match, PREG_OFFSET_CAPTURE)) {
+            $before = substr($masked, 0, $match[0][1]);
+            // The sentence starts after the last sentence end before the flag.
+            $start = preg_match('/^.*[.!?](?=\s)/s', $before, $head) ? strlen($head[0]) : 0;
+            $masked = substr($masked, 0, $start);
+        }
+        $summary = (string) preg_replace_callback(
+            '/\x01(\d+)\x02/',
+            static fn(array $match): string => $quotes[(int) $match[1]] ?? '',
+            $masked
+        );
         $summary = (string) preg_replace('/^\s*Preview only\.?\s*/i', '', $summary);
         return trim($summary);
     }

@@ -49,6 +49,12 @@ class converge_undecided_task extends \core\task\adhoc_task {
     public function execute(): void {
         global $DB;
 
+        if (\local_elediaai_sources\local\suite_switch::is_off()) {
+            // Abgeschaltet: nicht senden, aber die Zusage behalten.
+            \local_elediaai_sources\local\deferral::defer($this);
+            return;
+        }
+
         $queued = 0;
         $courses = $DB->get_recordset('course', null, 'id', 'id');
         foreach ($courses as $course) {

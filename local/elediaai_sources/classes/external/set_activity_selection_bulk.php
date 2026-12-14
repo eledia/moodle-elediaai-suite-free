@@ -78,6 +78,7 @@ class set_activity_selection_bulk extends external_api {
         $context = \core\context\course::instance($course->id);
         self::validate_context($context);
         require_capability('local/elediaai_sources:selectactivities', $context);
+        \local_elediaai_sources\local\suite_switch::require_on();
 
         if (course_gate::marking_locked()) {
             throw new \moodle_exception(

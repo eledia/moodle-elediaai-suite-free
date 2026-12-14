@@ -59,6 +59,14 @@ class chat_response {
      * @param int|null $completiontokens Measured completion tokens, or null when not reported.
      * @param string $modelname The model that wrote the answer, as the backend reported it, or ''.
      * @param string $modelprovider Who runs that model, as the backend reported it, or ''.
+     * @param string|null $requestid The X-Request-ID of the request that produced this answer
+     *        (ai_suite#192), or null for a backend that is not asked over HTTP.
+     * @param int|null $backgroundprompttokens Prompt tokens of the backend's background runs
+     *        reported with this answer (ai_suite#225), or null when not reported.
+     * @param int|null $backgroundcompletiontokens Completion tokens of those runs, or null.
+     * @param int|null $embeddingtokens Tokens the backend sent to an embedding model for this
+     *        turn, reported apart from the prompt (ai_suite#225), or null when not reported.
+     * @param int|null $backgroundembeddingtokens Embedding tokens of the background runs, or null.
      */
     public function __construct(
         /** @var string The answer as Markdown. */
@@ -83,7 +91,52 @@ class chat_response {
         public readonly string $modelname = '',
         /** @var string Who runs that model, as reported; '' when not reported. */
         public readonly string $modelprovider = '',
+        /** @var string|null The X-Request-ID of the request that produced the answer. */
+        public readonly ?string $requestid = null,
+        /** @var int|null Prompt tokens of background runs reported with this answer. */
+        public readonly ?int $backgroundprompttokens = null,
+        /** @var int|null Completion tokens of background runs reported with this answer. */
+        public readonly ?int $backgroundcompletiontokens = null,
+        /** @var int|null Embedding tokens of this turn, not part of the prompt tokens. */
+        public readonly ?int $embeddingtokens = null,
+        /** @var int|null Embedding tokens of background runs, not part of their prompt tokens. */
+        public readonly ?int $backgroundembeddingtokens = null,
     ) {
+    }
+
+    /**
+     * The turn's input tokens as Moodle books them: prompt plus embeddings.
+     *
+     * The backend reports embedding tokens apart from the prompt (ai_suite#225,
+     * rag_server_spec A.1); the three fields do not overlap. The suite's quota
+     * and turn log know input and output only, and until the agent split them
+     * the embeddings were part of the prompt. Booking them as input keeps the
+     * person's quota and the log where they were, instead of letting both drop
+     * by the embeddings the moment the agent reports them apart.
+     *
+     * Null when the prompt itself was not reported: the turn is then booked on
+     * the core's estimate, and an embedding figure on its own is not a measured
+     * input.
+     *
+     * @return int|null
+     */
+    public function input_tokens(): ?int {
+        if ($this->prompttokens === null) {
+            return null;
+        }
+        return max(0, $this->prompttokens) + max(0, (int) $this->embeddingtokens);
+    }
+
+    /**
+     * The background runs' input tokens as Moodle books them: prompt plus embeddings.
+     *
+     * Same rule as {@see input_tokens()}; a background report has no estimate
+     * to fall back on, so a missing number counts as 0.
+     *
+     * @return int
+     */
+    public function background_input_tokens(): int {
+        return max(0, (int) $this->backgroundprompttokens) + max(0, (int) $this->backgroundembeddingtokens);
     }
 
     /**
@@ -123,6 +176,12 @@ class chat_response {
      * must not make the interface show a grounded badge, and the question
      * analytics must not record the turn as grounded either.
      *
+     * An answer read out of Moodle through the connector's tools keeps its
+     * origin: it never rested on course sources, and an ungrounded surface
+     * (the dashboard tutor) is exactly where such answers come from. Forcing
+     * it to "general" made a looked-up fact appear as the model's own
+     * knowledge.
+     *
      * @return self
      */
     public function without_sources(): self {
@@ -130,7 +189,7 @@ class chat_response {
             $this->answer,
             $this->convkey,
             [],
-            self::ORIGIN_GENERAL,
+            $this->origin === self::ORIGIN_MCP ? self::ORIGIN_MCP : self::ORIGIN_GENERAL,
             $this->topic,
             $this->confirmation,
             $this->iserror,
@@ -138,6 +197,11 @@ class chat_response {
             $this->completiontokens,
             $this->modelname,
             $this->modelprovider,
+            $this->requestid,
+            $this->backgroundprompttokens,
+            $this->backgroundcompletiontokens,
+            $this->embeddingtokens,
+            $this->backgroundembeddingtokens,
         );
     }
 }

@@ -90,6 +90,9 @@ class moodle_my_grades implements ai_tool {
             . 'show to the user yet are withheld: the value is null and the summary says so. '
             . 'grade_withheld is true when a grade exists but must not be shown yet and false when there is '
             . 'no grade yet; grades_available false means the course does not show grades to the user at all. '
+            . 'This tool describes the grade book: for an assignment with a marking workflow whose grade is '
+            . 'finished but not released, the item shows grade_withheld false because the grade book holds no '
+            . 'value yet. For assignments moodle_my_assignments is authoritative; use its grade_withheld. '
             . 'has_passed null means unknown or not shown; never report a withheld grade as "no grade" or as 0.';
     }
 
@@ -290,6 +293,8 @@ class moodle_my_grades implements ai_tool {
                         if (($info->grade !== false && $info->grade !== null) || !empty($info->feedback)) {
                             $coursewithheld = true;
                             $totalwithheld = true;
+                            // The maximum would show how much the withheld total is made of.
+                            $finalmax = null;
                             $finalstr = self::WITHHELD;
                             $finallong = 'The course total is not shown yet.';
                         }
@@ -306,6 +311,7 @@ class moodle_my_grades implements ai_tool {
                         if ($total['grade'] === null) {
                             $coursewithheld = true;
                             $totalwithheld = true;
+                            $finalmax = null;
                             $finalstr = self::WITHHELD;
                             $finallong = 'The course total is not shown yet because it contains grades that are not shown yet.';
                         } else if (!$total['changed']) {
@@ -516,7 +522,8 @@ class moodle_my_grades implements ai_tool {
                 'item_type' => (string) ($item->itemtype ?? ''),
                 'item_module' => (string) ($item->itemmodule ?? ''),
                 'grade' => $gradeval,
-                'grade_max' => isset($display->grademax) ? (float) $display->grademax : null,
+                // A withheld value keeps its maximum back too: it would reveal what the value is made of.
+                'grade_max' => (!$valuewithheld && isset($display->grademax)) ? (float) $display->grademax : null,
                 'grade_str' => (string) $gradestr,
                 'graded_iso' => (!$hidden && !$valuewithheld && $grade->timemodified)
                     ? gmdate('c', (int) $grade->timemodified) : null,

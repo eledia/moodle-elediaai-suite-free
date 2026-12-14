@@ -121,9 +121,19 @@ if ($hassiteconfig) {
     // The tutor library / import-export management page.
     $ADMIN->add('blocksettings', new admin_externalpage(
         'block_elediaai_tutor_managetutors',
-        get_string('managetutors', 'block_elediaai_tutor'),
+        get_string('managetutors_admin', 'block_elediaai_tutor'),
         new moodle_url('/blocks/elediaai_tutor/manage_tutors.php'),
         'moodle/site:config'
+    ));
+
+    // Tutor metrics (task34): under Reports, for holders of viewmetrics.
+    // Loaded with the block settings, i.e. for site administrators; a manager
+    // without site configuration opens metrics.php directly.
+    $ADMIN->add('reports', new admin_externalpage(
+        'block_elediaai_tutor_metrics',
+        get_string('metrics_title', 'block_elediaai_tutor'),
+        new moodle_url('/blocks/elediaai_tutor/metrics.php'),
+        'block/elediaai_tutor:viewmetrics'
     ));
 
     // Friendly label/description with a sensible fallback for the ~40 raw tokens.
@@ -373,20 +383,71 @@ if ($hassiteconfig) {
         1
     ));
 
-    foreach (['persona', 'conversation', 'dashboard'] as $group) {
+    // The offers under the newest answer (task76) follow the conversation they belong to.
+    foreach (['persona', 'conversation', 'followups', 'dashboard'] as $group) {
         $addregistrygroup($group);
     }
 
-    // AI-Home: pointer to the full-page start experience and how to make it
-    // the site's landing page (defaulthomepage → custom URL, Moodle 4.5+).
+    // Moodle App (task62, feat19.AC05; q21): the main-menu entry shows the
+    // dashboard variant instead of the classic chat. Off by default; the
+    // course entry of the app stays the chat either way.
+    $settings->add(new admin_setting_configcheckbox(
+        'block_elediaai_tutor/' . \block_elediaai_tutor\output\mobile::HERO_SETTING,
+        get_string('setting_mobileherohome', 'block_elediaai_tutor'),
+        get_string('setting_mobileherohome_desc', 'block_elediaai_tutor'),
+        0
+    ));
+
+    // Pilot proaktive Hinweise (task58, feat16; q14, q19): websiteweit aus.
+    // Ist er an, schalten Trainer/innen ihn je Tutor-Instanz ein (Registry-
+    // Schluessel `nudging`); Personen stellen die Hinweise in ihren
+    // Mitteilungseinstellungen ab.
     $settings->add(new admin_setting_heading(
-        'block_elediaai_tutor/headerhome',
-        get_string('setting_header_home', 'block_elediaai_tutor'),
-        get_string(
-            'setting_header_home_desc',
-            'block_elediaai_tutor',
-            (new moodle_url('/blocks/elediaai_tutor/home.php'))->out(false)
-        )
+        'block_elediaai_tutor/headernudging',
+        get_string('setting_header_nudging', 'block_elediaai_tutor'),
+        ''
+    ));
+    $settings->add(new admin_setting_configcheckbox(
+        'block_elediaai_tutor/nudgepilot',
+        get_string('setting_nudgepilot', 'block_elediaai_tutor'),
+        get_string('setting_nudgepilot_desc', 'block_elediaai_tutor'),
+        0
+    ));
+    $leaddays = [];
+    for ($i = 1; $i <= 7; $i++) {
+        $leaddays[$i] = format_time($i * DAYSECS);
+    }
+    $settings->add(new admin_setting_configselect(
+        'block_elediaai_tutor/nudgeleaddays',
+        get_string('setting_nudgeleaddays', 'block_elediaai_tutor'),
+        get_string('setting_nudgeleaddays_desc', 'block_elediaai_tutor'),
+        2,
+        $leaddays
+    ));
+    $settings->add(new admin_setting_configselect(
+        'block_elediaai_tutor/nudgeweeklycap',
+        get_string('setting_nudgeweeklycap', 'block_elediaai_tutor'),
+        get_string('setting_nudgeweeklycap_desc', 'block_elediaai_tutor'),
+        3,
+        array_combine(range(1, 7), range(1, 7))
+    ));
+    $hours = [];
+    for ($i = 0; $i <= 24; $i++) {
+        $hours[$i] = sprintf('%02d:00', $i);
+    }
+    $settings->add(new admin_setting_configselect(
+        'block_elediaai_tutor/nudgewindowstart',
+        get_string('setting_nudgewindowstart', 'block_elediaai_tutor'),
+        get_string('setting_nudgewindowstart_desc', 'block_elediaai_tutor'),
+        8,
+        array_slice($hours, 0, 24, true)
+    ));
+    $settings->add(new admin_setting_configselect(
+        'block_elediaai_tutor/nudgewindowend',
+        get_string('setting_nudgewindowend', 'block_elediaai_tutor'),
+        get_string('setting_nudgewindowend_desc', 'block_elediaai_tutor'),
+        18,
+        array_slice($hours, 1, 24, true)
     ));
 
     $settings->add(new admin_setting_heading(

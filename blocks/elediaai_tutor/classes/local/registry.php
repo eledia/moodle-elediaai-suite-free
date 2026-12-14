@@ -47,6 +47,9 @@ namespace block_elediaai_tutor\local;
  *   sitekey      — the site config key when it differs from the registry key
  *   exposedefault— default value of the expose_<key> admin checkbox
  *   multilang    — free text resolved to the user's language (text, textarea)
+ *   pilot        — site setting that must be on for the key to exist at all
+ *   profile      — whether the key belongs to a tutor (profiles, import/export,
+ *                  applying a tutor); false for switches of one instance
  *
  * The registry key doubles as the per-instance config field name
  * (`config_<key>`); the site config key is the same unless `sitekey` overrides
@@ -74,7 +77,7 @@ class registry {
      */
     private const GROUP_ORDER = [
         'knowledge', 'persona', 'accent', 'surfaces', 'text', 'bubbles', 'states',
-        'shape', 'effects', 'conversation', 'dashboard', 'launcher', 'footer', 'files',
+        'shape', 'effects', 'conversation', 'followups', 'dashboard', 'nudging', 'launcher', 'footer', 'files',
     ];
 
     /**
@@ -185,8 +188,9 @@ class registry {
         // Conversation & display (instanceable).
         // What this tutor may answer from. A selection of course categories and
         // courses -- the wish; the engine intersects it with the enrolments and
-        // with what is indexed before anything is searched, and on the start
-        // page it does not apply at all (docs/wissensbasis-plan.md).
+        // with what is indexed before anything is searched. On a surface
+        // without a course it stands in for the person's own course list
+        // (docs/03-dev-doc.md, "Wissensbasis").
         $entries['coursescope'] = self::entry('knowledge', 'coursescope', [
             'exposedefault' => true,
         ]);
@@ -252,6 +256,30 @@ class registry {
             'exposedefault' => true,
         ]);
 
+        // What the newest answer offers (task76, see followups): the answer
+        // actions as a whole and each on its own, the follow-up questions and
+        // per answer style an own list of them. Every switch defaults to on and
+        // every list to empty (= the built-in questions), so a site that sets
+        // nothing offers what it offered before. Checkboxes rather than a new
+        // multi-select type: the registry already renders them in all three
+        // places, an instance gets "use site / yes / no" for each.
+        $entries['followupactions'] = self::entry('followups', 'checkbox', [
+            'default' => 1, 'exposedefault' => true,
+        ]);
+        foreach (followups::ACTIONS as $kind) {
+            $entries['followupaction_' . $kind] = self::entry('followups', 'checkbox', [
+                'default' => 1, 'exposedefault' => true,
+            ]);
+        }
+        $entries['followupquestions'] = self::entry('followups', 'checkbox', [
+            'default' => 1, 'exposedefault' => true,
+        ]);
+        foreach (followups::STYLES as $style) {
+            $entries['followupquestions_' . $style] = self::entry('followups', 'textarea', [
+                'exposedefault' => true,
+            ]);
+        }
+
         // Dashboard hero mode (/my/ pages only). The hero replaces the classic
         // widget with a prominent greeting, audience-specific prompt starters
         // and a briefing button; empty text values fall back to lang-string
@@ -285,6 +313,18 @@ class registry {
             'default' => 1, 'exposedefault' => true,
         ]);
         $entries['briefingprompt'] = self::entry('dashboard', 'textarea', [
+            'exposedefault' => true,
+        ]);
+
+        // Proaktive Hinweise (task58, feat16): der Schalter je Instanz, nur
+        // vorhanden, wenn der Pilot websiteweit an ist, Standard aus. Er
+        // gehoert zu dieser einen Instanz, nicht zu einem Tutor: kein Teil von
+        // Profilen, Import/Export und "Tutor anwenden", und nicht auf der
+        // Einstellungsseite der Website (settings.php fuehrt die Gruppe nicht).
+        $entries['nudging'] = self::entry('nudging', 'checkbox', [
+            'default' => 0,
+            'pilot' => 'nudgepilot',
+            'profile' => false,
             'exposedefault' => true,
         ]);
 
@@ -354,6 +394,8 @@ class registry {
             'sendtorag' => false,
             'sitekey' => null,
             'premiumfeature' => null,
+            'pilot' => null,
+            'profile' => true,
             // Free text people read or the model gets: resolved to the user's
             // language through text::localise() (see effective_text()).
             'multilang' => in_array($type, ['text', 'textarea'], true),
@@ -679,7 +721,8 @@ class registry {
      * Whether a registry key is available in this installation.
      *
      * Premium-gated keys are unavailable unless the optional premium add-on
-     * explicitly unlocks their feature.
+     * explicitly unlocks their feature; keys of a pilot only while its site
+     * setting is on (task58).
      *
      * @param string $key Registry key.
      * @return bool
@@ -689,10 +732,24 @@ class registry {
         if (!$entry) {
             return false;
         }
+        if (!empty($entry['pilot']) && (int) get_config(security::CONFIG_COMPONENT, (string) $entry['pilot']) !== 1) {
+            return false;
+        }
         if (empty($entry['premiumfeature'])) {
             return true;
         }
         return premium::has_feature((string) $entry['premiumfeature']);
+    }
+
+    /**
+     * Whether a key belongs to a tutor: profiles, import/export and applying a tutor carry it.
+     *
+     * @param string $key Registry key.
+     * @return bool
+     */
+    public static function in_profile(string $key): bool {
+        $entry = self::get($key);
+        return $entry !== null && !empty($entry['profile']);
     }
 
     /**

@@ -458,6 +458,9 @@ if ($instances) {
     echo html_writer::start_div('eat-instance-grid');
     foreach ($instances as $bi) {
         $parent = \core\context\block::instance($bi->id)->get_parent_context();
+        // Already HTML: get_context_name() runs the name through format_string(),
+        // which escapes it once. Escaped again with s() a course called "Demo &
+        // Praxis" read "Demo &amp;amp; Praxis" (#305, lehren 16).
         $location = $parent ? $parent->get_context_name(false) : get_string('system', 'admin');
         $src = tutor_apply::instance_source((int) $bi->id);
 
@@ -504,7 +507,7 @@ if ($instances) {
         echo html_writer::div(
             html_writer::div(
                 \block_elediaai_tutor\local\icon::render('cube') .
-                html_writer::span(s($location)) .
+                html_writer::span($location) .
                 html_writer::span('#' . $bi->id, 'eat-instance-id'),
                 'eat-instance-loc'
             ) .

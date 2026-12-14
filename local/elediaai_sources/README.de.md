@@ -1,4 +1,4 @@
-# local_elediaai_sources - KI Quellen fuer Moodle
+# local_elediaai_sources - KI-Quellen fuer Moodle
 
 [English](README.md) | Deutsch
 
@@ -144,7 +144,7 @@ Alle Einstellungen liegen auf einer Seite:
 ```
 
 Wenn die eLeDia.ai Tutor Shell vorhanden ist, erscheint diese Seite in der
-gemeinsamen Navigation mit aktivem Menuepunkt **KI Quellen**. Das Setup ist
+gemeinsamen Navigation mit aktivem Menuepunkt **KI-Quellen**. Das Setup ist
 nicht mehr auf mehrere Moodle-Admin-Menues verteilt.
 
 ### Connection
@@ -184,7 +184,7 @@ bewusst aktiviert werden.
 | Activities without a decision | Standard fuer Aktivitaeten ohne Entscheidung der Lehrkraft: aufgenommen (Opt-out, Standard) oder nicht aufgenommen (Opt-in). |
 | Lock course marking | Macht das Kursfeld inert/read-only und blendet die Aktivitaetsauswahl aus, sodass nur zentrale Settings entscheiden. |
 
-Das Kursfeld **KI Quellen** (Shortname `aisources`) wird bei der Installation angelegt. Wenn die
+Das Kursfeld **KI-Quellen** (Shortname `aisources`) wird bei der Installation angelegt. Wenn die
 Kursmarkierung nicht gesperrt ist, gibt es:
 
 - `Default` („Standard der Website“): zentrale Pilot-/Kategorie-Regeln entscheiden.
@@ -204,11 +204,11 @@ Die Freigabe eines Kurses entscheidet, *ob* er genutzt werden darf; die
 Aktivitaetsauswahl entscheidet, *was* davon genutzt wird. Lehrkraefte erreichen
 sie auf zwei Wegen, die dieselbe Entscheidung schreiben:
 
-- die Kursseite **KI Quellen** (Kursnavigation) mit einem Schalter je
+- die Kursseite **KI-Quellen** (Kursnavigation) mit einem Schalter je
   Aktivitaet, nach Abschnitten gruppiert — Aktivitaetstypen, die kein Extractor
   lesen kann, erscheinen deaktiviert statt versteckt, damit die Seite keine
   groessere Abdeckung suggeriert, als es gibt;
-- der Abschnitt **eLeDia.ai | KI Quellen** im Bearbeitungsformular jeder
+- der Abschnitt **eLeDia.ai | KI-Quellen** im Bearbeitungsformular jeder
   Aktivitaet.
 
 Gespeichert werden nur ausdrueckliche Entscheidungen. Aktivitaeten, die niemand
@@ -608,7 +608,7 @@ deklariert.
 ## Dokumentation
 
 ```text
-docs/user_manual.md           — Handbuch fuer Administration und Nutzung (Hilfeseite des Plugins; nicht umbenennen)
+docs/02-user-doc.md           — Handbuch fuer Administration und Nutzung (Hilfeseite des Plugins; nicht umbenennen)
 docs/02-user-doc.md           — Nutzerdoku in DevFlow-Struktur, verweist auf das Handbuch
 docs/api-specification.md     — Vertrag mit dem Ingestion-Dienst (v1.6)
 docs/data-flows.de.md         — Datenfluesse des Ingest-Pfads

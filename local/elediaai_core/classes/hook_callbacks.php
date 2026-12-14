@@ -32,9 +32,9 @@ namespace local_elediaai_core;
 
 use core\hook\output\before_standard_head_html_generation;
 use core\hook\output\before_standard_top_of_body_html_generation;
-use core\hook\navigation\primary_extend;
 use local_elediaai_core\feature\registry;
 use local_elediaai_core\local\launcher_access;
+use local_elediaai_core\output\lucide_icon;
 use moodle_url;
 
 /**
@@ -80,7 +80,35 @@ class hook_callbacks {
     }
 
     /**
+     * Ob die Linie auf dieser Seite stehen bleibt (#270).
+     *
+     * Kommt man in einen Kurs, fuellt sich die Linie Punkt fuer Punkt
+     * (styles.css). Geht man innerhalb des Kurses weiter -- Kursatlas,
+     * Kapitel, Aktivitaet --, soll sie stehen bleiben, nicht jedes Mal neu
+     * laufen. Das weiss nur der Browser: Beim Verlassen einer Seite merkt sich
+     * dieses Skript im sessionStorage, ob sie eine Linie hatte; im Kopf der
+     * naechsten Seite, vor dem ersten Zeichnen, setzt es dann
+     * `data-eai-line-stays` am Dokument. Ohne sessionStorage (privates
+     * Fenster mit Sperre) fuellt sich die Linie eben jedes Mal.
+     *
+     * @param before_standard_head_html_generation $hook
+     */
+    public static function line_memory(before_standard_head_html_generation $hook): void {
+        $hook->add_html('<script>(function(){var d=document.documentElement,k="eai-line";'
+            . 'try{if(sessionStorage.getItem(k)==="1"){d.setAttribute("data-eai-line-stays","");}}catch(e){}'
+            . 'addEventListener("pagehide",function(){try{sessionStorage.setItem(k,'
+            . 'document.querySelector(".eai-line")?"1":"0");}catch(e){}});})();</script>');
+    }
+
+    /**
      * Inject the global AI Suite launcher.
+     *
+     * The one suite icon on the navigation bar since 27.11.2026: the robot,
+     * leading to the dashboard. Until then the bar carried two -- this pill
+     * (an astroid) and an administrators' robot from the tutor block that led
+     * to the health report -- and Moodle's primary navigation a third way in,
+     * the "AI Suite" entry. The health report is a tab of the suite bar
+     * (section_nav), one click from the dashboard.
      *
      * @param before_standard_top_of_body_html_generation $hook
      */
@@ -90,14 +118,19 @@ class hook_callbacks {
         if (!isloggedin() || isguestuser()) {
             return;
         }
-        if (in_array($PAGE->pagelayout, ['login', 'popup', 'embedded', 'maintenance'], true)) {
+        // Auch nicht im Fenster eines Tests mit Browsersicherheit (`secure`, #304).
+        if (in_array($PAGE->pagelayout, ['login', 'popup', 'embedded', 'maintenance', 'secure'], true)) {
             return;
         }
         if (!launcher_access::can_use()) {
             return;
         }
 
-        $descriptors = registry::visible();
+        // dashboard(), nicht visible(): Sind alle Funktionen abgeschaltet,
+        // bleibt der Roboter fuer die Administration stehen -- er ist seit
+        // 1.5.0 der einzige Weg zu den Schaltern auf den Kacheln. Fuer alle
+        // anderen liefert dashboard() dieselbe Antwort wie launcher().
+        $descriptors = registry::dashboard();
         if (empty($descriptors)) {
             return;
         }
@@ -107,6 +140,7 @@ class hook_callbacks {
             'title' => get_string('launcher_title', 'local_elediaai_core'),
             'subtitle' => get_string('launcher_subtitle', 'local_elediaai_core'),
             'url' => (new moodle_url('/local/elediaai_core/index.php'))->out(false),
+            'icon' => lucide_icon::render('robot'),
         ]);
 
         $css = self::launcher_css();
@@ -121,58 +155,19 @@ class hook_callbacks {
     }
 
     /**
-     * Put the AI Suite into Moodle's own primary navigation.
-     *
-     * The launcher pill above is markup this plugin docks into the navigation
-     * bar itself. A theme is entitled to refuse that: theme_elediaai carries
-     * exactly three controls on its bar and states that "the pages stay in the
-     * launcher", so it hides the pill -- and with it, on that theme, the only
-     * way to reach the suite.
-     *
-     * A primary-navigation node is the answer that does not depend on a
-     * theme's chrome. Boost shows it on the bar, theme_elediaai's launcher
-     * grid is built from the same navigation, and any other theme gets it
-     * wherever it puts primary navigation. The pill stays for the themes that
-     * want a one-click affordance next to the user menu.
-     *
-     * @param primary_extend $hook The navigation hook.
-     * @return void
-     */
-    public static function extend_primary_navigation(primary_extend $hook): void {
-        if (!isloggedin() || isguestuser()) {
-            return;
-        }
-        if (!launcher_access::can_use()) {
-            return;
-        }
-        if (empty(registry::visible())) {
-            return;
-        }
-
-        $hook->get_primaryview()->add(
-            // Der String launcher_title ("AI Suite"), nicht shell_name: der Seitenkopf
-            // heisst "eLeDia.ai | AI Suite", und in einem Kachelraster neben
-            // "Dashboard" bricht das ueber zwei Zeilen.
-            get_string('launcher_title', 'local_elediaai_core'),
-            new moodle_url('/local/elediaai_core/index.php'),
-            \navigation_node::TYPE_ROOTNODE,
-            null,
-            'aisuite'
-        );
-    }
-
-    /**
      * Scoped CSS. Every rule is scoped under `.lh-ai-launcher-host` so
      * it cannot leak.
      */
     private static function launcher_css(): string {
         return '<style>
+/* Keine eigene Ebene (position/z-index): die stammte aus der Zeit, als der
+   Knopf ein Ausklappmenue trug. Seit er nur noch ein Link ist, hob sie ihn
+   als einzige Scheibe der Leiste ueber seine Nachbarn -- und ein Browser, der
+   eine Nachbarscheibe animiert, muss alles darueber neu einpassen. */
 .lh-ai-launcher-host {
     display: inline-flex;
     align-items: center;
     margin: 0 0.15rem;
-    position: relative;
-    z-index: 1040;
 }
 /* Bootstraps Reboot erzwingt [hidden] global mit !important. */
 .lh-ai-launcher-host[hidden] { display: none; }

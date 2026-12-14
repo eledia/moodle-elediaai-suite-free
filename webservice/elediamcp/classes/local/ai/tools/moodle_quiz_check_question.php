@@ -87,7 +87,12 @@ class moodle_quiz_check_question implements ai_tool {
             'additionalProperties' => false,
             'required' => ['attempt_id', 'slot'],
             'properties' => [
-                'attempt_id' => ['type' => 'integer', 'minimum' => 1],
+                'attempt_id' => [
+                    'type' => 'integer',
+                    'minimum' => 1,
+                    'description' => 'Id of the attempt, as returned in attempt_id by moodle_quiz_start_attempt or '
+                        . 'moodle_quiz_info. Not the running number of the attempt (attempt: 1, 2, ...).',
+                ],
                 'slot' => ['type' => 'integer', 'minimum' => 1],
                 'value' => [
                     'type' => ['string', 'number', 'boolean'],

@@ -23,6 +23,7 @@ use stdClass;
 use webservice_elediamcp\event\oauth_refresh_reuse_detected;
 use webservice_elediamcp\event\oauth_token_refreshed;
 use webservice_elediamcp\local\security;
+use webservice_elediamcp\local\suite_switch;
 use webservice_elediamcp\local\token_manager;
 
 /**
@@ -66,10 +67,14 @@ class service {
     /**
      * Whether the OAuth authorization server is enabled by the administrator.
      *
+     * Off as well while the suite has MCP switched off: no consent, no new
+     * or refreshed token for a server that answers nothing. Tokens already
+     * issued stay as they are.
+     *
      * @return bool
      */
     public static function is_enabled(): bool {
-        return security::oauth_enabled();
+        return security::oauth_enabled() && !suite_switch::is_off();
     }
 
     /**
@@ -725,6 +730,11 @@ class service {
         $familyid = (string) $row->familyid;
 
         if (!empty($row->revoked)) {
+            throw self::invalid_refresh();
+        }
+        // Switched off in the suite: refuse, but leave the sign-in alone -- the
+        // switch takes the server away, not the tokens already issued.
+        if (suite_switch::is_off()) {
             throw self::invalid_refresh();
         }
         if ((int) $row->familyexpires <= $now || !self::is_enabled() || !security::oauth_refresh_enabled()) {

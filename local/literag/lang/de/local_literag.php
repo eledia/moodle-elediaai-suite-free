@@ -62,18 +62,6 @@ $string['endpointinfo_desc'] = 'Konfigurieren Sie die vorhandenen Plugins so, da
     . 'abgeleitet, und der Ingest-Schlüssel unten wird direkt von hier gelesen.</li>'
     . '<li><strong>block_elediaai_tutor</strong> &rarr; RAG-Server-URL: <code>{$a->mcp}</code></li></ul>';
 $string['error_llm'] = 'Entschuldigung, der Tutor konnte gerade keine Antwort erzeugen. Bitte versuchen Sie es erneut.';
-$string['guide_body'] = 'Wenn der Tutor aus dem Kurs zitiert statt frei zu antworten, hat er ein Aufnahmeziel gefragt. Welches, entscheidet eine Einstellung in den KI-Quellen — **es ist immer genau eines aktiv**:
-
-- **Die externe Aufnahme-Schnittstelle** ist die Voreinstellung. Sie spricht über HTTP mit einem Dienst ausserhalb von Moodle; die Administration hinterlegt Basis-URL und Mandantenschlüssel.
-- **LiteRAG** läuft auf dieser Moodle-Installation. Es gibt weder eine URL noch einen zweiten Schlüssel einzutragen: die Route ergibt sich aus dem `wwwroot`, und als Schlüssel dient LiteRAGs eigener Aufnahme-Schlüssel. Wer hier eine Einstellung sucht, sucht vergeblich — sie gehört in LiteRAG.
-
-Was Sie hier einrichten, betrifft nur den zweiten Fall: Zugang und Betrieb von LiteRAG, und die Ansicht, ob die Aufnahme läuft und was angekommen ist.
-
-Worauf zu achten ist: **das Umschalten des Ziels lässt jeden Kurs auseinanderlaufen.** Was im alten Ziel liegt, wandert nicht mit; die Kurse müssen neu aufgenommen werden. Zwei Ziele parallel sind nicht vorgesehen, deshalb ist die Einstellung eine Auswahl und keine Mehrfachauswahl.
-
-Und unabhängig von der Wahl: das Ziel hält Kursinhalte vor. Bei der externen Schnittstelle liegen sie ausserhalb von Moodle, bei LiteRAG innerhalb. Welche der beiden Lagen Ihre Datenschutzbetrachtung verlangt, ist die eigentliche Entscheidung.';
-$string['guide_summary'] = 'Die KI-Quellen schicken ausgewähltes Material an genau ein Ziel. LiteRAG ist eines davon: es läuft auf dieser Moodle-Installation.';
-$string['guide_title'] = 'LiteRAG als Aufnahmeziel';
 $string['head_connection'] = 'Verbindung';
 $string['head_livetools'] = 'Live-Moodle-Tools';
 $string['head_livetools_desc'] = 'Erlaubt dem Tutor, die lesenden moodle_*-Tools von webservice_elediamcp zu nutzen, um mit Echtzeitdaten der lernenden Person zu antworten (Kurse, Aufgaben, Bewertungen, Fristen, ...).';
@@ -87,7 +75,7 @@ $string['historytoolname_desc'] = 'Name des Tools für den Gesprächsverlauf.';
 $string['ingest_api_key'] = 'Ingest-API-Schlüssel';
 $string['ingest_api_key_desc'] = 'Gemeinsames Secret, das der Ingester im Header <code>X-API-Key</code> mitsenden muss. '
     . 'local_elediaai_sources liest diesen Wert von hier; es gibt keine zweite Stelle dafür.';
-$string['literag:manage'] = 'eLeDia.ai LiteRAG-Backend-Einstellungen verwalten';
+$string['literag:manage'] = 'LiteRAG-Backend-Einstellungen verwalten';
 $string['llm_allow_private'] = 'Private/Loopback-LLM-Hosts erlauben';
 $string['llm_allow_private_desc'] = 'Moodle-cURL-Sicherheit umgehen, um ein selbst gehostetes LiteLLM unter einer privaten oder Loopback-Adresse zu erreichen. Nur für vertrauenswürdige lokale/Docker-LLM-Endpunkte aktivieren; dies deaktiviert Moodles SSRF-Schutz für die LLM-URL.';
 $string['llm_api_key'] = 'API-Schlüssel';
@@ -113,11 +101,11 @@ $string['mcp_timeout'] = 'Tool-Call-Timeout (Sekunden)';
 $string['mcp_timeout_desc'] = 'Timeout pro Anfrage beim Aufruf eines elediamcp-Tools.';
 $string['memoryoptintoolname'] = 'Name des Gedächtnis-Zustimmungs-Tools';
 $string['memoryoptintoolname_desc'] = 'Name des Tools für die Zustimmung zum Langzeitgedächtnis.';
-$string['nav_label'] = 'eLeDia.ai LiteRAG-Bereiche';
+$string['nav_label'] = 'LiteRAG-Bereiche';
 $string['nav_settings'] = 'Einstellungen';
 $string['pdftotext_path'] = 'pdftotext-Pfad (optional)';
 $string['pdftotext_path_desc'] = 'Optional. PDFs sind bereits über den mitgelieferten PHP-Parser durchsuchbar; setzen Sie einen absoluten Pfad zu einem nativen <code>pdftotext</code> (Poppler) für genauere Extraktion oder lassen Sie das Feld leer, um den mitgelieferten Parser zu verwenden.';
-$string['pluginname'] = 'eLeDia.ai LiteRAG';
+$string['pluginname'] = 'eLeDia.ai | LiteRAG';
 $string['cachedef_tutorrate'] = 'Zähler für Anfragegrenzen des Tutors';
 $string['privacy:conversations'] = 'Gespräche';
 $string['privacy:memory'] = 'Langzeitgedächtnis';
@@ -162,14 +150,14 @@ $string['rate_limit_per_minute_desc'] = 'Burst-Limit für kostenpflichtige Tutor
 $string['retrieval_candidates'] = 'Kandidaten-Chunks';
 $string['retrieval_candidates_desc'] = 'Wie viele Chunks die Volltextsuche vor der Berechtigungsfilterung zurückliefert.';
 $string['scope_offer'] = 'Im Material dieses Kurses habe ich dazu nichts gefunden. Soll ich auch in den übrigen Kursen der Wissensbasis suchen ({$a} weitere)?';
-$string['settings_hub_desc'] = 'Wählen Sie einen eLeDia.ai LiteRAG-Einstellungsbereich aus.';
+$string['settings_hub_desc'] = 'Wählen Sie einen LiteRAG-Einstellungsbereich aus.';
 $string['settings_section_connection_desc'] = 'Endpunkt-URLs, gemeinsame Secrets und Not-Aus.';
 $string['settings_section_livetools_desc'] = 'Live-Zugriff auf Moodle-Tools über eLeDia MCP.';
 $string['settings_section_llm_desc'] = 'OpenAI-kompatibler Modell-Endpunkt und Generierungslimits.';
 $string['settings_section_privacy_desc'] = 'Langzeitgedächtnis, Logging und Aufbewahrung.';
 $string['settings_section_retrieval_desc'] = 'Chunking, Retrieval-Umfang und Reranking.';
 $string['settings_section_tools_desc'] = 'MCP-Tool-Namen, die dem Tutor-Block bereitgestellt werden.';
-$string['shell_help_label'] = 'Hilfe zu eLeDia.ai LiteRAG';
+$string['shell_help_label'] = 'Hilfe zu LiteRAG';
 $string['shell_subtitle'] = 'RAG-Backend-Einstellungen für Ingest, Retrieval und Tutor-Antworten.';
 $string['suite_feature_desc'] = 'Eines der Ziele, in die Kursmaterial aufgenommen werden kann — dieses läuft in Moodle selbst, statt bei einem externen Dienst.';
 $string['suite_feature_detail'] = 'Wenn der Tutor den Kurs zitiert statt zu erfinden, hat er hier gefragt. LiteRAG nimmt auf, was in den KI-Quellen ausgewählt wurde, hält es durchsuchbar und liefert die Passagen, die zu einer Frage passen. Administrierende richten das Backend ein, prüfen seinen Zustand und sehen, was aufgenommen wurde.';
@@ -177,7 +165,8 @@ $string['suite_feature_key_1'] = 'Nimmt das Material auf, das in den KI-Quellen 
 $string['suite_feature_key_2'] = 'Findet die Passagen zu einer Frage, damit Antworten den Kurs belegen.';
 $string['suite_feature_key_3'] = 'Administrierende prüfen Anbindung und Bestand des Backends.';
 $string['suite_feature_name'] = 'LiteRAG';
-$string['task_prune_logs'] = 'eLeDia.ai LiteRAG-Logs und abgelaufene Gespräche bereinigen';
+$string['suite_feature_usage'] = 'Arbeitet im Hintergrund: Kursmaterial kommt über die KI-Quellen hinein. Das Backend richten Administrierende in den Einstellungen ein.';
+$string['task_prune_logs'] = 'LiteRAG-Logs und abgelaufene Gespräche bereinigen';
 $string['transport_auth_token'] = 'Tutor-Transport-Token (optional)';
 $string['transport_auth_token_desc'] = 'Optionales Bearer-Token, das der Tutor-Block mitsenden muss (Defense in Depth). '
     . 'Leer lassen, um jede Anfrage zu akzeptieren; jeder Chat enthält bereits ein verifizierbares Token pro Nutzer/in.';

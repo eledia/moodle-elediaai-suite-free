@@ -41,6 +41,11 @@ require_login();
 \local_elediaai_core\feature\registry::require_enabled('audit');
 
 $context = \core\context\system::instance();
+// Wie audit_technical.php: ohne den KI-Bericht von Moodle (erst ab 5.0) gibt es
+// weder die Daten noch die Capability, deren Name die Ablehnung nennt.
+if (!audit_config::feature_available()) {
+    audit_config::render_unavailable_page($PAGE, $OUTPUT, new moodle_url('/local/elediaai_core/audit_didactic.php'));
+}
 if (!audit_config::can_view($context)) {
     throw new required_capability_exception($context, 'moodle/ai:viewaiusagereport', 'nopermissions', '');
 }

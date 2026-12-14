@@ -22,13 +22,17 @@ use block_elediaai_tutor\external\helper;
 use block_elediaai_tutor\local\branding;
 use block_elediaai_tutor\local\chat_mode;
 use block_elediaai_tutor\local\consent;
+use block_elediaai_tutor\local\followups;
 use block_elediaai_tutor\local\ltm;
 use block_elediaai_tutor\local\registry;
 use block_elediaai_tutor\local\security;
+use block_elediaai_tutor\local\suite_switch;
 use local_elediaai_chatengine\local\connection;
+use local_elediaai_chatengine\local\hints;
 use local_elediaai_chatengine\local\mode;
 use local_elediaai_chatengine\local\persona;
 use local_elediaai_chatengine\local\system_prompt;
+use local_elediaai_chatengine\placement\conversation_titles;
 use local_elediaai_chatengine\placement\placement as placement_contract;
 use local_elediaai_chatengine\placement\quiz_lock_policy;
 use local_elediaai_chatengine\placement\user_request_framing;
@@ -55,15 +59,21 @@ use local_elediaai_chatengine\placement\user_request_framing;
  * block's `quizlock` setting, or the engine's site setting when it says
  * nothing.
  *
+ * It names a conversation after its first question ({@see conversation_titles},
+ * feat20.AC03): cut to 60 characters at a word boundary.
+ *
  * @package     block_elediaai_tutor
  * @author      Christopher Reimann <christopher.reimann@eledia.de>
  * @copyright   2026 eLeDia GmbH, Berlin
  * @link        https://eledia.de
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class placement implements placement_contract, quiz_lock_policy, user_request_framing {
+class placement implements conversation_titles, placement_contract, quiz_lock_policy, user_request_framing {
     /** @var \context|null The surface this request's turn was sent from. */
     private static ?\context $surface = null;
+
+    /** @var int The longest default title, ellipsis included (feat20.AC03). */
+    public const TITLE_LENGTH = 60;
 
     #[\Override]
     public static function component(): string {
@@ -135,8 +145,8 @@ class placement implements placement_contract, quiz_lock_policy, user_request_fr
     #[\Override]
     public function context(int $instanceid): \context {
         return $instanceid > 0
-            ? \context_course::instance($instanceid)
-            : \context_system::instance();
+            ? \core\context\course::instance($instanceid)
+            : \core\context\system::instance();
     }
 
     #[\Override]
@@ -160,9 +170,7 @@ class placement implements placement_contract, quiz_lock_policy, user_request_fr
     #[\Override]
     public function require_access(int $instanceid, int $userid): void {
         require_login();
-        if (class_exists(\local_elediaai_core\feature\registry::class)) {
-            \local_elediaai_core\feature\registry::require_enabled('tutor');
-        }
+        suite_switch::require_on();
 
         $courseid = $this->courseid($instanceid);
         if ($courseid > 0) {
@@ -210,10 +218,14 @@ class placement implements placement_contract, quiz_lock_policy, user_request_fr
 
     #[\Override]
     public function persona(int $instanceid): persona {
-        // The block's context, so a language filter switched on for one course
-        // only resolves the persona there too; system for a site placement.
-        $context = $instanceid > 0 ? \context_block::instance($instanceid, IGNORE_MISSING) : false;
-        $fields = branding::persona((array) $this->instance_config($instanceid), $context ?: null);
+        // The block the turn was sent from, so a language filter switched on for
+        // one course only resolves the persona there too; without one the
+        // course, or the system for a site placement. The instance id is the
+        // course id, never a block id: until 1.0.31 it was read as one
+        // (context_block::instance($instanceid)), which found no block or,
+        // worse, an unrelated block that happened to carry that id (#304).
+        $context = self::$surface ?? $this->context($instanceid);
+        $fields = branding::persona((array) $this->instance_config($instanceid), $context);
 
         return new persona(
             name: (string) ($fields['name'] ?? ''),
@@ -366,7 +378,8 @@ class placement implements placement_contract, quiz_lock_policy, user_request_fr
         $blockconfig = $this->instance_config($instanceid);
         $requested = (string) ($clienthints['answerstyle'] ?? '');
 
-        $options = ['answerstyle' => self::effective_answer_style($blockconfig, $requested)];
+        $hintlocked = self::hint_locked($blockconfig);
+        $options = ['answerstyle' => $hintlocked ? 'hint' : self::effective_answer_style($blockconfig, $requested)];
         // Memory capability is declared by naming the opt-in tool. That setting
         // moved to the engine with the tool catalogue, and this call was left
         // pointing at the block's removed one - so every turn died here before
@@ -374,8 +387,110 @@ class placement implements placement_contract, quiz_lock_policy, user_request_fr
         if (connection::tool_name('memoryoptin') !== '') {
             $options['ltmenabled'] = ltm::is_enabled($userid);
         }
+        // The activity the page shows travels only once proven (feat20.AC05,
+        // task35): a module of this conversation's course that this person can
+        // see. Anything else is dropped, so a client cannot name an activity
+        // of another course or a hidden one.
+        $activity = self::visible_activity($this->courseid($instanceid), $userid, (int) ($clienthints['activity'] ?? 0));
+        if ($activity > 0) {
+            $options['activity'] = $activity;
+        }
+        // A follow-up action of the newest answer names its kind (feat14,
+        // task44). The engine has checked the value against its vocabulary;
+        // the tutor stands behind every kind its actions send - but only
+        // behind the actions it offers here (task76): a kind switched off for
+        // this instance or site is dropped like an unknown value, so the
+        // switch holds even against a client that sends the hint anyway.
+        $followup = (string) ($clienthints['followup'] ?? '');
+        if (
+            $followup !== '' && in_array($followup, hints::values('followup'), true)
+            && followups::action_enabled($followup, (array) $blockconfig)
+        ) {
+            $options['followup'] = $followup;
+        }
+        // The step of a learning flow (feat15, task55): only a value of the
+        // engine's vocabulary travels. It is a signal beside the visible
+        // message, which carries the request itself.
+        // A style locked on "Hints only" gives no solution, whatever the
+        // client asks (feat15.AC06, task56): the step is dropped here.
+        $flow = (string) ($clienthints['flow'] ?? '');
+        if ($flow === 'solution' && $hintlocked) {
+            $flow = '';
+        }
+        if ($flow !== '' && in_array($flow, hints::values('flow'), true)) {
+            $options['flow'] = $flow;
+        }
 
         return $options;
+    }
+
+    /**
+     * The course module a turn may name as its context, or 0.
+     *
+     * @param int $courseid The conversation's course, 0 site-wide.
+     * @param int $userid The person sending the turn.
+     * @param int $cmid The course module the client named.
+     * @return int The module id when it belongs to the course and is visible
+     *     to the person; 0 otherwise, also without a course.
+     */
+    public static function visible_activity(int $courseid, int $userid, int $cmid): int {
+        if ($courseid <= 0 || $cmid <= 0) {
+            return 0;
+        }
+        try {
+            $cm = get_fast_modinfo($courseid, $userid)->get_cm($cmid);
+        } catch (\moodle_exception $e) {
+            // Not a module of this course.
+            return 0;
+        }
+
+        return $cm->uservisible ? (int) $cm->id : 0;
+    }
+
+    /**
+     * The title a conversation gets from its first question (feat20.AC03).
+     *
+     * Whitespace collapsed to single spaces; up to 60 characters it stays as
+     * typed, longer it is cut at the last word boundary that leaves room for
+     * "…" -- or hard, when the first word alone is that long.
+     *
+     * @param int $instanceid The course scope, unused: the title is the question's.
+     * @param string $firstmessage The first question, as typed.
+     * @return string|null The title, null for a question without text.
+     */
+    #[\Override]
+    public function default_title(int $instanceid, string $firstmessage): ?string {
+        $text = trim((string) preg_replace('/\s+/u', ' ', $firstmessage));
+        if ($text === '') {
+            return null;
+        }
+        if (\core_text::strlen($text) <= self::TITLE_LENGTH) {
+            return $text;
+        }
+        $cut = \core_text::substr($text, 0, self::TITLE_LENGTH - 1);
+        $space = \core_text::strrpos($cut, ' ');
+        if ($space !== false && $space > 0) {
+            $cut = \core_text::substr($cut, 0, $space);
+        }
+
+        return rtrim($cut, " \t.,;:!?-") . '…';
+    }
+
+    /**
+     * Whether the instance locks the answer style on "Hints only" (q18).
+     *
+     * The teachers' didactic decision: then the tutor offers no solution, and
+     * a turn that asks for one loses the step `solution` and keeps the style
+     * `hint`. Read like the panel reads it (instance over site value,
+     * registry::effective()), so a lock set for the whole site counts too.
+     *
+     * @param \stdClass $blockconfig The block instance configuration.
+     * @return bool
+     */
+    public static function hint_locked(\stdClass $blockconfig): bool {
+        $config = (array) $blockconfig;
+        return (int) registry::effective('allowstylechange', $config) !== 1
+            && (string) registry::effective('answerstyle', $config) === 'hint';
     }
 
     /**

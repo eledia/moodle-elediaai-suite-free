@@ -31,8 +31,15 @@ use core_component;
  * `<frankenstyle>\elediaai_core\feature_provider`.
  */
 final class registry {
-    /** @var string[] Features that cannot be switched off. */
-    private const ALWAYS_ON = ['aitransparency'];
+    /**
+     * @var string[] Features that cannot be switched off.
+     *
+     * - `aitransparency`: die KI-Kennzeichnung ist eine Pflicht (EU AI Act, Art. 50).
+     * - `theme` (theme_elediaai, seit 1.6.2): ein Theme wird in der
+     *   Darstellung gewaehlt, nicht hier; ein Schalter auf seiner Kachel
+     *   speicherte nur einen Wert, den niemand liest (#275).
+     */
+    private const ALWAYS_ON = ['aitransparency', 'theme'];
 
     /** Provider namespace segment plugins ship under. */
     private const PROVIDER_NAMESPACE = 'elediaai_core';
@@ -40,17 +47,20 @@ final class registry {
     /** Config bucket for per-feature admin toggles. */
     private const CONFIG_COMPONENT = 'local_elediaai_core';
 
-    /** Admin/governance-oriented feature audience. */
-    public const AUDIENCE_ADMIN = 'admin';
+    /** Purpose: tools that create course content, tasks and questions. */
+    public const PURPOSE_CREATE = 'create';
 
-    /** Teacher-facing authoring and grading feature audience. */
-    public const AUDIENCE_TEACHER = 'teacher';
+    /** Purpose: tools that accompany learners while they learn. */
+    public const PURPOSE_SUPPORT = 'support';
 
-    /** Course-design and didactic planning feature audience. */
-    public const AUDIENCE_DESIGNER = 'designer';
+    /** Purpose: tools that assess submissions and give feedback. */
+    public const PURPOSE_ASSESS = 'assess';
 
-    /** Learner-facing support feature audience. */
-    public const AUDIENCE_STUDENT = 'student';
+    /** Purpose: tools that prepare material and sources for the AI. */
+    public const PURPOSE_MATERIAL = 'material';
+
+    /** Purpose: tools for running the suite and accounting for its use. */
+    public const PURPOSE_OPERATE = 'operate';
 
     /** @var descriptor[]|null Cached descriptors for the current request. */
     private static ?array $descriptors = null;
@@ -186,30 +196,35 @@ final class registry {
 
 
     /**
-     * Return the primary audience group for a feature.
+     * What a feature is for -- the group, and so the dashboard section, its
+     * tile appears in.
+     *
+     * Until 27.11.2026 the dashboard grouped by audience. Students never see
+     * the page, teachers and course designers overlapped, and "admin tools"
+     * collected whatever fitted nowhere else. A purpose says what the tool
+     * does, and that is what somebody scanning the page is looking for.
      *
      * @param string $featureid
-     * @return string
+     * @return string One of the `PURPOSE_*` constants.
      */
-    public static function audience(string $featureid): string {
-        $declared = self::all()[$featureid]->audience ?? null;
-        if ($declared !== null && in_array($declared, self::audiences(), true)) {
+    public static function purpose(string $featureid): string {
+        $declared = self::all()[$featureid]->purpose ?? null;
+        if ($declared !== null && in_array($declared, self::purposes(), true)) {
             return $declared;
         }
 
-        // Die letzte Ausnahme ist weg: local_elediaai_coursegen nennt seine
-        // Zielgruppe jetzt selbst, wie alle anderen auch. Was bleibt, ist der
-        // Rueckfall fuer ein Plugin, das noch nichts sagt -- und der meldet
-        // sich, statt still eine Zuordnung zu erfinden.
+        // Ein Plugin, das noch keinen Zweck nennt, landet bei "Inhalte
+        // erstellen" -- und meldet sich, statt still eine Zuordnung zu
+        // erfinden.
         if (isset(self::all()[$featureid])) {
             debugging(
-                "Feature '{$featureid}' does not declare its audience; falling back to teachers. "
-                    . 'Add audience: registry::AUDIENCE_* to its descriptor.',
+                "Feature '{$featureid}' does not declare its purpose; falling back to 'create'. "
+                    . 'Add purpose: registry::PURPOSE_* to its descriptor.',
                 DEBUG_DEVELOPER
             );
         }
 
-        return self::AUDIENCE_TEACHER;
+        return self::PURPOSE_CREATE;
     }
 
     /**
@@ -262,37 +277,39 @@ final class registry {
     }
 
     /**
-     * Every audience key a feature may declare.
+     * Every purpose a feature may declare, in the order of the dashboard
+     * sections.
      *
      * @return string[]
      */
-    public static function audiences(): array {
+    public static function purposes(): array {
         return [
-            self::AUDIENCE_ADMIN,
-            self::AUDIENCE_TEACHER,
-            self::AUDIENCE_DESIGNER,
-            self::AUDIENCE_STUDENT,
+            self::PURPOSE_CREATE,
+            self::PURPOSE_SUPPORT,
+            self::PURPOSE_ASSESS,
+            self::PURPOSE_MATERIAL,
+            self::PURPOSE_OPERATE,
         ];
     }
 
     /**
-     * Return the localised audience label for a feature.
+     * Return the localised purpose label for a feature.
      *
      * @param string $featureid
      * @return string
      */
-    public static function audience_label(string $featureid): string {
-        return get_string('feature_audience_' . self::audience($featureid), self::CONFIG_COMPONENT);
+    public static function purpose_label(string $featureid): string {
+        return get_string('feature_purpose_' . self::purpose($featureid), self::CONFIG_COMPONENT);
     }
 
     /**
-     * Return the stable icon colour modifier for a feature audience.
+     * Return the stable icon colour modifier for a feature purpose.
      *
      * @param string $featureid
      * @return string
      */
     public static function icon_modifier(string $featureid): string {
-        return 'lh-plugin-card__icon--lhai-' . self::audience($featureid);
+        return 'lh-plugin-card__icon--lhai-' . self::purpose($featureid);
     }
 
     /**
@@ -360,6 +377,30 @@ final class registry {
     }
 
     /**
+     * What the suite dashboard shows: the launcher's tiles, plus -- for an
+     * administrator -- the features that are switched off.
+     *
+     * Since 27.11.2026 the switches sit on the tiles themselves. A tile that
+     * vanished the moment it was switched off would take its own switch with
+     * it, and the only way back would be the settings page. So whoever holds
+     * `moodle/site:config` keeps a switched-off feature in its place, drawn
+     * dimmed. Everyone else sees exactly what {@see launcher()} returns: for
+     * them a switched-off feature is gone, as before.
+     *
+     * Placeholders are never switched and stay out unless the site shows
+     * them; the capability and licence rules of {@see filter()} apply
+     * unchanged. {@see launcher()} and {@see visible()} are not affected --
+     * the navbar launcher still appears only while visible() has something.
+     *
+     * @param \context|null $context Context for the capability checks.
+     * @return descriptor[] Keyed by descriptor id, in catalogue order.
+     */
+    public static function dashboard(?\context $context = null): array {
+        $withdisabled = has_capability('moodle/site:config', \core\context\system::instance());
+        return self::filter($context, true, $withdisabled);
+    }
+
+    /**
      * Whether the feature is installed but not part of this site's licence.
      *
      * @param descriptor $descriptor The feature.
@@ -385,18 +426,19 @@ final class registry {
     }
 
     /**
-     * The shared filter behind {@see visible()} and {@see launcher()}.
+     * The shared filter behind {@see visible()}, {@see launcher()} and {@see dashboard()}.
      *
      * @param \context|null $context Context for the capability checks.
      * @param bool $withlocked Keep premium features the licence does not cover.
+     * @param bool $withdisabled Keep features switched off in the suite settings.
      * @return descriptor[] Keyed by descriptor id.
      */
-    private static function filter(?\context $context, bool $withlocked): array {
+    private static function filter(?\context $context, bool $withlocked, bool $withdisabled = false): array {
         $context ??= \core\context\system::instance();
         $showplaceholders = (bool) get_config('local_elediaai_core', 'showplaceholders');
         $out = [];
         foreach (self::all() as $descriptor) {
-            if (!self::is_enabled($descriptor->id)) {
+            if (!self::is_enabled($descriptor->id) && (!$withdisabled || self::is_placeholder($descriptor))) {
                 continue;
             }
             if (!$showplaceholders && self::is_placeholder($descriptor)) {
@@ -413,7 +455,11 @@ final class registry {
             // wies sie ab. Auf Moodle 4.5 kam dazu eine Debugging-Meldung je
             // Seitenaufruf, weil es die Capability dort nicht gibt.
             if ($descriptor->id === 'audit') {
-                if (\local_elediaai_core\local\audit_config::can_view($context)) {
+                // Hier has_access(), nicht can_view(): der Schalter ist oben
+                // schon entschieden, und can_view() sagt bei "aus" immer nein --
+                // die gedaempfte Kachel samt ihrem Schalter verschwaende sonst
+                // auch fuer die Administration.
+                if (\local_elediaai_core\local\audit_config::has_access($context)) {
                     $out[$descriptor->id] = $descriptor;
                 }
                 continue;
@@ -454,13 +500,15 @@ final class registry {
     }
 
     /**
-     * Narrow a set of features by a search phrase and an audience.
+     * Narrow a set of features by a search phrase.
      *
      * Searched is everything the plugin says about itself and a reader could
      * plausibly type: the name, the one-liner, the longer explanation, the
      * key features and -- for a course capability -- the sentence saying
-     * where to find it. Somebody looking for "Aufgabe" should land on the
-     * feedback activity even though its name does not contain the word.
+     * where to find it -- and the name of the group it belongs to. Somebody
+     * looking for "Aufgabe" should land on the feedback activity even though
+     * its name does not contain the word, and "Quellen" finds every tool in
+     * the group "Material und Quellen".
      *
      * All words must match, none of them case-sensitively. That is the same
      * rule the guide's handbook search uses, and two different rules on one
@@ -468,17 +516,9 @@ final class registry {
      *
      * @param descriptor[] $features Features to narrow, keyed by id.
      * @param string $query Search phrase; empty means no narrowing.
-     * @param string $audience One of the AUDIENCE_* constants, or '' for all.
      * @return descriptor[] Keyed by id, order preserved.
      */
-    public static function narrow(array $features, string $query = '', string $audience = ''): array {
-        if ($audience !== '' && in_array($audience, self::audiences(), true)) {
-            $features = array_filter(
-                $features,
-                static fn(descriptor $d): bool => self::audience($d->id) === $audience
-            );
-        }
-
+    public static function narrow(array $features, string $query = ''): array {
         $words = preg_split('/\s+/u', \core_text::strtolower(trim($query)), -1, PREG_SPLIT_NO_EMPTY);
         if (!$words) {
             return $features;
@@ -514,6 +554,7 @@ final class registry {
             (string) $feature->detaildescription,
             (string) $feature->usagehint,
             implode(' ', array_map('strval', $feature->keyfeatures)),
+            self::purpose_label($feature->id),
         ])));
     }
 
@@ -556,6 +597,50 @@ final class registry {
      */
     public static function require_enabled(string $featureid): void {
         if (!self::is_enabled($featureid)) {
+            throw new \moodle_exception('feature_disabled', self::CONFIG_COMPONENT);
+        }
+    }
+
+    /**
+     * Whether a component still offers something after the admin toggles.
+     *
+     * Fuer Stellen, die eine Funktion nur ueber ihre Komponente kennen: die
+     * Placement-Registry der Chat-Engine, der Werkzeugkatalog von elediamcp,
+     * die Uebergaben der Aktivitaetensuche. Eine Komponente ohne eigene
+     * schaltbare Funktion gilt als eingeschaltet -- sonst sperrte ein fehlender
+     * Provider, was nie einen Schalter hatte. Platzhalter zaehlen nicht mit: sie
+     * stehen fuer etwas, das nicht installiert ist.
+     *
+     * @param string $component Frankenstyle component name.
+     * @return bool False only when every switchable feature of it is off.
+     */
+    public static function is_component_enabled(string $component): bool {
+        $switchable = 0;
+        foreach (self::all() as $descriptor) {
+            if (
+                $descriptor->component !== $component
+                || self::is_placeholder($descriptor)
+                || !self::is_switchable($descriptor->id)
+            ) {
+                continue;
+            }
+            if (self::is_enabled($descriptor->id)) {
+                return true;
+            }
+            $switchable++;
+        }
+        return $switchable === 0;
+    }
+
+    /**
+     * Refuse the request when every feature of the component is switched off.
+     *
+     * @param string $component Frankenstyle component name.
+     * @return void
+     * @throws \moodle_exception When the component's features are switched off.
+     */
+    public static function require_component_enabled(string $component): void {
+        if (!self::is_component_enabled($component)) {
             throw new \moodle_exception('feature_disabled', self::CONFIG_COMPONENT);
         }
     }

@@ -1,0 +1,260 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_elediaai_tutor/answer
+
+    One answer of the tutor (feat14, task43). Extends the engine's bubble
+    through its documented extension point (local_elediaai_chatengine
+    docs/contract.md §7) and fills only its blocks; chat/answer.js names this
+    template in messageTemplate() for answers it prepared in
+    assistantContext() (tutoranswer), every other bubble keeps the engine's.
+
+    Order (task72): answer text, origin line, below it "Copy" and the
+    feedback, the opened origin, then the follow-up actions (words) and the
+    follow-up questions (sentences). Document order is visual order.
+
+    answersources - empty: the engine's source list is replaced by the cards
+                    behind "Check origin".
+    answeractions - comes first in the engine's template, so it holds what
+                    belongs to the answer: one quiet line with the single
+                    origin signal ("AI · from
+                    2 course sources · Check origin"); the disclosure holds the
+                    source cards (kind, name, the verified verbatim quote as a
+                    marked quotation clamped to three lines, "Open" only with
+                    an address; an answer read out of Moodle through the
+                    connector's tools gets a card of the kind "Moodle data"
+                    with a sentence instead of a quote, task69) and, when the
+                    site marks answers, the AI
+                    transparency notice. The notice in the answer text itself
+                    stays in the DOM for "Copy" and is hidden by CSS (§1).
+                    With a message id (fresh and restored answers alike,
+                    feat20), "Helpful" / "Not helpful" as toggle buttons and,
+                    for "not helpful", the reasons as a radio group; the
+                    confirmation is shown and spoken (task45, chat/feedback.js).
+                    "Copy" (the engine's button) and the feedback form a row
+                    of their own under the origin line on every answer.
+    answerfooter  - the offers, on the newest answer only: "Simpler", "More
+                    detail", "Example", "Quiz me on this" and "Answer again"
+                    (task44), where the self-study quizzes are available
+                    "Practise as a self-study quiz" (task57), then the fixed
+                    follow-up questions of the answer style. Rendered hidden,
+                    shown by latestAssistantChanged(). Compact (task73,
+                    chat/suggestions.js): the words on exactly one line, two
+                    questions as slim rows; what does not fit lies behind
+                    "More suggestions" (followups-more), narrow the words are
+                    a band to swipe. What the site or the instance switched
+                    off is not rendered (task76, followups): an action only
+                    when listed, the line only with an action or the
+                    self-study offer, the questions only when on, "More
+                    suggestions" only when something can lie behind it.
+
+    The engine keeps data-ai-generated on the wrapper and its sentence for
+    screen readers; the badges are switched off in the context
+    (showgrounding, showmcpbadge).
+
+    Context variables (besides the engine's, see local_elediaai_chatengine/message):
+    * tutoranswer - set by chat/answer.js
+    * origin - {label, panelid, canexpand, hassources, sources: [{kind, title, description, url, hasurl, snippet, moodle}], noticehtml}
+    * feedbackreasons - [{value, label}], the fixed reasons for "not helpful"
+    * selfstudy - the self-study quizzes are available here (task57)
+    * followups - {hasactions, actions: {simpler, detail, example, quizme, regenerate}, hasquestions,
+                  hasmorequestions, hasmore}, what the newest answer may offer (task76)
+
+    Example context (json):
+    {
+        "isassistant": true,
+        "tutoranswer": true,
+        "prefix": "elediaai-chat",
+        "sendername": "eLeDia.ai Tutor",
+        "avatarurl": "https://moodle.example.com/blocks/elediaai_tutor/pix/logo.png",
+        "html": "<p>Photosynthesis turns light into chemical energy.</p>",
+        "aigenerated": true,
+        "aisystem": "eLeDia.ai Tutor",
+        "messageid": 42,
+        "copylabel": "Copy answer",
+        "origin": {
+            "label": "from 2 course sources",
+            "panelid": "elediaai-tutor-origin-1",
+            "canexpand": true,
+            "hassources": true,
+            "sources": [
+                {"kind": "Course source", "title": "Week 1: Plants", "url": "https://moodle.example.com/mod/page/view.php?id=7",
+                 "hasurl": true, "snippet": "Plants convert light energy into chemical energy."},
+                {"kind": "Course source", "title": "Glossary", "url": "", "hasurl": false, "snippet": ""}
+            ],
+            "noticehtml": ""
+        },
+        "feedbackreasons": [
+            {"value": "wrong", "label": "Wrong"},
+            {"value": "unclear", "label": "Unclear"}
+        ],
+        "followups": {
+            "hasactions": true,
+            "actions": {"simpler": true, "detail": true, "example": true, "quizme": true, "regenerate": true},
+            "hasquestions": true,
+            "hasmorequestions": true,
+            "hasmore": true
+        }
+    }
+}}
+{{< local_elediaai_chatengine/message}}
+    {{! Order (task72): the answer, then its origin line, below it "Copy" and
+        the feedback, the reasons, the opened origin; then the follow-up actions
+        (words) and the follow-up questions (sentences). The origin belongs to
+        the answer and stands right under it, before any offer; the document
+        order is the visual order. answeractions comes first in the engine's
+        template, so the origin line fills it; the offers fill answerfooter. }}
+    {{$answeractions}}
+        <div class="elediaai-chat-answerfoot" data-region="answer-footer">
+            <div class="elediaai-chat-answermeta">
+            <p class="elediaai-chat-origin" data-region="origin">
+                <span class="elediaai-chat-origin-ai">{{#str}}origin_ai, block_elediaai_tutor{{/str}}</span>
+                {{#origin.label}}<span aria-hidden="true"> · </span><span data-region="origin-label">{{origin.label}}</span>{{/origin.label}}
+                {{#origin.canexpand}}
+                    <span aria-hidden="true"> · </span>
+                    <button type="button" class="elediaai-chat-origin-toggle" data-action="origin-toggle"
+                            aria-expanded="false" aria-controls="{{origin.panelid}}">{{#str}}origin_check, block_elediaai_tutor{{/str}}</button>
+                {{/origin.canexpand}}
+            </p>
+            <div class="{{prefix}}-message-actions elediaai-chat-answeractions" data-region="answer-actions">
+                <button type="button" class="btn btn-icon btn-sm {{prefix}}-iconbtn"
+                        data-action="copy" aria-label="{{copylabel}}" title="{{copylabel}}">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+                {{#messageid}}
+                    <div class="elediaai-chat-feedback" data-region="feedback" role="group"
+                         aria-label="{{#str}}feedback_label, block_elediaai_tutor{{/str}}">
+                        <button type="button" class="btn btn-icon {{prefix}}-iconbtn elediaai-chat-feedbackbtn" data-action="feedback"
+                                data-rating="1" aria-pressed="false" aria-label="{{#str}}feedback_helpful, block_elediaai_tutor{{/str}}"
+                                title="{{#str}}feedback_helpful, block_elediaai_tutor{{/str}}">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/></svg>
+                        </button>
+                        <button type="button" class="btn btn-icon {{prefix}}-iconbtn elediaai-chat-feedbackbtn" data-action="feedback"
+                                data-rating="-1" aria-pressed="false" aria-label="{{#str}}feedback_unhelpful, block_elediaai_tutor{{/str}}"
+                                title="{{#str}}feedback_unhelpful, block_elediaai_tutor{{/str}}">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/></svg>
+                        </button>
+                    </div>
+                {{/messageid}}
+            </div>
+            </div>
+            {{#messageid}}
+                <fieldset class="elediaai-chat-feedbackreasons" data-region="feedback-reasons" hidden>
+                    <legend class="elediaai-chat-feedbacklegend">{{#str}}feedback_reason_legend, block_elediaai_tutor{{/str}}</legend>
+                    {{#feedbackreasons}}
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="{{origin.panelid}}-reason"
+                                   id="{{origin.panelid}}-reason-{{value}}" value="{{value}}">
+                            <label class="form-check-label" for="{{origin.panelid}}-reason-{{value}}">{{label}}</label>
+                        </div>
+                    {{/feedbackreasons}}
+                </fieldset>
+                <p class="elediaai-chat-feedbackdone" data-region="feedback-confirm" hidden></p>
+            {{/messageid}}
+            {{#origin.canexpand}}
+                <div class="elediaai-chat-originpanel" id="{{origin.panelid}}" data-region="origin-panel" hidden>
+                    {{#origin.hassources}}
+                        <ul class="elediaai-chat-sourcecards" data-region="source-cards" aria-label="{{#str}}origin_sources, block_elediaai_tutor{{/str}}">
+                            {{#origin.sources}}
+                                <li class="elediaai-chat-source elediaai-chat-sourcecard"{{#moodle}} data-region="source-moodle"{{/moodle}}>
+                                    <span class="elediaai-chat-sourcecard-kind">{{kind}}</span>
+                                    <span class="elediaai-chat-sourcecard-title">{{title}}</span>
+                                    {{#description}}
+                                        <span class="elediaai-chat-sourcecard-desc">{{description}}</span>
+                                    {{/description}}
+                                    {{#snippet}}
+                                        <blockquote class="elediaai-chat-sourcecard-quote">
+                                            <span class="visually-hidden">{{#str}}origin_quote, block_elediaai_tutor{{/str}}:</span>
+                                            <q class="elediaai-chat-sourcecard-text">{{snippet}}</q>
+                                        </blockquote>
+                                    {{/snippet}}
+                                    {{#hasurl}}
+                                        {{! url is server-normalised with PARAM_URL before it reaches the panel. }}
+                                        <a class="elediaai-chat-sourcecard-open" href="{{url}}">{{#str}}origin_open, block_elediaai_tutor{{/str}}<span class="visually-hidden">: {{title}}</span></a>
+                                    {{/hasurl}}
+                                </li>
+                            {{/origin.sources}}
+                        </ul>
+                    {{/origin.hassources}}
+                    {{{origin.noticehtml}}}
+                </div>
+            {{/origin.canexpand}}
+        </div>
+    {{/answeractions}}
+    {{! An empty block falls back to the engine's list, and Moodle strips
+        comments before rendering: the empty section keeps the block filled
+        and renders nothing. The cards sit behind the origin line. }}
+    {{$answersources}}{{#tutoranswer}}{{/tutoranswer}}{{/answersources}}
+    {{$answerfooter}}
+        {{! What is switched off is not rendered at all (task76): each action
+            only when offered, the line only with an action or the self-study
+            offer in it, the questions only when they are on, the disclosure
+            only when something can lie behind it. }}
+        {{#followups.hasactions}}
+        <div class="elediaai-chat-followupactions" data-region="followup-actions" role="group"
+             aria-label="{{#str}}followup_actions, block_elediaai_tutor{{/str}}" hidden>
+            {{#followups.actions.simpler}}
+            <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="followup" data-followup="simpler"
+                    aria-label="{{#str}}action_simpler_aria, block_elediaai_tutor{{/str}}">{{#str}}action_simpler, block_elediaai_tutor{{/str}}</button>
+            {{/followups.actions.simpler}}
+            {{#followups.actions.detail}}
+            <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="followup" data-followup="detail"
+                    aria-label="{{#str}}action_detail_aria, block_elediaai_tutor{{/str}}">{{#str}}action_detail, block_elediaai_tutor{{/str}}</button>
+            {{/followups.actions.detail}}
+            {{#followups.actions.example}}
+            <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="followup" data-followup="example"
+                    aria-label="{{#str}}action_example_aria, block_elediaai_tutor{{/str}}">{{#str}}action_example, block_elediaai_tutor{{/str}}</button>
+            {{/followups.actions.example}}
+            {{#followups.actions.quizme}}
+            <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="followup" data-followup="quizme"
+                    aria-label="{{#str}}action_quizme_aria, block_elediaai_tutor{{/str}}">{{#str}}action_quizme, block_elediaai_tutor{{/str}}</button>
+            {{/followups.actions.quizme}}
+            {{#followups.actions.regenerate}}
+            <button type="button" class="btn btn-sm elediaai-chat-actionbtn" data-action="followup" data-followup="regenerate"
+                    aria-label="{{#str}}action_regenerate_aria, block_elediaai_tutor{{/str}}">{{#str}}action_regenerate, block_elediaai_tutor{{/str}}</button>
+            {{/followups.actions.regenerate}}
+            {{#selfstudy}}
+                <a class="btn btn-sm elediaai-chat-actionbtn" data-region="selfstudy-action" href="#" hidden>{{#str}}selfstudy_action, block_elediaai_tutor{{/str}}</a>
+            {{/selfstudy}}
+        </div>
+        {{/followups.hasactions}}
+        {{#followups.hasquestions}}
+        <ul class="elediaai-chat-followups" data-region="followups"
+            aria-label="{{#str}}followups_label, block_elediaai_tutor{{/str}}" hidden></ul>
+        {{/followups.hasquestions}}
+        {{! The compact suggestion zone (task73): the words stay on one line, two
+            questions stay in view; what does not fit lies behind "More
+            suggestions" - a disclosure after them, so the revealed offers
+            follow the button in the document and in the tab order. }}
+        {{#followups.hasmore}}
+        <div class="elediaai-chat-moresugg" data-region="followups-more" hidden>
+            <button type="button" class="elediaai-chat-moretoggle" data-action="followups-more"
+                    aria-expanded="false" aria-controls="{{origin.panelid}}-more">{{#str}}followups_more, block_elediaai_tutor{{/str}}</button>
+            <div class="elediaai-chat-morepanel" id="{{origin.panelid}}-more" data-region="followups-more-panel" hidden>
+                {{#followups.hasactions}}
+                <div class="elediaai-chat-moreactions" data-region="followup-actions-more" role="group"
+                     aria-label="{{#str}}followup_actions, block_elediaai_tutor{{/str}}" hidden></div>
+                {{/followups.hasactions}}
+                {{#followups.hasmorequestions}}
+                <ul class="elediaai-chat-followups" data-region="followups-extra"
+                    aria-label="{{#str}}followups_label, block_elediaai_tutor{{/str}}" hidden></ul>
+                {{/followups.hasmorequestions}}
+            </div>
+        </div>
+        {{/followups.hasmore}}
+    {{/answerfooter}}
+{{/local_elediaai_chatengine/message}}

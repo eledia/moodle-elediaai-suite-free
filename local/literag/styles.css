@@ -325,9 +325,12 @@
     outline-offset: -2px;
 }
 
-.lh-plugin-shell .lh-plugin-section-nav__item[aria-current=page] {
+/* Nur auf den Seiten von literag und im Textton des Akzents: die Regel galt
+   ueber .lh-plugin-shell auch auf den Seiten anderer Plugins und faerbte den
+   aktiven Reiter dort in der Fuellfarbe (2,8-3:1). */
+.path-local-literag .lh-plugin-shell .lh-plugin-section-nav__item[aria-current=page] {
     border-bottom-color: var(--lh-accent);
-    color: var(--lh-primary-dark);
+    color: var(--eai-accent-text);
 }
 
 .lh-plugin-shell .lh-plugin-infobar {

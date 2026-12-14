@@ -23,19 +23,6 @@
  */
 
 $string['feature_usagehint'] = 'In a course, open "AI Sources" in the course navigation.';
-$string['guide_body'] = 'The tutor answers better when it knows the course - but only if someone tells it what it may read. That is this page.
-
-In the course, "AI Sources" sits in the navigation. You tick activities and resources, and the index is built. You see how far the run has got, and you can preview what text was extracted from a file.
-
-Three things worth doing:
-
-- **Less and good beats a lot.** One well-written script is worth more than twenty slides of bullet points.
-- **Check what came through.** A scanned PDF often yields nothing usable - the preview shows that immediately.
-- **Reindex when material changes.** The index is a snapshot.
-
-What to watch for: what you select here, the tutor can quote to learners. Material that is not meant for everyone does not belong in the selection.\n\nWhere the material goes is a setting: either to an external ingestion API (the default) or to LiteRAG on this site. Exactly one at a time, and switching means every course has to be ingested again.';
-$string['guide_summary'] = 'You choose per course which material the AI may read. What is not selected is not indexed.';
-$string['guide_title'] = 'What the tutor answers from';
 $string['health_configure'] = 'Settings';
 $string['health_configure_literag'] = 'LiteRAG settings';
 $string['health_destination'] = 'Ingestion destination';
@@ -58,6 +45,7 @@ $string['sink_ingestionapi_baseurl_desc'] = 'Base URL of the ingestion service, 
 $string['sink_ingestionapi_apikey'] = 'API key';
 $string['sink_ingestionapi_apikey_desc'] = 'The API key for authenticating with the ingestion service. Sent as X-API-Key header. Keys are issued per tenant. The key is stored encrypted with the site key; after cloning the site without its key file, enter it again.';
 $string['sink_ingestionapi_notconfigured'] = 'Base URL or API key is missing.';
+$string['sink_literag_disabled'] = 'LiteRAG is switched off (in the eLeDia.ai feature list or by its emergency switch). Nothing is sent; queued deletions wait until it is switched on again.';
 $string['sink_literag_missing'] = 'The LiteRAG plugin is not installed on this site.';
 $string['sink_literag_nokey'] = 'LiteRAG is installed but its ingestion API key is not set.';
 $string['head_sink'] = 'Destination';
@@ -97,6 +85,7 @@ $string['nav_reindex'] = 'Reindex';
 
 // Reindex page.
 $string['reindex'] = 'Reindex Course Content';
+$string['reindex_admin'] = 'eLeDia.ai | AI Sources: Reindex';
 $string['reindexcourse'] = 'Reindex Course';
 $string['reindex_btn'] = 'Reindex Course Content';
 $string['reindex_force_btn'] = 'Reindex Course Content (force)';

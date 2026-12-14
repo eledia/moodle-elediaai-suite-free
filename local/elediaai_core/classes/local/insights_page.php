@@ -53,6 +53,47 @@ final class insights_page {
     }
 
     /**
+     * The tutor's page "KI-Auswertung" of a course, when there is one (block_elediaai_tutor task53).
+     *
+     * The tutor puts metrics, feedback, topics and its AI analysis on one page
+     * per course; the course insights link it, so a teacher finds one place.
+     * Only when the tutor is installed and switched on and has a block
+     * somewhere in the course -- the core does not depend on it.
+     *
+     * @param int $courseid The course.
+     * @return moodle_url|null
+     */
+    public static function tutor_evaluation_url(int $courseid): ?moodle_url {
+        global $DB;
+
+        if (\core_component::get_component_directory('block_elediaai_tutor') === null) {
+            return null;
+        }
+        if (!\local_elediaai_core\feature\registry::is_enabled('tutor')) {
+            return null;
+        }
+        $coursecontext = \core\context\course::instance($courseid, IGNORE_MISSING);
+        if (!$coursecontext) {
+            return null;
+        }
+        $like = $DB->sql_like('ctx.path', ':path');
+        $hasblock = $DB->record_exists_sql(
+            "SELECT 1
+               FROM {block_instances} bi
+               JOIN {context} ctx ON ctx.id = bi.parentcontextid
+              WHERE bi.blockname = :blockname
+                    AND (ctx.id = :coursectx OR {$like})",
+            [
+                'blockname' => 'elediaai_tutor',
+                'coursectx' => $coursecontext->id,
+                'path' => $DB->sql_like_escape($coursecontext->path) . '/%',
+            ]
+        );
+
+        return $hasblock ? new moodle_url('/blocks/elediaai_tutor/report.php', ['courseid' => $courseid]) : null;
+    }
+
+    /**
      * The four headline numbers, each with its own picture.
      *
      * @param stdClass $summary Result of {@see insights::summary()}.
@@ -203,9 +244,9 @@ final class insights_page {
      * Which suite tools can turn a gap into material.
      *
      * The core does not know its plugins, so it holds no list of them. It asks
-     * the registry for the features that describe *themselves* as tools for
-     * people who build course material. A plugin that arrives later appears here
-     * without this file being touched.
+     * the registry for the features that describe *themselves* as tools that
+     * create content (`registry::PURPOSE_CREATE`). A plugin that arrives later
+     * appears here without this file being touched.
      *
      * @param \context $context
      * @return string
@@ -213,10 +254,10 @@ final class insights_page {
     private static function tool_links(\context $context): string {
         $links = [];
         try {
-            $designer = \local_elediaai_core\feature\registry::AUDIENCE_DESIGNER;
+            $create = \local_elediaai_core\feature\registry::PURPOSE_CREATE;
             foreach (\local_elediaai_core\feature\registry::visible($context) as $descriptor) {
                 if (
-                    $descriptor->audience !== $designer
+                    $descriptor->purpose !== $create
                     || $descriptor->launchurl === null
                     || $descriptor->comingsoon
                 ) {

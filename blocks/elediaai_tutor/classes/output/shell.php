@@ -233,6 +233,46 @@ final class shell {
     }
 
     /**
+     * Open the shell for a page of a course that teachers reach (the
+     * "KI-Auswertung", task53): no site-admin tabs, no settings cog, the
+     * course as subtitle and the back arrow to it.
+     *
+     * @param int $courseid The course.
+     * @param string $tagline The page name after the plugin name.
+     * @param string $modifier Shell width modifier.
+     */
+    public static function open_course(
+        int $courseid,
+        string $tagline,
+        string $modifier = plugin_page::MODIFIER_DEFAULT
+    ): void {
+        if (!self::is_available()) {
+            return;
+        }
+
+        $context = [
+            'name' => get_string('pluginname', 'block_elediaai_tutor'),
+            'tagline' => $tagline,
+            'subtitle' => format_string(
+                get_course($courseid)->fullname,
+                true,
+                ['context' => \core\context\course::instance($courseid)]
+            ),
+            'sectionnav' => '',
+            'backurl' => (new moodle_url('/course/view.php', ['id' => $courseid]))->out(false),
+            'backlabel' => get_string('nav_back_to_course', 'block_elediaai_tutor'),
+        ] + plugin_shell::action_slots(
+            'block_elediaai_tutor',
+            false,
+            null,
+            get_string('shell_help_label', 'block_elediaai_tutor')
+        );
+
+        plugin_page::open($context, $modifier);
+        plugin_shell::content_open();
+    }
+
+    /**
      * Build the per-instance section navigation (Settings / Tutor / Preview),
      * scoped to a single block instance.
      *

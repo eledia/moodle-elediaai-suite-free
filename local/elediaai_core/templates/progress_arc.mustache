@@ -1,0 +1,121 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_elediaai_core/progress_arc
+
+    The arc: one dot per chapter on the left-open C of the brand mark, the
+    current chapter as a ring, and its number beside it. A tick replaces the
+    number when the course is complete; without own progress (teachers,
+    guests) the number is the count of chapters. Up to eight chapters the dots
+    keep a fixed spacing and sit as a group in the middle of the C. Above
+    twelve chapters the dots become a line on the same C. A single chapter
+    draws nothing (isdrawn false): the caller's text line stands alone. Positions come from \local_elediaai_core\output\progress_arc::geometry();
+    colours come from classes and tokens only.
+
+    Since 1.12.0 (#270) a done chapter is drawn twice, a grey base and the
+    filled dot on top (eai-arc__fill), as in the mockup Bewegung.dc.html: when
+    the arc appears the filled dots and the ring grow in one after the other
+    (--i, in units of --eai-motion-stagger), and without motion everything
+    stands at once. With a url the whole arc (dots and number) is one link
+    (eai-arc--link); with hints each dot names its chapter and state when
+    the pointer is over it, and keyboard focus on the link shows all of them
+    as one list. Hints are left out when the arc is a line.
+
+    Context variables required for this template:
+    * isdrawn - false for fewer than two chapters: nothing is rendered
+    * size - small | medium | large
+    * label - accessible name of the whole arc
+    * viewbox - SVG viewBox of the C
+    * istracked - whether states are shown
+    * isline - draw the line instead of the dots
+    * dots - list of {cx, cy, r, state, ishere, isdone, ringr, stroke, i, hint, x, y}
+      i is the stagger step; hint, x and y (percent of the drawing) only with hints
+    * line - {track, progress, hasmarker, mx, my, mr, mstroke} when isline
+    * hasnumber, number - the number beside the arc
+    * iscount - the number is the count of chapters, not a position
+    * iscomplete - show the tick
+    * haslink, url, linklabel - the arc as one link and its accessible name
+    * hashints, hintsid - hints per dot, and the id of the list that describes the link
+    * counts, countstep - the number counts along with the dots (since 1.13.1): it is the place
+      of the ring, so it counts 1, 2, ... in the rhythm of the dots (countstep = their spacing
+      in counting units of 240 ms); the digits stay in the document for width and for anything
+      that reads the page, the running count is a CSS counter on top
+
+    Example context (json):
+    {
+        "isdrawn": true,
+        "size": "medium",
+        "label": "Chapter 2 of 3",
+        "viewbox": "3 3 35 74",
+        "istracked": true,
+        "isline": false,
+        "dots": [
+            {"cx": 11.8, "cy": 29.7, "r": 4, "state": "done", "ishere": false, "isdone": true, "ringr": 4.2, "stroke": 2.6, "i": 0,
+             "hint": "01 Basics · completed", "x": 25.1, "y": 36.1},
+            {"cx": 10, "cy": 40, "r": 4, "state": "here", "ishere": true, "isdone": false, "ringr": 4.2, "stroke": 2.6, "i": 1,
+             "hint": "02 Consequences · continue here", "x": 20, "y": 50},
+            {"cx": 11.8, "cy": 50.3, "r": 4, "state": "open", "ishere": false, "isdone": false, "ringr": 4.2, "stroke": 2.6, "i": 2,
+             "hint": "03 Action · open", "x": 25.1, "y": 63.9}
+        ],
+        "line": null,
+        "hasnumber": true,
+        "number": 2,
+        "iscount": false,
+        "iscomplete": false,
+        "counts": true,
+        "countstep": 1,
+        "haslink": true,
+        "url": "#",
+        "linklabel": "Chapter 2 of 3, to the course overview",
+        "hashints": true,
+        "hintsid": "eai-arc-hints-1"
+    }
+}}
+{{#isdrawn}}
+{{#haslink}}<a class="eai-arc eai-arc--{{size}}{{^istracked}} eai-arc--untracked{{/istracked}}{{#iscomplete}} eai-arc--complete{{/iscomplete}}{{#counts}} eai-arc--counting{{/counts}} eai-arc--link" href="{{url}}" aria-label="{{linklabel}}"{{#hashints}} aria-describedby="{{hintsid}}"{{/hashints}}>{{/haslink}}
+{{^haslink}}<span class="eai-arc eai-arc--{{size}}{{^istracked}} eai-arc--untracked{{/istracked}}{{#iscomplete}} eai-arc--complete{{/iscomplete}}{{#counts}} eai-arc--counting{{/counts}}" role="img" aria-label="{{label}}">{{/haslink}}
+    <span class="eai-arc__box">
+    <svg class="eai-arc__mark" aria-hidden="true" focusable="false" viewBox="{{viewbox}}">
+        {{#isline}}
+        {{#line}}
+        <path class="eai-arc__track" d="{{track}}"></path>
+        {{#progress}}<path class="eai-arc__progress" d="{{progress}}"></path>{{/progress}}
+        {{#hasmarker}}<circle class="eai-arc__ring eai-arc__ring--line" cx="{{mx}}" cy="{{my}}" r="{{mr}}" stroke-width="{{mstroke}}"></circle>{{/hasmarker}}
+        {{/line}}
+        {{/isline}}
+        {{^isline}}
+        {{#dots}}
+        {{#ishere}}<circle class="eai-arc__ring" cx="{{cx}}" cy="{{cy}}" r="{{ringr}}" stroke-width="{{stroke}}" style="--i: {{i}}"></circle>{{/ishere}}
+        {{#isdone}}<circle class="eai-arc__under" cx="{{cx}}" cy="{{cy}}" r="{{r}}"></circle><circle class="eai-arc__dot eai-arc__dot--done eai-arc__fill" cx="{{cx}}" cy="{{cy}}" r="{{r}}" style="--i: {{i}}"></circle>{{/isdone}}
+        {{^ishere}}{{^isdone}}<circle class="eai-arc__dot eai-arc__dot--{{state}}" cx="{{cx}}" cy="{{cy}}" r="{{r}}"></circle>{{/isdone}}{{/ishere}}
+        {{/dots}}
+        {{/isline}}
+    </svg>
+    {{#hashints}}
+    {{#dots}}
+    <span class="eai-arc__hit" style="left: {{x}}%; top: {{y}}%" aria-hidden="true"><span class="eai-arc__tip">{{hint}}</span></span>
+    {{/dots}}
+    <span class="eai-arc__hints" id="{{hintsid}}">{{#dots}}<span class="eai-arc__hintline eai-arc__hintline--{{state}}">{{hint}}</span>{{/dots}}</span>
+    {{/hashints}}
+    </span>
+    {{#hasnumber}}{{#counts}}<span class="eai-arc__number eai-count" aria-hidden="true" style="--eai-count-n: {{number}}; --eai-count-step: {{countstep}}"><span class="eai-count__digits">{{number}}</span></span>{{/counts}}{{^counts}}<span class="eai-arc__number{{#iscount}} eai-arc__number--count{{/iscount}}" aria-hidden="true">{{number}}</span>{{/counts}}{{/hasnumber}}
+    {{#iscomplete}}
+    <svg class="eai-arc__check" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"></path></svg>
+    {{/iscomplete}}
+{{#haslink}}</a>{{/haslink}}
+{{^haslink}}</span>{{/haslink}}
+{{/isdrawn}}

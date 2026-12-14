@@ -49,6 +49,18 @@
       placeholder     - input placeholder
       sendlabel       - submit button label
       sendaria        - aria-label for the send button
+      showstop        - whether to offer stopping an answer while it is being
+                        produced (feat10); off when the placement switched
+                        the feature off
+      stoplabel       - label of the stop button
+      showjumplatest  - whether arriving text holds the reader's position and
+                        offers "New answer" instead (feat10); off when the
+                        placement switched scrollhold off
+      jumplatestlabel - label of the "New answer" button
+      composerstarthtml - optional placement markup inside the composer, before
+                        the input (feat10, task06); nothing when empty
+      composerendhtml - optional placement markup inside the composer, after
+                        "Send" (feat10, task06); nothing when empty
       inline          - whether the panel sits in the page rather than in a
                         launcher; an inline transcript keeps a floor so an
                         empty conversation still reads as one
@@ -67,6 +79,8 @@
       designvars      - the resolved design as CSS custom properties, applied
                         inline so two differently designed surfaces can share a
                         page
+      followsuite     - no colour is set: the surface follows light and dark
+                        of the page (class elediaai-chat-follow, ai_suite#305)
       logcontent      - optional turns rendered server-side into the transcript.
                         A surface that guests use seeds the conversation here
                         rather than fetching it, because an unauthenticated
@@ -84,6 +98,12 @@
         "placeholder": "Ask a question…",
         "sendlabel": "Send",
         "sendaria": "Send message",
+        "showstop": true,
+        "stoplabel": "Stop",
+        "showjumplatest": true,
+        "jumplatestlabel": "New answer",
+        "composerstarthtml": "",
+        "composerendhtml": "",
         "inline": true,
         "showheader": true,
         "personaname": "AI assistant",
@@ -98,15 +118,16 @@
         "headerhtml": "",
         "footerhtml": "",
         "logcontent": "",
-        "designvars": ""
+        "designvars": "",
+        "followsuite": true
     }
 }}
-<div class="{{prefix}}-root" id="{{uniqid}}" data-component="{{component}}"
+<div class="{{prefix}}-root{{#followsuite}} elediaai-chat-follow{{/followsuite}}" id="{{uniqid}}" data-component="{{component}}"
      data-instanceid="{{instanceid}}" style="{{designvars}}">
     {{! Read once by the AMD module; never rendered. }}
     <script type="application/json" data-region="chatengine-config">{{{configjson}}}</script>
     <div class="{{prefix}}-backdrop" hidden></div>
-    <div class="{{prefix}}-panel{{#inline}} {{prefix}}-inline{{/inline}}" data-region="panel" role="region" aria-label="{{transcriptlabel}}">
+    <div class="{{prefix}}-panel{{#inline}} {{prefix}}-inline{{/inline}}{{#followsuite}} elediaai-chat-follow{{/followsuite}}" data-region="panel" role="region" aria-label="{{transcriptlabel}}">
         <div class="{{prefix}}-window" role="document">
             {{#showheader}}
                 {{! A div, not <header>: inside the panel's region a header
@@ -164,6 +185,13 @@
                 aria-live="off"
                 aria-atomic="false"
                 aria-label="{{transcriptlabel}}">{{{logcontent}}}</div>
+            {{#showjumplatest}}
+                {{! Shown by the AMD module when text arrives while the reader
+                    has scrolled up (feat10); a click goes to the newest
+                    message. Outside the log on purpose: inside it, showing the
+                    button would be announced as part of the conversation. }}
+                <button type="button" class="btn btn-sm {{prefix}}-jumplatest" data-action="jump-latest" hidden>{{jumplatestlabel}}</button>
+            {{/showjumplatest}}
             {{! Both live regions stay in the accessibility tree while empty, so
                 a later error or status change is announced reliably. The alert
                 is collapsed by an :empty rule rather than by the hidden
@@ -171,7 +199,15 @@
                 screen reader then has nothing to announce into. }}
             <div class="alert alert-danger {{prefix}}-error" data-region="error" role="alert" aria-atomic="true"></div>
             <div class="{{prefix}}-status" data-region="status" role="status" aria-live="polite"></div>
-            <form class="{{prefix}}-composer" data-region="composer" aria-label="{{placeholder}}">
+            {{! method="post" without action: a native submit (a click before the
+                AMD module took over, or no JavaScript at all) goes back to this
+                very address with its query. As GET it went to the address
+                without the query, which on an activity page is an error page.
+                "Send" stays disabled until the module arms it (task10). }}
+            <form class="{{prefix}}-composer" data-region="composer" method="post" aria-label="{{placeholder}}">
+                {{#composerstarthtml}}
+                {{{composerstarthtml}}}
+                {{/composerstarthtml}}
                 <label class="visually-hidden" for="{{uniqid}}-input">{{placeholder}}</label>
                 <textarea
                     class="{{prefix}}-input"
@@ -180,10 +216,22 @@
                     rows="1"
                     autocomplete="off"
                     placeholder="{{placeholder}}"></textarea>
-                <button type="submit" class="{{prefix}}-send" data-action="send"
+                {{#showstop}}
+                    {{! Shown by the AMD module while an answer is being
+                        produced (feat10). A control of its own: "Send" keeps
+                        its place, its focus and its aria-disabled. }}
+                    <button type="button" class="{{prefix}}-stop" data-action="stop"
+                            aria-label="{{stoplabel}}" title="{{stoplabel}}" hidden>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><rect width="14" height="14" x="5" y="5" rx="2"/></svg>
+                    </button>
+                {{/showstop}}
+                <button type="submit" class="{{prefix}}-send" data-action="send" disabled
                         aria-label="{{sendaria}}" title="{{sendlabel}}">
                     <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="lucide"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg>
                 </button>
+                {{#composerendhtml}}
+                {{{composerendhtml}}}
+                {{/composerendhtml}}
             </form>
             {{{footerhtml}}}
         </div>

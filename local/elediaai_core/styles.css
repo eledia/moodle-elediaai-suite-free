@@ -53,10 +53,27 @@
     --eai-raised: #ffffff;
     --eai-line: var(--bs-border-color, #e6e9f0);
     --eai-line-soft: color-mix(in srgb, var(--eai-line) 60%, var(--eai-surface));
+    /* Drei Rollen fuer "Punkt fuer Punkt" (#271), alle aus vorhandenen
+       Toenen gerechnet, damit sie mit dem Theme gehen statt daneben zu stehen:
+       --eai-sunk   die abgesenkte Flaeche, etwa das Bildband einer Karte ohne
+                    Bild -- genau zwischen Grund und Linie.
+       --eai-dot    der offene Punkt in Bogen, Linie und Punktreihe -- die
+                    Linie mit einem Hauch Schrift, damit er auf Grund *und*
+                    Karte als Punkt lesbar bleibt.
+       --eai-field  das Punktraster des Hintergrunds -- der offene Punkt,
+                    zum Grund hin gedaempft. Im Dunkeln staerker (siehe unten).
+       Mit den Werten des Token-Vertrags ergibt das hell #ebedf1 / #cccfd5 /
+       #cfd2d8 und dunkel #1a1e25 / #3d424b / #282c34 (Vertrag: #eceef2 /
+       #cdd2da / #cfd4dc und #1a1e25 / #3a4150 / #262b35). */
+    --eai-sunk: color-mix(in srgb, var(--eai-line) 50%, var(--eai-bg));
+    --eai-dot: color-mix(in srgb, var(--eai-fg) 11%, var(--eai-line));
+    --eai-field: color-mix(in srgb, var(--eai-dot) 92%, var(--eai-bg));
 
     /* --- Schrift auf den Flaechen. ------------------------------------ */
     --eai-fg: var(--bs-body-color, #1f2430);
-    --eai-fg-dim: color-mix(in srgb, var(--eai-fg) 88%, #ffffff);
+    /* Zur Kartenflaeche hin gemischt, nicht zu Weiss: hell ist das derselbe
+       Wert wie bis 1.6.0, dunkel wird die Schrift so leiser statt heller. */
+    --eai-fg-dim: color-mix(in srgb, var(--eai-fg) 88%, var(--eai-surface));
     --eai-muted: var(--bs-secondary-color, #6b7280);
     --eai-faint: var(--bs-tertiary-color, #8b93a1);
 
@@ -118,6 +135,18 @@
     --eai-ai-wash: #eef2ff;
     --eai-ai: #3740a0;
 
+    /* --- Markierung im Weg. --------------------------------------------- */
+    /* --eai-mark ist absichtlich NICHT hier definiert. Bogen, Linie und
+       Punkte zeichnen "erledigt" und "hier" mit
+       `var(--eai-mark, var(--eai-accent))`: ohne Theme ist das der Akzent.
+       Das Markenorange #f98012 traegt auf Weiss nur 2,58:1, ein Punkt als
+       Grafik braucht 3:1 (WCAG 1.4.11). theme_elediaai setzt --eai-mark
+       deshalb auf einen Ton mit mindestens 3:1, ohne den Akzent der
+       Bedienelemente anzufassen. Ein Kundentheme darf es ebenso tun (#275). */
+
+    /* --- Abdunklung hinter schwebenden Dialogen (die Zeile, #275). -------- */
+    --eai-scrim: rgba(22, 26, 34, 0.36);
+
     /* --- Schriftskala. ------------------------------------------------- */
     /* Acht Stufen, benannt nach ihrer Rolle, nicht nach ihrer Groesse.
        "display" und "h1" gehoeren den auffaelligen Flaechen -- Anmeldung,
@@ -132,6 +161,59 @@
     --font-size-body: 1rem;
     --font-size-small: 0.875rem;
     --font-size-caption: 0.75rem;
+
+    /* --- Schriftrollen. ------------------------------------------------ */
+    /* Die Rollen des Gestaltungssystems "Punkt fuer Punkt" (#271): je Rolle
+       Groesse, Gewicht, Zeilenhoehe und Laufweite als ein Satz. Sie sind
+       keine zweite Skala neben der obigen, sondern stehen auf ihr:
+
+       - Die Bedienrollen (Lesetext, Oberflaeche, Klein, Etikett) sind je
+         eine Stufe der Skala mal --eai-type-ratio. Das Mockup ist auf 17px
+         Oberflaeche gesetzt, die Skala auf 16px; 17/16 bringt body, small,
+         caption und h4 genau auf 17, 15, 13 und 19 (gerundet).
+       - Die Ueberschriftsrollen (Display, Titel, Kapitel) wachsen fluessig
+         von einer Stufe der Skala als Untergrenze bis zum Wert des Mockups:
+         auf dem Telefon die Skala, auf dem breiten Schirm der Entwurf.
+
+       Eine Aenderung der Skala zieht die Rollen also mit. Wer nur eine Groesse
+       braucht, nimmt weiter die Skala; wer eine Rolle setzt, nimmt den Satz. */
+    --eai-type-ratio: 1.0625;
+
+    --eai-type-display-size: clamp(var(--font-size-display), 1rem + 3.4vw, 4.25rem);
+    --eai-type-display-weight: 300;
+    --eai-type-display-leading: 1.04;
+    --eai-type-display-tracking: -0.035em;
+
+    --eai-type-chapter-size: clamp(var(--font-size-h2), 1rem + 1vw, 1.75rem);
+    --eai-type-chapter-weight: 500;
+    --eai-type-chapter-leading: 1.2;
+    --eai-type-chapter-tracking: -0.02em;
+
+    --eai-type-title-size: clamp(var(--eai-type-chapter-size), 3vw, 2.375rem);
+    --eai-type-title-weight: 500;
+    --eai-type-title-leading: 1.12;
+    --eai-type-title-tracking: -0.025em;
+
+    --eai-type-reading-size: calc(var(--font-size-h4) * var(--eai-type-ratio));
+    --eai-type-reading-weight: 400;
+    --eai-type-reading-leading: 1.7;
+    --eai-type-reading-tracking: 0;
+
+    --eai-type-ui-size: calc(var(--font-size-body) * var(--eai-type-ratio));
+    --eai-type-ui-weight: 400;
+    --eai-type-ui-leading: 1.5;
+    --eai-type-ui-tracking: 0;
+
+    --eai-type-small-size: calc(var(--font-size-small) * var(--eai-type-ratio));
+    --eai-type-small-weight: 400;
+    --eai-type-small-leading: 1.45;
+    --eai-type-small-tracking: 0;
+
+    --eai-type-label-size: calc(var(--font-size-caption) * var(--eai-type-ratio));
+    --eai-type-label-weight: 600;
+    --eai-type-label-leading: 1.3;
+    --eai-type-label-tracking: 0.08em;
+    --eai-type-label-case: uppercase;
 
     /* --- Abstaende. ---------------------------------------------------- */
     /* Ein Achter-Rhythmus, benannt nach dem Zweck jeder Stufe, damit eine
@@ -165,6 +247,31 @@
     --eai-shadow-raised: 0 1px 3px rgba(15, 23, 42, 0.05), 0 10px 30px rgba(15, 23, 42, 0.07);
     --eai-shadow: 0 12px 40px rgba(15, 23, 42, 0.12);
 
+    /* --- Bewegung (#270, Plan E-08). ------------------------------------- */
+    /* Drei Dauern, drei Kurven -- statt elf Dauern und vier Kurven fuer
+       dieselbe Art Bewegung. Gleiche Art Bewegung, gleiche Werte:
+       kurz   = Rueckmeldung (Ueberfahren, Druck, Farbe, ein Menue klappt auf),
+       mittel = etwas erscheint oder wechselt (Seite blendet, Punkt fuellt sich,
+                Karte hebt sich, hell/dunkel),
+       lang   = etwas wechselt den Ort (Karte wird Seite, Ring wandert, Titel
+                steigt auf).
+       Auslauf (`ease-out`) fuer alles, was ankommt; Feder (`spring`, ein
+       Hauch Ueberschwingen) fuer das, was auf eine Hand antwortet; Weg
+       (`move`) fuer das, was von A nach B geht (Mockup Bewegung.dc.html,
+       eai-morph und eai-walk). Die Staffel ist der Abstand zwischen zwei
+       Punkten, die nacheinander erscheinen; eine ganze Staffel bleibt unter
+       400 ms. Unter `prefers-reduced-motion: reduce` sind alle Dauern null
+       (unten), damit jeder Endzustand sofort steht. */
+    --eai-motion-short: 120ms;
+    --eai-motion-medium: 220ms;
+    --eai-motion-long: 420ms;
+    --eai-motion-stagger: 40ms;
+    --eai-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --eai-ease-spring: cubic-bezier(0.3, 1.45, 0.55, 1);
+    --eai-ease-move: cubic-bezier(0.6, 0, 0.2, 1);
+    /* Wie weit sich eine Karte beim Ueberfahren hebt. */
+    --eai-lift: -3px;
+
     /* Ohne unser Theme steht keine Manrope zur Verfuegung -- die liefert das
        Theme aus. Der Systemstapel ist hier die ehrliche Vorgabe; das Theme
        setzt Manrope davor. */
@@ -174,6 +281,79 @@
     /* Die Hoehe des Umgebungsbandes, damit alles, was am Fenster klebt, es
        freihalten kann. Null, solange kein Band auf der Seite ist. */
     --eai-banner-height: 0px;
+}
+
+/* Wer weniger Bewegung will, sieht den Endzustand: alle Dauern und die
+   Staffel null. Eine Animation mit Dauer null und `fill-mode: both` steht
+   sofort am Ende; Dauerschleifen schalten ihre Regeln zusaetzlich ab. */
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --eai-motion-short: 0s;
+        --eai-motion-medium: 0s;
+        --eai-motion-long: 0s;
+        --eai-motion-stagger: 0s;
+        --eai-lift: 0px;
+    }
+}
+
+/* --- Der Dunkel-Satz (#271, Plan "Punkt fuer Punkt" E-04). --------------
+   Gilt, sobald das Dokument `data-bs-theme="dark"` traegt. Das setzt das
+   Theme (theme_elediaai aus einer Nutzereinstellung, ein Kundentheme auf
+   seine Weise); unter Boost setzt es niemand, dort bleibt alles hell.
+
+   Nur auf :root, nicht auf jedem Element mit dem Attribut: die
+   abgeleiteten Token oben (--eai-fg-dim, --eai-sunk, --eai-dot ...) werden
+   dort berechnet, wo sie stehen. Ein dunkler Kasten in heller Seite bekaeme
+   die festen Werte unten, aber hell gerechnete Ableitungen -- halb dunkel ist
+   schlimmer als hell. Dunkel ist deshalb eine Eigenschaft des Dokuments.
+
+   Was dem Theme folgt (Grund, Schrift, Linie, Akzent, Linkton), folgt ihm
+   auch hier: Bootstrap 5.3 schaltet seine --bs-* unter demselben Attribut
+   selbst um. Hier steht nur, was oben fest hell ist, und die Zustaende --
+   Bootstraps --bs-success und --bs-danger bleiben im Dunkeln die hellen
+   Fuellfarben (3,9:1 auf dunklem Grund), sie taugen dort nicht als Schrift.
+
+   Werte aus dem Token-Vertrag des Plans (Abschnitt 4); Warnung und Gefahr
+   gemessen am 27.11.2026 (WCAG 2.x, relative Leuchtdichte):
+
+     Erfolg   #5fd08a  9,21:1 auf --eai-surface, 8,25:1 auf seinem Wash
+     Warnung  #f2b85b  9,97:1 auf --eai-surface, 8,87:1 auf seinem Wash
+     Gefahr   #ff8cc6  8,31:1 auf --eai-surface, 7,91:1 auf seinem Wash
+     KI       #aab3ff  8,97:1 auf --eai-surface, 8,28:1 auf seinem Wash
+
+   Auf --eai-raised (#1c2028) liegt jeder Wert ueber 7,6:1. Warnung und
+   Gefahr unterscheiden sich auch in der Helligkeit (L 0,55 gegen 0,43),
+   nicht nur im Ton. */
+:root[data-bs-theme="dark"] {
+    --eai-surface: #15181e;
+    --eai-raised: #1c2028;
+
+    /* Hover geht im Dunkeln zum Licht, nicht in die Tiefe. */
+    --eai-accent-hover: color-mix(in srgb, var(--eai-accent) 86%, #ffffff);
+    --eai-danger-hover: color-mix(in srgb, var(--eai-danger) 86%, #ffffff);
+    --eai-accent-wash: color-mix(in srgb, var(--eai-accent) 14%, transparent);
+
+    /* Das Raster tritt auf Dunkel staerker hervor als auf Hell (helle Punkte
+       auf dunklem Grund strahlen), deshalb naeher am Grund. */
+    --eai-field: color-mix(in srgb, var(--eai-dot) 55%, var(--eai-bg));
+
+    --eai-success: #5fd08a;
+    --eai-success-wash: #12261a;
+    --eai-warning: #f2b85b;
+    --eai-warning-wash: #2b2111;
+    --eai-danger: #ff8cc6;
+    --eai-danger-wash: #2e1424;
+
+    --eai-ai: #aab3ff;
+    --eai-ai-wash: #1b1e33;
+
+    --eai-scrim: rgba(0, 0, 0, 0.62);
+
+    /* Schatten tragen auf dunklem Grund kaum; die obere Lichtkante sagt
+       "liegt hoeher", der tiefe Schatten nur noch "liegt auf". */
+    --eai-shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 4px 16px rgba(0, 0, 0, 0.4);
+    --eai-shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 16px 40px rgba(0, 0, 0, 0.55);
+    --eai-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
 }
 
 /* --- Rueckfallwerte fuer die LernHive-Token (--lh-*), #132. ------------
@@ -410,7 +590,22 @@
     position: relative;
 }
 
-.path-local-elediaai_core .lh-ai-suite-card__maturity {
+.path-local-elediaai_core .lh-ai-suite-card__marks {
+    display: flex;
+    gap: 0.5rem;
+    position: absolute;
+    right: 0.75rem;
+    top: 0.75rem;
+    z-index: 2;
+}
+
+/* Zwei Marken, eine Gestalt: der Reifegrad und "Nur intern" (ein Werkzeug, das
+ * nie ausgeliefert wird). Beide sind Auskuenfte ueber die Kachel, keine
+ * Warnungen, und teilen sich deshalb die leise Form. Die Ecke gehoert der
+ * Reihe darueber, damit eine Kachel mit beiden Marken sie nebeneinander
+ * zeigt statt uebereinander. */
+.path-local-elediaai_core .lh-ai-suite-card__maturity,
+.path-local-elediaai_core .lh-ai-suite-card__distribution {
     background: var(--eai-bg);
     border: 1px solid var(--eai-line);
     border-radius: var(--eai-radius-pill);
@@ -419,11 +614,8 @@
     font-weight: 600;
     letter-spacing: 0.04em;
     padding: 0.1rem 0.5rem;
-    position: absolute;
-    right: 0.75rem;
     text-transform: uppercase;
-    top: 0.75rem;
-    z-index: 2;
+    white-space: nowrap;
 }
 
 .path-local-elediaai_core .lh-plugin-empty-state {
@@ -644,6 +836,18 @@
     flex-wrap: wrap;
     gap: var(--eai-space-2);
     margin-bottom: var(--eai-space-3);
+}
+
+.path-local-elediaai_core .lh-dev__pathsample {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--eai-space-2) var(--eai-space-4);
+    margin-top: var(--eai-space-1);
+}
+
+.path-local-elediaai_core .lh-dev__pathsample > .eai-line {
+    flex: 1 1 100%;
 }
 
 .path-local-elediaai_core .lh-dev__contract {
@@ -1290,7 +1494,7 @@
     gap: .35rem;
     padding: var(--eai-space-3);
     text-decoration: none;
-    transition: border-color .12s ease-in-out;
+    transition: border-color var(--eai-motion-short) var(--eai-ease-out);
 }
 
 .eai-entry:hover,
@@ -1568,4 +1772,2687 @@ body#page-local-aitransparency-report .main-inner {
 .lh-ai-launcher-host .lh-ai-launcher .lh-ai-launcher__link:focus-visible {
     outline: 2px solid var(--eai-ai);
     outline-offset: 2px;
+}
+
+/* -------------------------------------------------------------------------
+ * Bausteine des Wegs (#271): Bogen, Linie, Punkte.
+ *
+ * Drei Zeichen fuer dieselbe Aussage -- wo steht diese Person in diesem
+ * Kurs --, gebaut aus \local_elediaai_core\local\course_path. Sie stehen im
+ * Kern und nicht im Theme (Plan E-02), weil der Kurs-Canvas sie auch unter
+ * Boost zeigt.
+ *
+ * Drei Zustaende, ueberall gleich: offen = grauer Punkt (--eai-dot),
+ * hier = Ring im Akzent, erledigt = gefuellter Punkt im Akzent. "Im Akzent"
+ * heisst `var(--eai-mark, var(--eai-accent))`: ein Theme, dessen Akzent auf
+ * Weiss keine 3:1 haelt, setzt --eai-mark (#275, siehe :root). Hier und
+ * erledigt unterscheiden sich in der Form, nicht nur in der Farbe; die
+ * Aussage steht ausserdem im zugaenglichen Namen.
+ *
+ * Masse aus dem Mockup (Main, Kurs, Kapitel, Lesen, System). Farben nur aus
+ * Token, damit hell und dunkel dieselben Regeln haben.
+ * ------------------------------------------------------------------------- */
+
+/* --- Bogen. --------------------------------------------------------------- */
+/* Die Hoehe der Zeichnung ist die eine Stellschraube je Groesse; Breite und
+   Ziffer rechnen sich daraus (Seitenverhaeltnis des C 35:74, Ziffer etwa
+   drei Viertel der Hoehe wie im Mockup: 58/44, 118/92, 136/104). */
+.eai-arc {
+    --eai-arc-h: 118px;
+    /* Womit der Ring auf der Linie (ueber zwoelf Kapiteln) ausgestanzt wird:
+       die Flaeche, auf der der Bogen steht. Wer ihn auf den Seitengrund
+       stellt, setzt --eai-arc-ground: var(--eai-bg). */
+    --eai-arc-ground: var(--eai-surface);
+    align-items: center;
+    color: var(--eai-fg);
+    display: inline-flex;
+    flex: none;
+    gap: 2px;
+    line-height: 1;
+    vertical-align: middle;
+}
+
+.eai-arc--small {
+    --eai-arc-h: 58px;
+    gap: 1px;
+}
+
+.eai-arc--large {
+    --eai-arc-h: 136px;
+}
+
+.eai-arc__mark {
+    display: block;
+    flex: none;
+    height: var(--eai-arc-h);
+    overflow: visible;
+    width: calc(var(--eai-arc-h) * 35 / 74);
+}
+
+.eai-arc__dot--open {
+    fill: var(--eai-dot);
+}
+
+.eai-arc__dot--done {
+    fill: var(--eai-mark, var(--eai-accent));
+}
+
+.eai-arc__ring {
+    fill: none;
+    stroke: var(--eai-mark, var(--eai-accent));
+}
+
+.eai-arc__ring--line {
+    fill: var(--eai-arc-ground);
+}
+
+.eai-arc__track,
+.eai-arc__progress {
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 4.4;
+}
+
+.eai-arc__track {
+    stroke: var(--eai-dot);
+}
+
+.eai-arc__progress {
+    stroke: var(--eai-mark, var(--eai-accent));
+}
+
+.eai-arc__number {
+    font-size: calc(var(--eai-arc-h) * 0.77);
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--eai-type-display-weight);
+    letter-spacing: -0.05em;
+    line-height: 0.9;
+}
+
+/* Ohne eigenen Fortschritt (Lehrende, Gaeste) steht die Zahl der Kapitel im
+   Bogen (#270): leiser als die Position, damit "3" nicht als "Kapitel 3"
+   gelesen wird. --eai-muted traegt bei dieser Groesse (>= 3:1) hell wie dunkel. */
+.eai-arc__number--count {
+    color: var(--eai-muted);
+}
+
+.eai-arc__check {
+    fill: none;
+    flex: none;
+    height: calc(var(--eai-arc-h) * 0.46);
+    stroke: var(--eai-fg);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    width: calc(var(--eai-arc-h) * 0.46);
+}
+
+/* Die Zeichnung und, mit Hinweisen, die Trefferflaechen darueber. */
+.eai-arc__box {
+    display: block;
+    flex: none;
+    position: relative;
+}
+
+/* Der Bogen fuellt sich (#270, Mockup Bewegung.dc.html Baustein 2): unter
+   jedem erledigten Punkt liegt der graue, der gefuellte waechst darueber,
+   einer nach dem anderen; danach der Ring. Nur Deckkraft und Massstab, die
+   Zahl steht von Anfang an. Ohne Bewegung (Token null) steht alles sofort. */
+.eai-arc__fill,
+.eai-arc__ring,
+.eai-arc__under {
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.eai-arc__under {
+    fill: var(--eai-dot);
+    transform: scale(0.85);
+}
+
+/* Zaehlt die Zahl mit, ist der Takt sechsmal so lang (240 ms): ein Punkt ist
+   gewachsen (--eai-motion-medium, 220 ms), dann kommt der naechste -- man
+   kann mitzaehlen. Mit 120 ms (1.13.1) war es vorbei, bevor man hinsah.
+   progress_arc::stagger() haelt den ganzen Weg unter einer Sekunde (960 ms). */
+.eai-arc--counting {
+    --eai-arc-unit: calc(var(--eai-motion-stagger) * 6);
+}
+
+/* Steht der Bogen in etwas, das selbst aufsteigt („Heute“: --eai-rise-i des
+   Themes, wird vererbt), wartet er dessen Staffel und einen kurzen Augenblick
+   ab -- sonst zaehlte er, waehrend die Karte noch einblendet. */
+.eai-arc {
+    --eai-arc-delay: calc(var(--eai-rise-i, 0) * var(--eai-motion-stagger)
+        + min(var(--eai-rise-i, 0), 1) * var(--eai-motion-short));
+}
+
+/* Der Bogen fuellt sich jedes Mal, wenn er erscheint (seit 1.13.3, #270). Er
+   steht nur auf „Heute“ und auf der Kurshauptseite, nie auf den Seiten, durch
+   die man im Kurs blaettert. 1.13.1 liess ihn stehen, wenn man aus dem Kurs
+   auf die Kurshauptseite kam oder sie neu lud (data-eai-line-stays): dann
+   zaehlte die Zahl auf „Heute“, auf der Kursseite aber nicht. Die Linie
+   behaelt ihre Regel -- sie bleibt beim Blaettern stehen (weiter unten). */
+@media (prefers-reduced-motion: no-preference) {
+    .eai-arc__fill,
+    .eai-arc__ring {
+        animation: eai-dot-in var(--eai-motion-medium) var(--eai-ease-spring) backwards;
+        animation-delay: calc(var(--eai-arc-delay, 0s) + var(--i, 0) * var(--eai-arc-unit, var(--eai-motion-stagger)));
+    }
+}
+
+/* --- Die Zahl zaehlt mit (1.13.1, #270). -------------------------------------
+   Fuellt sich Punkt 1, steht „1“, fuellt sich Punkt 2, steht „2“ -- die Zahl
+   ist die Zahl der gefuellten Punkte bis zum Ring, kein Tacho. Nur CSS: eine
+   registrierte ganze Zahl (--eai-n) laeuft in Stufen im Takt der Punkte
+   (steps, je ein Punktabstand), ein CSS-Zaehler zeigt sie. Die Ziffern selbst
+   bleiben im Dokument: sie halten die Breite der Endzahl (kein Versatz, auch
+   zweistellig) und stehen fuer jeden, der die Seite liest; waehrend des
+   Zaehlens sind sie nur durchsichtig. Danach faellt --eai-counting auf null,
+   der Zaehler verschwindet, die Ziffern stehen. Ohne Bewegung, in Behat
+   (Token null) und wo nichts animiert, steht die Endzahl sofort; ohne
+   @property springt der Wert einmal, er bleibt nie auf 0 stehen. Die Zahl
+   ist aria-hidden, der Name des Bogens nennt den Endwert. */
+@property --eai-n {
+    syntax: "<integer>";
+    inherits: true;
+    initial-value: 0;
+}
+
+@property --eai-counting {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+.eai-count {
+    --eai-n: var(--eai-count-n, 0);
+    position: relative;
+}
+
+.eai-count__digits {
+    opacity: calc(1 - var(--eai-counting));
+}
+
+.eai-count::after {
+    content: counter(eai-n);
+    counter-reset: eai-n var(--eai-n);
+    left: 0;
+    opacity: var(--eai-counting);
+    pointer-events: none;
+    position: absolute;
+    top: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .eai-count {
+        /* Eine Stufe je Punkt; die erste, wenn der erste Punkt sichtbar gewachsen ist. */
+        animation: eai-count calc(var(--eai-count-n, 1) * var(--eai-count-step, 1) * var(--eai-arc-unit, var(--eai-motion-stagger)))
+            steps(var(--eai-count-n, 1), jump-start) backwards;
+        animation-delay: calc(var(--eai-arc-delay, 0s) + var(--eai-motion-medium) * 0.4);
+    }
+}
+
+@keyframes eai-count {
+    from {
+        --eai-counting: 1;
+        --eai-n: 0;
+    }
+
+    to {
+        --eai-counting: 1;
+        --eai-n: var(--eai-count-n, 0);
+    }
+}
+
+@keyframes eai-dot-in {
+    from {
+        opacity: 0;
+        transform: scale(0.3);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* --- Der Bogen als Link (#270, „Weiter lernen“ auf „Heute“). --------------
+   Bogen und Zahl sind ein Ziel; der Link erbt Farbe und Schrift des Bogens.
+   Das Ziel ist mindestens 44 px hoch (die Zeichnung ist es immer). */
+.eai-arc--link {
+    border-radius: var(--eai-radius);
+    color: var(--eai-fg);
+    min-height: 44px;
+    position: relative;
+    text-decoration: none;
+}
+
+.eai-arc--link:hover,
+.eai-arc--link:focus {
+    color: var(--eai-fg);
+    text-decoration: none;
+}
+
+.eai-arc--link:focus-visible {
+    outline: 2px solid var(--eai-accent-text);
+    outline-offset: 4px;
+}
+
+/* Ein Hinweis je Punkt: eine 24-px-Flaeche um den Punkt, der Hinweis rechts
+   daneben. Er verdeckt fuer den Moment die Zahl; Platz nimmt er keinen. */
+.eai-arc__hit {
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    position: absolute;
+    width: 24px;
+    z-index: 1;
+}
+
+.eai-arc__tip,
+.eai-arc__hints {
+    background: var(--eai-raised);
+    border: 1px solid var(--eai-line);
+    border-radius: var(--eai-radius);
+    box-shadow: var(--eai-shadow-raised);
+    color: var(--eai-fg);
+    font-size: var(--eai-type-label-size);
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.45;
+    pointer-events: none;
+    position: absolute;
+    text-transform: none;
+    white-space: nowrap;
+    z-index: 2;
+}
+
+.eai-arc__tip {
+    left: calc(100% + 4px);
+    opacity: 0;
+    padding: 4px 10px;
+    top: 50%;
+    transform: translate(-4px, -50%);
+    visibility: hidden;
+}
+
+.eai-arc__hit:hover > .eai-arc__tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+    visibility: visible;
+}
+
+/* Bei Tastaturfokus stehen alle Hinweise als eine Liste neben dem Bogen,
+   in der Reihenfolge der Punkte. Dieselbe Liste beschreibt den Link. */
+.eai-arc__hints {
+    display: none;
+    flex-direction: column;
+    left: calc(100% + 8px);
+    padding: 6px 12px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.eai-arc--link:focus-visible .eai-arc__hints {
+    display: flex;
+}
+
+.eai-arc--link:focus-visible .eai-arc__tip {
+    visibility: hidden;
+}
+
+.eai-arc__hintline {
+    color: var(--eai-muted);
+}
+
+.eai-arc__hintline--here {
+    color: var(--eai-fg);
+    font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .eai-arc__tip {
+        transition: opacity var(--eai-motion-short) var(--eai-ease-out),
+            transform var(--eai-motion-short) var(--eai-ease-out),
+            visibility 0s linear var(--eai-motion-short);
+    }
+
+    .eai-arc__hit:hover > .eai-arc__tip {
+        transition-delay: 0s;
+    }
+
+    .eai-arc--link:focus-visible .eai-arc__hints {
+        animation: eai-pop var(--eai-motion-short) var(--eai-ease-out);
+    }
+}
+
+@keyframes eai-pop {
+    from {
+        opacity: 0;
+        translate: 0 -4px;
+    }
+}
+
+/* Touch hat kein Ueberfahren: dort zeigt der Bogen keine Einzelhinweise,
+   ein Tippen fuehrt zur Kursuebersicht. */
+@media (hover: none) {
+    .eai-arc__hit {
+        display: none;
+    }
+}
+
+/* --- Linie. --------------------------------------------------------------- */
+/* Jeder Punkt ist ein Link. Die Trefferflaeche ist 24 x 44 Pixel: 44 hoch wie
+   jedes Bedienelement der Suite, 24 breit, damit die Punkte im Takt des
+   Mockups stehen (12px Punkt, rund 10px Luft). 24 ist das Mindestmass aus
+   WCAG 2.5.8; 44 in der Breite haette die Linie vervierfacht. Die
+   Kapitelnamen darunter sind das grosse Ziel. */
+/* Die Linie wird nie breiter als ihr Behaelter (seit 1.8.2). Bis 1.8.1
+   durfte keine Kapitelgruppe schrumpfen: ein langer Kapitelname machte die
+   ganze Kursseite auf dem Telefon 600 px breit. Jetzt brechen Namen um, auch
+   ohne Leerzeichen, und enden nach zwei Zeilen; die Punkte eines Kapitels
+   brechen um; und in einem Behaelter unter 30rem ist jedes Kapitel ein
+   einziger Punkt (unten, Container-Abfrage). Die Linie ist dafuer ihr eigener
+   Container und nimmt die volle Breite ihres Platzes ein: ein Container mit
+   `inline-size` hat keine Breite aus seinem Inhalt. */
+.eai-line {
+    /* Die Flaeche hinter der Linie, fuer den Abstand des Halos. */
+    --eai-line-ground: var(--eai-bg);
+    color: var(--eai-muted);
+    box-sizing: border-box;
+    container: eai-line / inline-size;
+    inline-size: 100%;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+}
+
+.eai-line__chapters {
+    align-items: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    row-gap: var(--eai-space-1);
+}
+
+/* `max-inline-size` haelt das Kapitel auch dort im Behaelter, wo ein Theme
+   es mit `flex: none` festhaelt: das Hoechstmass begrenzt schon die
+   Ausgangsgroesse eines Flex-Eintrags. */
+.eai-line__chapter {
+    align-items: flex-start;
+    display: flex;
+    flex: none;
+    margin: 0;
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    padding: 0;
+}
+
+/* Der gepunktete Verbinder steht vor jeder Gruppe ausser der ersten und
+   nimmt den freien Platz der Zeile; auf Hoehe der Punkte (Mitte von 44px). */
+.eai-line__chapter + .eai-line__chapter {
+    flex: 1 1 auto;
+}
+
+.eai-line__chapter + .eai-line__chapter::before {
+    border-top: 2px dotted var(--eai-dot);
+    content: "";
+    flex: 1 1 40px;
+    margin: 21px var(--eai-space-1) 0;
+    min-width: 20px;
+}
+
+.eai-line__group {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-inline-size: 0;
+}
+
+.eai-line__steps {
+    display: flex;
+    flex-wrap: wrap;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.eai-line__item {
+    display: flex;
+    margin: 0;
+}
+
+.eai-line__step {
+    align-items: center;
+    border-radius: var(--eai-radius-sm);
+    display: inline-flex;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 24px;
+    text-decoration: none;
+}
+
+.eai-line__dot {
+    background: var(--eai-dot);
+    border-radius: 50%;
+    box-sizing: border-box;
+    display: block;
+    flex: none;
+    height: 12px;
+    width: 12px;
+}
+
+.eai-line__step--done .eai-line__dot {
+    background: var(--eai-mark, var(--eai-accent));
+}
+
+.eai-line__step--here .eai-line__dot {
+    background: transparent;
+    border: 3.5px solid var(--eai-mark, var(--eai-accent));
+    height: 18px;
+    width: 18px;
+}
+
+/* "Ich sehe gerade diesen Schritt": ein Hof um den Punkt, abgesetzt durch
+   einen Ring in der Grundfarbe. Etwas mehr Platz, damit der Hof die
+   Nachbarn nicht beruehrt. */
+.eai-line__step--viewing {
+    min-width: 32px;
+}
+
+.eai-line__step--viewing .eai-line__dot {
+    box-shadow: 0 0 0 3px var(--eai-line-ground), 0 0 0 5px var(--eai-mark, var(--eai-accent));
+}
+
+/* Die Linie fuellt sich (#270, wie der Bogen): kommt man in einen Kurs, wachsen
+   die erledigten Punkte nacheinander, dann der Ring. Darunter liegt ein grauer
+   Punkt, eine Spur kleiner, damit am Ende kein grauer Saum bleibt. Kommt man
+   von einer Seite mit Linie (Kursatlas -> Kapitel -> Aktivitaet), bleibt sie
+   stehen: der Kopf der Seite setzt dann `data-eai-line-stays`
+   (hook_callbacks::line_memory()). Nur Deckkraft und Massstab. */
+.eai-line__step--done,
+.eai-line__step--here {
+    position: relative;
+}
+
+.eai-line__step--done::before {
+    background: var(--eai-dot);
+    border-radius: 50%;
+    content: "";
+    height: 10px;
+    left: 50%;
+    margin: -5px 0 0 -5px;
+    position: absolute;
+    top: 50%;
+    width: 10px;
+}
+
+.eai-line__step--done .eai-line__dot,
+.eai-line__step--here .eai-line__dot {
+    position: relative;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-eai-line-stays]) .eai-line__step--done .eai-line__dot,
+    html:not([data-eai-line-stays]) .eai-line__step--here .eai-line__dot {
+        animation: eai-dot-in var(--eai-motion-medium) var(--eai-ease-spring) backwards;
+        animation-delay: calc(var(--i, 0) * var(--eai-motion-stagger));
+    }
+
+    /* Ein Schritt wird erledigt (line.js): der Punkt fuellt sich, ein Puls
+       in der Markenfarbe laeuft einmal nach aussen. */
+    .eai-line__step--justdone .eai-line__dot {
+        animation: eai-dot-in var(--eai-motion-medium) var(--eai-ease-spring) backwards;
+    }
+
+    .eai-line__step--justdone::after {
+        animation: eai-dot-pulse var(--eai-motion-long) var(--eai-ease-out) both;
+        border: 2px solid var(--eai-mark, var(--eai-accent));
+        border-radius: 50%;
+        content: "";
+        height: 12px;
+        left: 50%;
+        margin: -6px 0 0 -6px;
+        pointer-events: none;
+        position: absolute;
+        top: 50%;
+        width: 12px;
+    }
+}
+
+@keyframes eai-dot-pulse {
+    from {
+        opacity: 0.9;
+        transform: scale(1);
+    }
+
+    to {
+        opacity: 0;
+        transform: scale(2.6);
+    }
+}
+
+.eai-line__name {
+    align-items: flex-start;
+    color: var(--eai-muted);
+    display: inline-flex;
+    font-size: var(--eai-type-label-size);
+    font-weight: var(--eai-type-label-weight);
+    gap: 0.35em;
+    line-height: var(--eai-type-label-leading);
+    max-inline-size: 100%;
+    min-height: 44px;
+    min-inline-size: 0;
+    padding: 2px 4px 0;
+    text-decoration: none;
+}
+
+/* Der Name bricht an Wortgrenzen um, ein Wort ohne Leerzeichen notfalls
+   mitten im Wort, und endet nach zwei Zeilen mit Auslassung. Der
+   zugaengliche Name bleibt der ganze Text. 18em: ein gewoehnlicher
+   Kapitelname bleibt einzeilig, ein Satz als Name wird nicht zur halben
+   Zeile. */
+.eai-line__text {
+    -webkit-box-orient: vertical;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    /* Zwei Zeilen mit Auslassung schneiden an der Unterkante der zweiten.
+       Die Tinte von Manrope (1,07em ueber, 0,27em unter der Grundlinie)
+       passt erst ab etwa 1,38 in ihre Zeile; darunter fehlte die
+       Unterlaenge der zweiten Zeile, und Umlautpunkte der dritten ragten
+       herein. Der negative Rand nimmt den zusaetzlichen Durchschuss der
+       ersten Zeile wieder heraus (ai_suite#270). */
+    line-height: 1.4;
+    margin-block: -0.06em;
+    max-inline-size: 18em;
+    min-inline-size: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+a.eai-line__name:hover {
+    color: var(--eai-fg);
+    text-decoration: underline;
+}
+
+.eai-line__position {
+    font-variant-numeric: tabular-nums;
+}
+
+.eai-line__chapter--here .eai-line__name {
+    color: var(--eai-fg);
+    font-weight: 700;
+}
+
+/* Die offene Kapitelseite (#275): Name in voller Schrift, unterstrichen in
+   der Markierungsfarbe -- eine andere Aussage als "hier geht es weiter"
+   (fett), deshalb eine andere Form. */
+.eai-line__chapter--viewing .eai-line__name {
+    color: var(--eai-fg);
+    text-decoration: underline;
+    text-decoration-color: var(--eai-mark, var(--eai-accent));
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+}
+
+.eai-line__step:focus-visible,
+.eai-line__name:focus-visible {
+    outline: 2px solid var(--eai-accent-text);
+    outline-offset: 1px;
+}
+
+/* --- Punkte. -------------------------------------------------------------- */
+.eai-dots {
+    align-items: center;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    vertical-align: middle;
+}
+
+.eai-dots__dot {
+    background: var(--eai-dot);
+    border-radius: 50%;
+    box-sizing: border-box;
+    flex: none;
+    height: 9px;
+    width: 9px;
+}
+
+.eai-dots__dot--done {
+    background: var(--eai-mark, var(--eai-accent));
+}
+
+.eai-dots__dot--here {
+    background: transparent;
+    border: 2.5px solid var(--eai-mark, var(--eai-accent));
+    height: 13px;
+    width: 13px;
+}
+
+.eai-dots--medium {
+    gap: 9px;
+}
+
+.eai-dots--medium .eai-dots__dot {
+    height: 11px;
+    width: 11px;
+}
+
+.eai-dots--medium .eai-dots__dot--here {
+    border-width: 3px;
+    height: 17px;
+    width: 17px;
+}
+
+/* Die schmale Linie ohne Namen (Streifen des Themes auf Aktivitaetsseiten).
+   Unter 30rem steht je Kapitel ein Punkt: einer seiner Schritte, die anderen
+   sind ausgeblendet. Welcher, sagt der Zustand: der gerade offene Schritt
+   (mit Hof), sonst der, mit dem es weitergeht, sonst der erste. Bis 1.8.5
+   blendete diese Regel alle Schritte aus und erwartete einen Kapitelnamen,
+   der zum Punkt wird; die namenlose Linie hat keinen, uebrig blieben nur die
+   Verbinder (1.8.6). Kapitel ohne Schritte tragen einen leeren Punkt
+   (Vorlage). Die Linie mit Namen steht in einer Reihe (unten). */
+@container eai-line (max-width: 30rem) {
+    .eai-line:not(.eai-line--labelled) .eai-line__chapters {
+        flex-wrap: nowrap;
+    }
+
+    .eai-line:not(.eai-line--labelled) .eai-line__chapter {
+        flex: 0 1 auto;
+        min-inline-size: 0;
+    }
+
+    .eai-line:not(.eai-line--labelled) .eai-line__chapter + .eai-line__chapter {
+        flex: 1 1 auto;
+    }
+
+    .eai-line:not(.eai-line--labelled) .eai-line__chapter + .eai-line__chapter::before {
+        flex: 1 1 0;
+        margin-inline: 2px;
+        min-width: 0;
+    }
+
+    .eai-line:not(.eai-line--labelled) .eai-line__steps {
+        flex-wrap: nowrap;
+    }
+
+    .eai-line:not(.eai-line--labelled) .eai-line__item {
+        display: none;
+    }
+
+    .eai-line:not(.eai-line--labelled) .eai-line__item:first-child,
+    .eai-line:not(.eai-line--labelled) .eai-line__chapter:has(.eai-line__step--here) .eai-line__item:has(.eai-line__step--here),
+    .eai-line:not(.eai-line--labelled) .eai-line__chapter:has(.eai-line__step--viewing) .eai-line__item:has(.eai-line__step--viewing) {
+        display: flex;
+    }
+
+    .eai-line:not(.eai-line--labelled) .eai-line__chapter:has(.eai-line__step--here) .eai-line__item:first-child:not(:has(.eai-line__step--here)),
+    .eai-line:not(.eai-line--labelled) .eai-line__chapter:has(.eai-line__step--viewing) .eai-line__item:not(:has(.eai-line__step--viewing)) {
+        display: none;
+    }
+}
+
+/* --- Die Linie mit Namen: immer eine Reihe (seit 1.8.4, Feinschliff 1.8.5).
+   Drei Zustaende in einer Reihe:
+   - voll: jedes Kapitel mit seinen Punkten, der Name darunter (Mockup);
+   - Fokus: das Fokuskapitel (offene Kapitelseite, sonst "hier", sonst das
+     erste) mit seinen Punkten, jedes andere Kapitel ein Punkt;
+   - knapp: jedes Kapitel ein Punkt.
+   Welcher gilt, entscheiden Container-Abfragen gegen Breiten, die der
+   Server schaetzt (course_line::mode_classes(), Klassen
+   eai-line--focus-NN/--full-NN, NN in rem); ohne passende Stufe gilt
+   "knapp". Die Abfragen setzen nur Variablen an der Kapitelliste.
+
+   Seit 1.8.5 (#307, Feinschliff):
+   - Eine Achse: Jede Punktreihe ist 44 px hoch, jeder Punkt -- Schritt,
+     Kapitelpunkt, Ring, leerer Punkt -- steht in ihrer Mitte (22 px), die
+     Verbinder ebenso. Bis 1.8.4 trug der Namenslink 2 px Innenabstand oben,
+     die Kapitelpunkte standen 2-3 px tiefer als die Schritte.
+   - Ein Takt: Ausser im vollen Zustand beansprucht der Name keinen Platz in
+     der Reihe. Er steht unter den Punkten seines Kapitels (absolut,
+     mittig, an den Raendern der Linie buendig, Breite begrenzt), die
+     Verbinder teilen den Rest gleichmaessig.
+   - Ein Ring: Der Ring gehoert der Lernposition ("hier"). Das geoeffnete
+     Kapitel zeigt einen kurzen Strich in Tintenfarbe unter seinen Punkten
+     und seinen Namen in voller Schrift; kein Hof, keine Akzentfarbe.
+   Ein Kapitel als Punkt bleibt benannt (aria-label und title). Die
+   Selektoren tragen .eai-line.eai-line--labelled, damit sie Regeln eines
+   Themes (eine Klasse weniger) ohne Nachdruck schlagen. */
+.eai-line--labelled > .eai-line__chapters {
+    /* Andere Kapitel. */
+    --eai-o-steps: none;
+    --eai-o-dot: flex;
+    --eai-o-text: none;
+    --eai-o-namew: 44px;
+    --eai-o-nameh: 44px;
+    --eai-o-namepad: 0px;
+    --eai-o-align: center;
+    /* Fokuskapitel. */
+    --eai-f-steps: none;
+    --eai-f-dot: flex;
+    --eai-f-nameh: 44px;
+    --eai-f-namew: 44px;
+    /* Knapp ist der Link ein Punkt und schrumpft mit; sonst begrenzt ihn
+       der Platz bis zum Rand der Linie (initial: Rueckfall greift). */
+    --eai-f-namemax: 100%;
+    --eai-f-linkpos: static;
+    --eai-f-link-tx: 0%;
+    --eai-f-labelpos: absolute;
+    --eai-f-label-tx: var(--eai-align-shift);
+    --eai-f-labelmax: 9em;
+    /* Platz unter der Reihe fuer den Namen des Fokuskapitels. */
+    --eai-line-labelspace: 22px;
+    /* Verbinder: knapp duerfen sie fast verschwinden. */
+    --eai-conn-min: 0px;
+    --eai-conn-gap: 1px;
+    flex-wrap: nowrap;
+    padding-bottom: var(--eai-line-labelspace);
+    row-gap: 0;
+}
+
+/* Sicherheitsnetz, falls eine Schaetzung zu knapp war: nichts ragt ueber
+   den Rand, Fokusringe behalten ihren Platz. */
+.eai-line.eai-line--labelled {
+    overflow: clip;
+    overflow-clip-margin: 6px;
+}
+
+/* Ein Takt: Jedes Kapitel ausser dem ersten waechst gleich stark, und was
+   es waechst, nimmt sein Verbinder. So sind alle Verbinder gleich lang. */
+.eai-line.eai-line--labelled .eai-line__chapter {
+    flex: 0 1 auto;
+    max-inline-size: none;
+    min-inline-size: 0;
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter + .eai-line__chapter {
+    flex: 1 1 auto;
+}
+
+/* Eine Achse: Mitte der 44 px hohen Punktreihe (21 px + halbe Linie). */
+.eai-line.eai-line--labelled .eai-line__chapter + .eai-line__chapter::before {
+    flex: 1 1 0;
+    margin: 21px var(--eai-conn-gap) 0;
+    min-width: var(--eai-conn-min);
+    width: auto;
+}
+
+.eai-line.eai-line--labelled .eai-line__group {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    position: relative;
+}
+
+.eai-line.eai-line--labelled .eai-line__steps {
+    display: var(--eai-o-steps);
+    flex-wrap: nowrap;
+    height: 44px;
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter--focus .eai-line__steps {
+    display: var(--eai-f-steps);
+}
+
+/* Ein Kapitel ohne Schritte: ein leerer Punkt in der Punktreihe. */
+.eai-line .eai-line__steps--empty .eai-line__dot {
+    background: transparent;
+    border: 2px solid var(--eai-dot);
+    height: 10px;
+    width: 10px;
+}
+
+/* Der Namenslink: als Punkt 44 x 44 px, der Punkt in seiner Mitte; im
+   vollen Zustand der Name unter den Punkten. */
+.eai-line.eai-line--labelled .eai-line__name {
+    align-items: var(--eai-o-align);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    inline-size: var(--eai-o-namew);
+    justify-content: center;
+    max-inline-size: 100%;
+    min-block-size: var(--eai-o-nameh);
+    min-inline-size: 0;
+    padding: 0 var(--eai-o-namepad);
+}
+
+/* Das Fokuskapitel: knapp ein Punkt wie die anderen, im Fokuszustand steht
+   der Link (mit dem Namen) unter seinen Punkten, voll im Fluss. */
+.eai-line.eai-line--labelled .eai-line__chapter--focus .eai-line__name {
+    inline-size: var(--eai-f-namew);
+    inset-block-start: 44px;
+    inset-inline: var(--eai-align-left) var(--eai-align-right);
+    max-inline-size: var(--eai-f-namemax, var(--eai-align-room));
+    min-block-size: var(--eai-f-nameh);
+    min-inline-size: 0;
+    padding-inline: 4px;
+    position: var(--eai-f-linkpos);
+    transform: translateX(var(--eai-f-link-tx));
+}
+
+/* Der Name: eine Zeile, zu lang endet er mit Auslassung. */
+.eai-line.eai-line--labelled .eai-line__label {
+    display: var(--eai-o-text);
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
+}
+
+/* Knapp steht der Name des Fokuskapitels unter seinem Punkt, ohne Platz in
+   der Reihe zu nehmen. */
+.eai-line.eai-line--labelled .eai-line__chapter--focus .eai-line__label {
+    display: block;
+    inset-block-start: 44px;
+    inset-inline: var(--eai-align-left) var(--eai-align-right);
+    max-inline-size: min(var(--eai-f-labelmax), var(--eai-align-room));
+    position: var(--eai-f-labelpos);
+    transform: translateX(var(--eai-f-label-tx));
+}
+
+/* Ausrichtung des Namens unter der Gruppe: mittig, am Anfang oder Ende der
+   Linie buendig. --eai-line-at (0 bis 1) ist die Stelle des Kapitels in der
+   Linie (course_line, nur am Fokuskapitel); daraus die hoechste Breite,
+   mit der der Name nicht ueber die Linie hinausragt. */
+.eai-line.eai-line--labelled .eai-line__chapter--align-center {
+    --eai-align-left: 50%;
+    --eai-align-right: auto;
+    --eai-align-shift: -50%;
+    --eai-align-room: calc(2 * min(var(--eai-line-at, 0.5), 1 - var(--eai-line-at, 0.5)) * 100cqi);
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter--align-start {
+    --eai-align-left: 0;
+    --eai-align-right: auto;
+    --eai-align-shift: 0%;
+    --eai-align-room: calc((1 - var(--eai-line-at, 0)) * 100cqi - 8px);
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter--align-end {
+    --eai-align-left: auto;
+    --eai-align-right: 0;
+    --eai-align-shift: 0%;
+    --eai-align-room: calc(var(--eai-line-at, 1) * 100cqi - 8px);
+}
+
+.eai-line.eai-line--labelled .eai-line__text {
+    display: inline;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
+    line-height: inherit;
+    margin-block: 0;
+    max-inline-size: none;
+}
+
+/* Das Kapitel als Punkt. Schmaler als 12 px nur, wenn sehr viele Kapitel in
+   einer schmalen Spalte stehen; die Mitte bleibt auf der Achse. */
+.eai-line.eai-line--labelled .eai-line__name::before {
+    aspect-ratio: 1;
+    background: var(--eai-dot);
+    border-radius: 50%;
+    box-sizing: border-box;
+    content: "";
+    display: var(--eai-o-dot);
+    flex: none;
+    inline-size: clamp(4px, 60%, 12px);
+    margin: 0;
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter--focus .eai-line__name::before {
+    display: var(--eai-f-dot);
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter--done .eai-line__name::before {
+    background: var(--eai-mark, var(--eai-accent));
+}
+
+/* Der Ring: allein die Lernposition. */
+.eai-line.eai-line--labelled .eai-line__chapter--here .eai-line__name::before {
+    background: transparent;
+    border: 3.5px solid var(--eai-mark, var(--eai-accent));
+    /* Nie kleiner als 11 px: darunter wird der Ring zur Scheibe und sagt
+       "erledigt" statt "hier". */
+    flex-shrink: 0;
+    inline-size: clamp(11px, 70%, 18px);
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter--restricted .eai-line__name::before,
+.eai-line.eai-line--labelled .eai-line__chapter--hidden .eai-line__name::before,
+.eai-line.eai-line--labelled .eai-line__chapter--empty .eai-line__name::before {
+    background: transparent;
+    border: 2px solid var(--eai-dot);
+}
+
+.eai-line.eai-line--labelled.eai-line--untracked .eai-line__name::before {
+    background: var(--eai-dot);
+    border: 0;
+    inline-size: clamp(4px, 60%, 12px);
+}
+
+/* Das geoeffnete Kapitel: ein kurzer Strich in Tintenfarbe unter seinen
+   Punkten, der Name in voller Schrift ohne Akzentlinie. Eine andere Form als
+   der Ring der Lernposition, nicht nur eine andere Farbe. */
+.eai-line.eai-line--labelled .eai-line__chapter--viewing .eai-line__group::after {
+    background: var(--eai-fg);
+    block-size: 2px;
+    border-radius: var(--eai-radius-pill);
+    content: "";
+    inline-size: 16px;
+    inset-block-start: 37px;
+    inset-inline-start: 50%;
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+.eai-line.eai-line--labelled .eai-line__chapter--viewing .eai-line__name {
+    color: var(--eai-fg);
+    font-weight: 700;
+    text-decoration: none;
+}
+
+/* Stufen zu 4rem von 16 bis 128 (course_line::BUCKET_*). */
+@container eai-line (min-width: 16rem) {
+    .eai-line--focus-16 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-16 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 20rem) {
+    .eai-line--focus-20 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-20 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 24rem) {
+    .eai-line--focus-24 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-24 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 28rem) {
+    .eai-line--focus-28 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-28 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 32rem) {
+    .eai-line--focus-32 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-32 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 36rem) {
+    .eai-line--focus-36 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-36 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 40rem) {
+    .eai-line--focus-40 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-40 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 44rem) {
+    .eai-line--focus-44 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-44 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 48rem) {
+    .eai-line--focus-48 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-48 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 52rem) {
+    .eai-line--focus-52 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-52 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 56rem) {
+    .eai-line--focus-56 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-56 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 60rem) {
+    .eai-line--focus-60 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-60 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 64rem) {
+    .eai-line--focus-64 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-64 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 68rem) {
+    .eai-line--focus-68 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-68 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 72rem) {
+    .eai-line--focus-72 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-72 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 76rem) {
+    .eai-line--focus-76 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-76 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 80rem) {
+    .eai-line--focus-80 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-80 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 84rem) {
+    .eai-line--focus-84 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-84 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 88rem) {
+    .eai-line--focus-88 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-88 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 92rem) {
+    .eai-line--focus-92 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-92 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 96rem) {
+    .eai-line--focus-96 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-96 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 100rem) {
+    .eai-line--focus-100 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-100 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 104rem) {
+    .eai-line--focus-104 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-104 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 108rem) {
+    .eai-line--focus-108 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-108 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 112rem) {
+    .eai-line--focus-112 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-112 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 116rem) {
+    .eai-line--focus-116 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-116 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 120rem) {
+    .eai-line--focus-120 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-120 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 124rem) {
+    .eai-line--focus-124 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-124 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+@container eai-line (min-width: 128rem) {
+    .eai-line--focus-128 > .eai-line__chapters {
+        --eai-conn-min: 4px;
+        --eai-conn-gap: 4px;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: absolute;
+        --eai-f-link-tx: var(--eai-align-shift);
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 12em;
+    }
+
+    .eai-line--full-128 > .eai-line__chapters {
+        --eai-conn-min: 20px;
+        --eai-conn-gap: 4px;
+        --eai-o-steps: flex;
+        --eai-o-dot: none;
+        --eai-o-text: block;
+        --eai-o-namew: auto;
+        --eai-o-nameh: 24px;
+        --eai-o-namepad: 4px;
+        --eai-o-align: flex-start;
+        --eai-f-steps: flex;
+        --eai-f-dot: none;
+        --eai-f-nameh: 24px;
+        --eai-f-namew: auto;
+        --eai-f-namemax: initial;
+        --eai-f-linkpos: static;
+        --eai-f-link-tx: 0%;
+        --eai-f-labelpos: static;
+        --eai-f-label-tx: 0%;
+        --eai-f-labelmax: 100cqi;
+        --eai-line-labelspace: 0px;
+    }
+}
+
+/* Bewegung nur, wer sie will: der Punkt unter dem Zeiger waechst ein wenig. */
+@media (prefers-reduced-motion: no-preference) {
+    .eai-line__dot {
+        transition: transform var(--eai-motion-short) var(--eai-ease-spring);
+    }
+
+    .eai-line__step:hover .eai-line__dot,
+    .eai-line__step:focus-visible .eai-line__dot {
+        transform: scale(1.25);
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * Die Zeile (#275, Plan "Punkt fuer Punkt" E-07, Stufe 1).
+ *
+ * Zwei Teile: der Ausloeser in der Navigationsleiste und der Dialog.
+ *
+ * Ausloeser: `.eai-palette-trigger` in #usernavigation. Hier steht nur, wie er
+ * unter jedem Theme an seinem Platz aussieht -- eine Pille vor dem
+ * Personenmenue, auf schmalen Schirmen nur die Lupe. theme_elediaai stellt ihn
+ * mit `.navbar .eai-palette-trigger` in die Mitte der Leiste; die Selektoren
+ * hier haben bewusst eine Klasse weniger, damit das Theme ohne Nachdruck
+ * gewinnt.
+ *
+ * Dialog: Masse und Rollen aus dem Mockup (Zeile.dc.html). Abweichungen, weil
+ * nur Token erlaubt sind: Schriftgroessen auf der Skala (21 -> 20px im Feld,
+ * 12 -> 13px an den Gruppen), Radius des Kastens 27 statt 28px (aus
+ * --eai-radius-lg gerechnet), Zeilen 18 statt 16px.
+ * ------------------------------------------------------------------------- */
+.eai-palette-trigger {
+    align-items: center;
+    align-self: center;
+    background: var(--eai-surface);
+    border: 1px solid var(--eai-line);
+    border-radius: var(--eai-radius-pill);
+    box-sizing: border-box;
+    color: var(--eai-muted);
+    cursor: pointer;
+    display: inline-flex;
+    flex: none;
+    font-family: inherit;
+    font-size: var(--font-size-small);
+    font-weight: 500;
+    gap: 0.625rem;
+    height: 44px;
+    line-height: 1;
+    /* Kein Rand: theme_elediaai stellt die Pille mit left: 50% und translate
+       in die Mitte, ein Rand verschoebe sie. Unter Boost haelt der Trenner
+       danach den Abstand. */
+    margin: 0;
+    padding: 0 0.5rem 0 1rem;
+    white-space: nowrap;
+}
+
+.eai-palette-trigger:hover,
+.eai-palette-trigger:focus-visible {
+    border-color: var(--eai-muted);
+    color: var(--eai-fg);
+}
+
+.eai-palette-trigger:focus-visible {
+    outline: 2px solid var(--eai-accent-text);
+    outline-offset: 2px;
+}
+
+.eai-palette-trigger__icon {
+    flex: none;
+}
+
+.eai-palette-trigger__kbd,
+.eai-palette kbd {
+    background: transparent;
+    border: 1px solid var(--eai-line);
+    border-radius: var(--eai-radius-sm);
+    box-shadow: none;
+    color: var(--eai-muted);
+    font-family: inherit;
+    font-size: var(--font-size-caption);
+    font-weight: 600;
+    padding: 3px 7px;
+}
+
+/* Kein Tastaturhinweis auf Touch als Hauptzeiger: ein Telefon in der
+   Desktop-Ansicht zeigte „Strg K“, ohne Tastatur (ai_suite#270). Dieselbe
+   Regel wie die Zielgroessen des Themes (pointer: coarse). Das Kuerzel selbst
+   bleibt (aria-keyshortcuts, Tastatur am Tablet). */
+@media (pointer: coarse) {
+    .eai-palette-trigger__kbd {
+        display: none;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .eai-palette-trigger {
+        border-radius: 50%;
+        justify-content: center;
+        padding: 0;
+        width: 44px;
+    }
+
+    .eai-palette-trigger__kbd {
+        display: none;
+    }
+
+    /* Nur optisch weg (wie .visually-hidden): mit display:none fiel die
+       Beschriftung aus dem Namen des Knopfs (seit 1.8.2; der Knopf traegt
+       zusaetzlich aria-label). */
+    .eai-palette-trigger__label {
+        border: 0;
+        clip-path: inset(50%);
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        padding: 0;
+        position: absolute;
+        white-space: nowrap;
+        width: 1px;
+    }
+}
+
+/* --- Der Dialog. ---------------------------------------------------------- */
+.eai-palette {
+    background: var(--eai-raised);
+    border: 1px solid var(--eai-line);
+    border-radius: calc(var(--eai-radius-lg) * 1.5);
+    box-shadow: var(--eai-shadow);
+    box-sizing: border-box;
+    color: var(--eai-fg);
+    font-size: var(--eai-type-ui-size);
+    line-height: var(--eai-type-ui-leading);
+    margin: 88px auto 40px;
+    max-height: calc(100vh - 128px);
+    max-width: 720px;
+    overflow: hidden;
+    padding: 0;
+    width: calc(100% - 40px);
+}
+
+.eai-palette[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.eai-palette::backdrop {
+    background: var(--eai-scrim);
+}
+
+.eai-palette__field {
+    align-items: center;
+    border-bottom: 1px solid var(--eai-line);
+    display: flex;
+    flex: none;
+    gap: 14px;
+    padding: 12px 20px 12px 24px;
+}
+
+.eai-palette__lens {
+    color: var(--eai-muted);
+    flex: none;
+}
+
+.eai-palette .eai-palette__input {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    color: var(--eai-fg);
+    flex: 1;
+    font-family: inherit;
+    font-size: var(--font-size-h3);
+    font-weight: 500;
+    height: 52px;
+    letter-spacing: -0.01em;
+    min-width: 0;
+    outline: 0;
+    padding: 0;
+}
+
+.eai-palette .eai-palette__input::placeholder {
+    color: var(--eai-muted);
+    opacity: 1;
+}
+
+.eai-palette__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px 12px 12px;
+}
+
+.eai-palette__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.eai-palette__group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.eai-palette__group + .eai-palette__group .eai-palette__label {
+    padding-top: 12px;
+}
+
+.eai-palette__label {
+    color: var(--eai-muted);
+    font-size: var(--eai-type-label-size);
+    font-weight: var(--eai-type-label-weight);
+    letter-spacing: var(--eai-type-label-tracking);
+    line-height: var(--eai-type-label-leading);
+    padding: 6px 14px 2px;
+    text-transform: var(--eai-type-label-case);
+}
+
+.eai-palette__group--tutor .eai-palette__label {
+    color: var(--eai-ai);
+}
+
+.eai-palette__option {
+    align-items: center;
+    border-radius: var(--eai-radius-lg);
+    box-sizing: border-box;
+    color: var(--eai-fg);
+    cursor: pointer;
+    display: flex;
+    gap: 14px;
+    min-height: 60px;
+    padding: 8px 14px;
+}
+
+.eai-palette__option--action,
+.eai-palette__option--colourmode {
+    min-height: 52px;
+}
+
+.eai-palette__option[aria-selected="true"] {
+    background: var(--eai-sunk);
+}
+
+/* Der Tutor ist die eine Zeile, in der die KI spricht: Indigo, wie im Mockup. */
+.eai-palette__option--tutor {
+    background: var(--eai-ai-wash);
+    min-height: 64px;
+    padding: 10px 14px;
+}
+
+.eai-palette__option--tutor[aria-selected="true"] {
+    background: var(--eai-ai-wash);
+    box-shadow: inset 0 0 0 2px var(--eai-ai);
+}
+
+.eai-palette__icon {
+    color: var(--eai-fg-dim);
+    display: inline-flex;
+    flex: none;
+}
+
+.eai-palette__option--tutor .eai-palette__icon {
+    color: var(--eai-ai);
+}
+
+.eai-palette__icon img {
+    display: block;
+    height: 28px;
+    width: 28px;
+}
+
+.eai-palette__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    line-height: 1.3;
+    min-width: 0;
+}
+
+.eai-palette__name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
+}
+
+.eai-palette__hint {
+    color: var(--eai-muted);
+    font-size: var(--font-size-small);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    /* Luft fuer Ober- und Unterlaengen im abschneidenden Kasten; der
+       negative Rand nimmt sie im Fluss wieder heraus (ai_suite#270). */
+    margin-block: -0.12em;
+    padding-block: 0.12em;
+}
+
+.eai-palette__option--tutor .eai-palette__hint {
+    color: var(--eai-fg-dim);
+}
+
+.eai-palette .eai-palette__enter {
+    background: var(--eai-raised);
+    color: var(--eai-fg-dim);
+    flex: none;
+    font-size: var(--font-size-small);
+    visibility: hidden;
+}
+
+.eai-palette__option[aria-selected="true"] .eai-palette__enter,
+.eai-palette__option--tutor .eai-palette__enter {
+    visibility: visible;
+}
+
+.eai-palette__option--tutor .eai-palette__enter {
+    color: var(--eai-ai);
+}
+
+.eai-palette__message {
+    color: var(--eai-muted);
+    margin: 0;
+    padding: 10px 14px 6px;
+}
+
+.eai-palette__message--nothing {
+    color: var(--eai-fg-dim);
+    font-weight: 500;
+}
+
+.eai-palette__keys {
+    border-top: 1px solid var(--eai-line);
+    color: var(--eai-muted);
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    font-size: var(--eai-type-label-size);
+    font-weight: 500;
+    gap: 8px 22px;
+    padding: 14px 26px;
+}
+
+.eai-palette__keys kbd {
+    border: 0;
+    color: var(--eai-fg-dim);
+    font-size: var(--eai-type-label-size);
+    font-weight: 700;
+    padding: 0;
+}
+
+@media (max-width: 575.98px) {
+    .eai-palette {
+        margin-top: 16px;
+        max-height: calc(100vh - 32px);
+        width: calc(100% - 16px);
+    }
+
+    .eai-palette__keys {
+        display: none;
+    }
+}
+
+/* Der Schliessen-Knopf ist fuer Touchgeraete da; mit Maus und Tastatur
+   steht an seiner Stelle der Hinweis "esc". */
+.eai-palette .eai-palette__close {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    color: var(--eai-muted);
+    display: none;
+    flex: none;
+    height: 44px;
+    justify-content: center;
+    margin-right: -10px;
+    padding: 0;
+    width: 44px;
+}
+
+.eai-palette .eai-palette__close:hover {
+    color: var(--eai-fg);
+}
+
+.eai-palette .eai-palette__close:focus-visible {
+    outline: 2px solid var(--eai-accent-text);
+    outline-offset: 1px;
+}
+
+/* Auf einem Touchgeraet bedeuten Tastenhinweise nichts: "esc", "↵", "⇥" und
+   die Tastenzeile fallen weg, der Knopf schliesst (seit 1.8.2). */
+@media (pointer: coarse) {
+    .eai-palette .eai-palette__esc,
+    .eai-palette .eai-palette__enter,
+    .eai-palette__keys {
+        display: none;
+    }
+
+    .eai-palette .eai-palette__close {
+        display: inline-flex;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .eai-palette[open] {
+        animation: eai-palette-in var(--eai-motion-medium) var(--eai-ease-out);
+    }
+
+    .eai-palette-trigger {
+        transition: border-color var(--eai-motion-short) var(--eai-ease-out), color var(--eai-motion-short) var(--eai-ease-out);
+    }
+}
+
+@keyframes eai-palette-in {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * Dokumentation einer Kachel (doc.php)
+ *
+ * Lesetext mit begrenzter Zeilenlaenge; Tabellen, Bilder und Code duerfen die
+ * Seite nicht seitlich schieben. Tabellen scrollen in sich, statt die Seite
+ * zu verbreitern. `overflow-wrap: break-word` und nicht `anywhere`: `anywhere`
+ * zaehlt bei der Mindestbreite mit und zerlegt Tabellenzellen in
+ * Buchstabensaeulen; `break-word` bricht nur, was sonst ueberliefe.
+ * ------------------------------------------------------------------------- */
+.lh-ai-suite-doc {
+    background: var(--eai-surface);
+    border: 1px solid var(--eai-line);
+    border-radius: var(--eai-radius);
+    color: var(--eai-fg);
+    line-height: 1.6;
+    max-width: 100%;
+    min-width: 0;
+    overflow-wrap: break-word;
+    padding: var(--eai-space-3);
+}
+
+.lh-ai-suite-doc p,
+.lh-ai-suite-doc li,
+.lh-ai-suite-doc blockquote {
+    max-width: 72ch;
+}
+
+.lh-ai-suite-doc > :first-child {
+    margin-top: 0;
+}
+
+.lh-ai-suite-doc h2,
+.lh-ai-suite-doc h3,
+.lh-ai-suite-doc h4 {
+    margin-top: var(--eai-space-4);
+}
+
+.lh-ai-suite-doc img {
+    height: auto;
+    max-width: 100%;
+}
+
+.lh-ai-suite-doc table {
+    border-collapse: collapse;
+    display: block;
+    margin: var(--eai-space-3) 0;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.lh-ai-suite-doc th,
+.lh-ai-suite-doc td {
+    border: 1px solid var(--eai-line);
+    padding: var(--eai-space-1) var(--eai-space-2);
+    vertical-align: top;
+}
+
+.lh-ai-suite-doc th {
+    background: var(--eai-bg);
+}
+
+.lh-ai-suite-doc pre {
+    background: var(--eai-bg);
+    border: 1px solid var(--eai-line);
+    border-radius: var(--eai-radius-sm);
+    max-width: 100%;
+    overflow-x: auto;
+    padding: var(--eai-space-2);
+}
+
+.lh-ai-suite-doc code {
+    overflow-wrap: break-word;
+}
+
+.lh-ai-suite-doc__footer {
+    margin-top: var(--eai-space-4);
+}
+
+.lh-ai-suite-doc__back {
+    align-items: center;
+    display: inline-flex;
+    gap: var(--eai-space-1);
+}
+
+.lh-ai-suite-doc__back .lucide {
+    height: 1em;
+    width: 1em;
+}
+
+/*
+ * Moodle 4.5 (Bootstrap 4) kennt die Klasse .visually-hidden nicht, dort
+ * hiesse sie .sr-only. Ohne diese Regel stuenden die Hilfstexte fuer
+ * Screenreader auf 4.5 sichtbar im Fenster. Die Werte sind die von
+ * Bootstrap 5 (helpers/_visually-hidden.scss); ab Moodle 5.0 aendert die
+ * Regel deshalb nichts. Beschraenkt auf die eigenen Bausteine.
+ */
+.eai-palette .visually-hidden {
+    /* !important wie im Original: Hilfstext muss jede Bausteinregel schlagen. */
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+.eai-palette .visually-hidden:not(caption) {
+    /* !important wie im Original (Tabellenbeschriftungen bleiben im Fluss). */
+    position: absolute !important;
 }

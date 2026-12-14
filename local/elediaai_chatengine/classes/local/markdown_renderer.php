@@ -96,6 +96,14 @@ class markdown_renderer {
      * ohnehin schon in einer Liste stehen -- dort wuerde eine Leerzeile aus
      * einer dichten Liste eine lockere machen.
      *
+     * Mit einer Ausnahme: wechselt auf der obersten Ebene der Liste die Art
+     * -- „1. Ueberschrift“ und direkt darunter „- Punkt“ --, beginnt nach
+     * CommonMark eine neue Liste neben der alten. Klassisches Markdown liest
+     * die Punkte nach einer Nummer dagegen als Absatz mit Bindestrichen
+     * (gefunden in der KI-Analyse des Tutors). Dort kommt die Leerzeile
+     * dazwischen. Eingerueckte Punkte sind eine verschachtelte Liste und
+     * werden schon richtig gesetzt.
+     *
      * Nur Listen: Ueberschriften, Zitate, Tabellen, Codebloecke und
      * Trennlinien unterbrechen einen Absatz auch klassisch schon, nachgemessen
      * am 20.09.2026.
@@ -108,6 +116,9 @@ class markdown_renderer {
         $raus = [];
         $imblock = false;
         $inliste = false;
+        // Art (ul/ol) und Einzug der obersten Ebene der laufenden Liste.
+        $listenart = '';
+        $listeneinzug = 0;
 
         foreach ($zeilen as $zeile) {
             if (preg_match('/^\s{0,3}(`{3,}|~{3,})/', $zeile)) {
@@ -127,14 +138,38 @@ class markdown_renderer {
             $leer = trim($zeile) === '';
             $eingerueckt = (bool) preg_match('/^\s+\S/', $zeile);
             $vorherige = $raus === [] ? '' : $raus[count($raus) - 1];
+            $art = '';
+            $einzug = 0;
+            if ($istlistenzeile) {
+                $art = preg_match('/^\s*[-*+]/', $zeile) ? 'ul' : 'ol';
+                $einzug = strspn($zeile, " \t");
+            }
 
             if ($istliste && !$inliste && trim($vorherige) !== '') {
+                $raus[] = '';
+            } else if (
+                $istlistenzeile && $inliste && $einzug <= $listeneinzug
+                && $art !== $listenart && trim($vorherige) !== ''
+            ) {
+                // Wechsel der Listenart auf derselben Ebene, ohne Leerzeile:
+                // „1. Ueberschrift“ und darunter „- Punkt“. CommonMark (und
+                // die Live-Vorschau beim Streaming) beginnt hier eine neue
+                // Liste neben der alten; klassisches Markdown liest die Punkte
+                // nach einer Nummer als Fortsetzung des Absatzes. Die
+                // Leerzeile stellt CommonMarks Ergebnis her. Eingerueckte
+                // Punkte bleiben verschachtelt und werden nicht angefasst --
+                // dort machte eine Leerzeile den Listenpunkt locker.
                 $raus[] = '';
             }
 
             $raus[] = $zeile;
 
             if ($istlistenzeile) {
+                if (!$inliste || $einzug <= $listeneinzug) {
+                    // Oberste Ebene der Liste: deren Art und Einzug merken.
+                    $listenart = $art;
+                    $listeneinzug = $einzug;
+                }
                 $inliste = true;
             } else if (!$leer && !$eingerueckt) {
                 // Ein Absatz am linken Rand beendet die Liste.

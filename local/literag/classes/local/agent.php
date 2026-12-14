@@ -242,12 +242,18 @@ class agent {
             $structured = $result['structured'];
             $isdestructive = in_array($name, $this->destructivetools, true);
             $summary = isset($structured['summary']) ? (string) $structured['summary'] : '';
+            // The card shows preview.card_summary: written for the person, in
+            // their language, without tool names or instructions to the model
+            // (#198, #367). The English summary is kept only as fallback.
+            $cardsummary = is_string($structured['preview']['card_summary'] ?? null)
+                ? trim($structured['preview']['card_summary']) : '';
             $recipientid = isset($structured['recipient']['id']) ? (int) $structured['recipient']['id'] : 0;
             if ($name === 'moodle_send_message' && $recipientid > 0 && isset($arguments['message'])) {
                 $this->pendingaction = [
                     'tool' => $name,
                     'arguments' => ['to_user_id' => $recipientid, 'message' => (string) $arguments['message']],
                     'summary' => $summary,
+                    'cardsummary' => $cardsummary,
                     'destructive' => $isdestructive,
                 ];
             } else if (!empty($structured['requires_confirmation']) || $isdestructive) {
@@ -261,6 +267,7 @@ class agent {
                     'tool' => $name,
                     'arguments' => $arguments,
                     'summary' => $summary,
+                    'cardsummary' => $cardsummary,
                     'destructive' => $isdestructive,
                 ];
                 // A course outline is what the teacher is actually agreeing

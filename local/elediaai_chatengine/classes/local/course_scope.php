@@ -289,7 +289,9 @@ final class course_scope {
         }
 
         $state = '\local_elediaai_sources\course_state';
-        if (!class_exists($state)) {
+        // Quellen abgeschaltet: wie ohne das Plugin -- kein Kurs gilt als
+        // indexiert, die Liste bleibt, wie sie ist.
+        if (!class_exists($state) || !\local_elediaai_core\feature\registry::is_enabled('sources')) {
             return $ids;
         }
         return call_user_func([$state, 'ingested_within'], $ids);

@@ -30,7 +30,8 @@ use local_elediaai_chatengine\local\usage;
  *
  * Separates the two storage locations honestly:
  *  - LOCAL data (conversation pointers, question logs, consent, usage,
- *    diagnostics and the LTM preference) is always deleted, unconditionally.
+ *    diagnostics, the LTM preference and feedback on answers) is always
+ *    deleted, unconditionally.
  *  - EXTERNAL data (transcripts and long-term memory on the RAG/Tutor server)
  *    can only be deleted when the admin has configured a delete tool AND the
  *    MCP connector is available. The user-level tool (deleteusertoolname) is
@@ -111,11 +112,14 @@ class deletion_service {
         $consentsdeleted = consent::delete_for_user($userid);
         $diagnosticsdeleted = diagnostics::delete_for_user($userid);
         $ltmpreferencedeleted = ltm::delete_for_user($userid);
+        $feedbackdeleted = feedback::delete_for_user($userid);
+        // Das Protokoll der Pilot-Hinweise (task58, feat16.AC10).
+        $nudgesdeleted = nudge\nudger::delete_for_user($userid);
         // Der Zugangsschluessel fuer die Person blieb gueltig, nachdem alles
         // andere geloescht war. Ein neuer entsteht erst mit dem naechsten Turn.
         \local_elediaai_chatengine\local\token_provider::revoke_for_user($userid);
         $localdeleted = $conversationsdeleted + $questionsdeleted + $consentsdeleted
-            + $usagedeleted + $diagnosticsdeleted + $ltmpreferencedeleted;
+            + $usagedeleted + $diagnosticsdeleted + $ltmpreferencedeleted + $feedbackdeleted + $nudgesdeleted;
 
         // Here, being supported now means a usable backend answered at all:
         // whether it offers a deletion tool is its own answer, not a setting
@@ -134,6 +138,8 @@ class deletion_service {
                 'usagedeleted' => $usagedeleted,
                 'diagnosticsdeleted' => $diagnosticsdeleted,
                 'ltmpreferencedeleted' => $ltmpreferencedeleted,
+                'feedbackdeleted' => $feedbackdeleted,
+                'nudgesdeleted' => $nudgesdeleted,
                 'externalsupported' => (int) $externalsupported,
                 'externaldeleted' => $externaldeleted,
                 'externalfailed' => $externalfailed,
@@ -148,6 +154,7 @@ class deletion_service {
             'usagedeleted' => $usagedeleted,
             'diagnosticsdeleted' => $diagnosticsdeleted,
             'ltmpreferencedeleted' => $ltmpreferencedeleted,
+            'feedbackdeleted' => $feedbackdeleted,
             'externalsupported' => $externalsupported,
             'externaldeleted' => $externaldeleted,
             'externalfailed' => $externalfailed,
